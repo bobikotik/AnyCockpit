@@ -1,0 +1,16 @@
+{
+  "name": "Slider",
+  "behavior": "slider",
+  "bounds": {"center": [0, 0.014, 0], "radius": 0.068},
+  "cells": [1, 2],
+  "mount": [0, 0, 0],
+  "moving_node": "cap",
+  "start": [0, 0.0205, 0.031],
+  "travel": [0, 0, -0.076],
+  "half_width": 0.015,
+  "label_at": [0, 0.0065, 0.0475],
+  "middle": false,
+  "spring": false,
+  "steps": 0,
+  "label": ""
+}

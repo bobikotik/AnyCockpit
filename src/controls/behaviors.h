@@ -17,6 +17,7 @@ Behavior shifter_behavior();
 Behavior button_behavior();
 Behavior switch_behavior();
 Behavior rotary_behavior();
+Behavior slider_behavior();
 Behavior keyboard_behavior();
 Behavior grid_behavior();
 

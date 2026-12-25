@@ -75,6 +75,12 @@ struct Rig {
         hands[1] = idle();
         step();
     }
+    void scroll_down() {  // to the end of a list
+        hands[1].state.stick_y = -1;
+        step(200);
+        hands[1] = idle();
+        step();
+    }
     bool shows(const std::string& text) const { return editor->menu().has(text); }
     const Placement& control(const std::string& id) const {
         for (const auto& c : editor->profile().controls)
@@ -396,6 +402,7 @@ TEST_CASE("names are typed in the menu") {
 
     r.tap("Cockpit");
     r.tap("Add a control");
+    r.scroll_down();
     r.tap("Rotary switch");
     const std::string dial = r.editor->profile().controls.back().id;
     r.tap("Rename");
@@ -424,6 +431,7 @@ TEST_CASE("what a button does can depend on a rotary switch") {
     Rig r;
     r.tap("Cockpit");
     r.tap("Add a control");
+    r.scroll_down();
     r.tap("Rotary switch");
     const std::string dial = r.editor->profile().controls.back().id;
     r.tap("Rename");

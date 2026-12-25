@@ -382,6 +382,7 @@ void Cockpit::point(int hand, const HandFrame& f) {
         if (keep) {
             drag(hand, f);
             target(h.pointer.instance).sink(h.pointer.pad, h.pointer.ray ? kFullSink : pad.center.y - tip.y);
+            h.haptic = strongest(h.haptic, target(h.pointer.instance).take_haptic(hand));
             return;
         }
         unpress(hand);

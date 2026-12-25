@@ -583,6 +583,100 @@ TEST_CASE("switches and latching buttons") {
     CHECK(value(*button, "press") == 0);
 }
 
+TEST_CASE("slider: touched, taken, steps, the middle") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    const auto level = [](const IControl& c) {
+        Channels ch;
+        c.publish("s", ch);
+        CHECK(ch.at("s.level").kind == ChannelKind::Slider);
+        return ch.at("s.level").value;
+    };
+    auto params = types.at("slider_panel").params;
+    const Vec3 start = vec3(params["start"]), travel = vec3(params["travel"]);
+    auto c = make_control("slider", params);
+    CHECK(level(*c) == 0);
+    c->press(0);
+    c->drag(0, start + travel * 0.6f);
+    CHECK(level(*c) == Approx(0.6f));
+    c->drag(0, start + travel * 1.2f);
+    CHECK(level(*c) == 1);
+    CHECK(c->take_haptic().strength == haptic::kStop.strength);
+    c->drag(0, start + travel * 0.7f);
+    c->unpress(0);
+    CHECK(level(*c) == Approx(0.7f));  // stays
+    CHECK(length(c->pinch().center - (start + travel * 0.7f)) < 1e-5f);  // is taken where it stands
+    c->pinched({});
+    CHECK(level(*c) == Approx(0.7f));  // and does not jump
+    c->pinched(travel * 0.2f);
+    CHECK(level(*c) == Approx(0.9f));
+    c->pinched(travel * 0.8f);
+    c->pinched(travel * 0.7f);  // beyond the end: on the way back it answers at once
+    CHECK(level(*c) == Approx(0.9f));
+    c->unpinch();
+    CHECK(level(*c) == Approx(0.9f));
+
+    params["steps"] = 3;
+    c = make_control("slider", params);
+    c->pinched({});
+    c->pinched(travel * 0.4f);
+    CHECK(level(*c) == Approx(1 / 3.0f));
+    CHECK(c->take_haptic().strength == haptic::kNotch.strength);
+    c->pinched(travel * 0.45f);
+    CHECK(c->take_haptic().strength == 0);
+
+    params["steps"] = 0;
+    params["middle"] = true;
+    c = make_control("slider", params);
+    CHECK(level(*c) == 0.5f);
+    c->press(0);
+    c->drag(0, start + travel * 0.53f);
+    CHECK(level(*c) == 0.5f);
+    c->drag(0, start + travel * 0.6f);
+    c->unpress(0);
+    CHECK(level(*c) == Approx(0.6f));
+
+    params["spring"] = true;
+    c = make_control("slider", params);
+    c->press(0);
+    c->drag(0, start);
+    CHECK(level(*c) == 0);
+    c->unpress(0);
+    CHECK(level(*c) == 0.5f);
+
+    params["steps"] = 11;
+    CHECK_THROWS(make_control("slider", params));
+}
+
+TEST_CASE("slider: a finger in the cockpit moves it and feels it") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    Profile p;
+    p.controls = {{"trim", "slider_panel", translation({0, -0.3f, -0.4f})}};
+    Cockpit c(p, types);
+    const Vec3 start = vec3(types.at("slider_panel").params["start"]);
+    std::array<HandFrame, 2> hands;
+    HandFrame& f = hands[1];
+    f.valid = true;
+    f.state.palm = translation({0, 5, 0});
+    f.aim = translation({0, 5, 0}) * rotation({1, 0, 0}, 90);
+    const auto finger = [&](float along, float height) {
+        f.fingertip = Vec3{0, -0.3f + start.y + height, -0.4f + start.z - along};
+        c.update(hands, kDt);
+    };
+    finger(0.01f, 0.02f);
+    finger(0.01f, -0.002f);
+    c.take_haptic(1);
+    float strongest = 0;
+    for (int i = 0; i < 40; ++i) {
+        finger(0.01f + 0.001f * static_cast<float>(i), -0.002f);
+        strongest = std::max(strongest, c.take_haptic(1).strength);
+    }
+    CHECK(c.channels().at("trim.level").value == Approx(0.049f / 0.076f).epsilon(0.01));
+    CHECK(strongest > 0);
+    finger(0.049f, 0.03f);
+    CHECK(c.pointer(1).pressed == false);
+    CHECK(c.channels().at("trim.level").value == Approx(0.049f / 0.076f).epsilon(0.01));
+}
+
 TEST_CASE("half of a channel") {
     Channels ch;
     const auto run = [&](float throttle, float twist) {

@@ -78,6 +78,9 @@ void Editor::add_page() {
             all[static_cast<size_t>(b.shelf)].entries.push_back({tr(type.name) + cells,
                 filling_.empty() || has_room(profile_, filling_, type, cockpit_.types()) ? Menu::Action([this, id = id] { add_control(id, filling_); }) : nullptr});
         }
+    // What does not fit at once comes last: on a panel the sticks, otherwise what goes on one.
+    if (filling_.empty()) std::swap(all[1], all[2]);
+    else std::rotate(all.begin(), all.begin() + 1, all.end());
     add_groups(menu_, all, kFirstRow, kRows);
 }
 

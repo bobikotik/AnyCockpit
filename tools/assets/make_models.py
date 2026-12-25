@@ -474,6 +474,16 @@ def selector():
     write("selector_dial", {"base": base, "knob": knob_of(.0170, .0078, .0335)})
 
 
+def slider():
+    base = [(slab(.0045, .006, .0215, .0570, cut=.3), BODY), (slab(.0062, .0075, .0062, .0470, 0, -.007, cut=.6), METAL),
+            (slab(.0062, .0080, .0030, .0430, 0, -.007, cut=.6), RUBBER)]
+    # At the near end of the slot, where the level is 0.
+    cap = [(slab(.0070, .0130, .0022, .0045, 0, .031), METAL),
+           (loft([(.0120, .0110, .0075, 0, .031), (.0190, .0105, .0068, 0, .031), (.0205, .0092, .0055, 0, .031)], cut=.4), BODY),
+           (slab(.0203, .0211, .0088, .0009, 0, .031), LIGHT)]
+    write("slider_panel", {"base": base, "cap": cap})
+
+
 def keyboard():
     # The keys float over a thin sheet.
     base = [(slab(.0060, .0070, .197, .079, cut=.16), BODY)]
@@ -500,5 +510,6 @@ button()
 toggle()
 knob_round()
 selector()
+slider()
 keyboard()
 grid()

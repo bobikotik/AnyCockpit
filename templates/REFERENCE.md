@@ -221,6 +221,23 @@ Settings in `params`:
 - `gate` — Pattern: `"5"` (5 + R), `"6"` (6 + R), `"7"` (7 + R), `"sequential"` (sequential); normally `"6"`
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
 
+## `slider_panel` — Slider
+
+Pressed with a finger or the ray. Its lever can be taken with the trigger and moved. Takes 1 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.068 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `level` | slider | Level |
+
+Settings in `params`:
+
+- `middle` — Holds in the middle: `false` (no), `true` (yes); normally `false`
+- `spring` — Returns to middle: `false` (no), `true` (yes); normally `false`
+- `steps` — Steps: 0..10; normally `0`
+- `label` — short and in capitals: `"GEAR"`
+- `steps` — 0 is smooth; 3 stops at 0, 1/3, 2/3 and 1, for flaps
+- `initial` — where it stands at first: 0..1; normally in the middle with `middle` or `spring`, otherwise `0`
+
 ## `stick_basic` — Joystick
 
 Held by the hand. Takes 3 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.22 m.

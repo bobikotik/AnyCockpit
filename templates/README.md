@@ -65,6 +65,7 @@ The main rule: **in combat the hands do not leave the joystick and the throttle*
 - Firing goes on `trigger`. Nothing important in combat goes on `rest_tap`: it is easily tapped by accident.
 - A rotary switch (`selector_dial`) is for a group of one-shot actions, such as kinds of targets or orders: name the marks and bind `press_1`, `press_2`… A `knob_round` is for next and previous. Both need a free hand, so nothing for the middle of a fight.
 - If a game has next and previous for many kinds of things, make a pair: a rotary switch chooses the kind, one spring switch steps through it, with `"when": "kind.pos_1"` in the bindings.
+- A `slider_panel` is for anything with a level: trim (`"middle": true`), flaps (`"steps": 3`), volume, zoom. It takes 1 × 2 cells and an axis of the joystick.
 - For menus answered with digits there is `numpad_basic`, a small number pad; `rows` in `params` changes its keys.
 - If the game only has "more" and "less" but also a reset, let a rotary switch set the state itself: `pos_2` on `key:Home, PageUp, PageUp`. Begin with the reset, so that the result is always the same.
 - `"rest_mm": 10` on a throttle if the game drops something, such as matching speed, as soon as the thrust changes: the lever then ignores a trembling hand.

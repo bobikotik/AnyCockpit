@@ -126,7 +126,7 @@ public:
     virtual bool lit(const std::string& /*node*/) const { return false; }  // a button of the model that is on
     virtual std::optional<Vec3> tint(const std::string& /*node*/) const { return std::nullopt; }
     virtual void decorate(Decoration&) const {}
-    virtual Haptic take_haptic(int /*hand*/ = 0) { return {}; }  // for a holding hand, since the last call
+    virtual Haptic take_haptic(int /*hand*/ = 0) { return {}; }  // for the hand that holds, presses or pinches it, since the last call
 };
 
 // The controller's own buttons act as buttons of the held control:

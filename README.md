@@ -6,7 +6,7 @@ A virtual cockpit on top of any SteamVR game: joystick, throttle, steering wheel
 
 ![Hologram and metal](docs/styles.png)
 
-- **Controls**: desk and floor joysticks, two throttles, helicopter collective, car steering wheel and motorcycle handlebar, gear shifter, keyboard, buttons, toggle and rotary switches and panels for them. Any number, anywhere.
+- **Controls**: desk and floor joysticks, two throttles, helicopter collective, car steering wheel and motorcycle handlebar, gear shifter, keyboard, buttons, toggle and rotary switches, sliders and panels for them. Any number, anywhere.
 - **Everything is set up in the headset**: arrange, bind, tune the sensitivity, save a profile for each game.
 - **Two styles**: a hologram in any colour, or solid controls of steel, aluminium, carbon, wood and brass and other materials. Any transparency, up to invisible.
 - **A watch** on the wrist, if you like: the time and how long you have been flying.
@@ -172,11 +172,17 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 
 "Properties" sets the number of marks, the turn per click, and which of the two it is. "Rename" gives the marks their names; in the profile: `"params": {"positions": 2, "marks": ["BOMB", "CARGO"]}`.
 
+### Slider
+
+"Add a control" → "Slider": a small axis for a panel, for trim, flaps, volume or zoom. Far from you is more, and it stays where you leave it. Touch it with a finger or the ray and it goes there; or bring a finger to the cap and pull the trigger, then it follows the hand from where it stands. The light beside the slot shows how far it is.
+
+"Properties": "Holds in the middle" for trim, "Returns to middle" for something that is only pushed for a while, "Steps" for flaps: 3 stops at 0, 1/3, 2/3 and 1. In a profile the channel is `level`.
+
 ### Button panels
 
 "Add a control" → "Button panel": a field that carries any other control, 4×2 cells for example. The number of columns (up to 12) and rows (up to 8) is in its "Properties".
 
-- **Fill it**: "Add to the panel" puts new controls into free cells. A button, a switch or a knob takes one cell, larger ones take several: a rotary switch and a number pad 2×2, a joystick 3×3, a throttle 3×5, a keyboard 8×3. The menu shows the size; what has no room is greyed out, then add columns or rows. Bring an existing control to the panel with the grip and it settles in the nearest free place.
+- **Fill it**: "Add to the panel" puts new controls into free cells. A button, a switch or a knob takes one cell, larger ones take several: a slider 1×2, a rotary switch and a number pad 2×2, a joystick 3×3, a throttle 3×5, a keyboard 8×3. The menu shows the size; what has no room is greyed out, then add columns or rows. Bring an existing control to the panel with the grip and it settles in the nearest free place.
 - **Move everything together**: take the bar at the near edge, or an empty cell. The bar can carry the name of the group: "Rename", or `"params": {"label": "RADIO"}` in the profile.
 - **Take a control off**: carry it away with the grip, or "Take off the panel".
 - "Copy with its buttons" repeats the whole group with bindings of its own. When a panel is deleted, its controls stay where they are.
