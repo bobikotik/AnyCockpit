@@ -322,6 +322,34 @@ void Editor::load(const std::filesystem::path& file) {
     });
 }
 
+void Editor::rename_profile(const std::string& name) {
+    if (name == file_name()) return go(Page::Profiles);
+    guarded([&] {
+        library_.rename(file_name(), name);
+        file_ = library_.file(name);
+        profile_.name = name;
+        for (Profile& p : undo_) p.name = name;
+        if (unsaved_) remember();
+        else save(file_);  // the name is in the file too
+        go(Page::Profiles);
+    });
+}
+
+void Editor::remove_profile() {
+    const std::string name = file_name();
+    const auto& all = library_.names();
+    const auto next = std::find_if(all.begin(), all.end(), [&](const std::string& n) { return n != name; });
+    if (next == all.end()) return;
+    const auto other = library_.file(*next);
+    load(other);
+    if (file_ != other) return;  // it is damaged, and that has been said
+    guarded([&] {
+        library_.remove(name);
+        remember();
+        go(Page::Profiles);
+    });
+}
+
 // ---- the menu
 
 void Editor::go(Page page) {
@@ -336,20 +364,22 @@ void Editor::go(Page page) {
     if (page_ == Page::Controls) controls_top_ = menu_.top();
     page_ = page;
     named_ = 0;
-    typing_ = false;
+    typing_ = naming_profile_ = false;
     if (page == Page::Profiles) library_.refresh();
     menu_.scroll_to(page == Page::Controls ? controls_top_ : 0);
     filling_.clear();
 }
 
 Editor::Tab Editor::tab() const {
-    if (page_ == Page::Name || page_ == Page::When || page_ == Page::Confirm) return Tab::Control;
+    if (page_ == Page::Confirm) return question_.back == Page::Profiles ? Tab::Profile : Tab::Control;
+    if (page_ == Page::Name) return naming_profile_ ? Tab::Profile : Tab::Control;
+    if (page_ == Page::When) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
     return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
 }
 
 void Editor::build() {
-    if (((page_ > Page::Control && page_ <= Page::Xbox) || page_ == Page::Name || page_ == Page::When) && !selected()) go(Page::Control);
+    if (((page_ > Page::Control && page_ <= Page::Xbox) || (page_ == Page::Name && !naming_profile_) || page_ == Page::When) && !selected()) go(Page::Control);
     menu_.clear();
     title_.clear();
     back_ = nullptr;

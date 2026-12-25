@@ -488,6 +488,49 @@ TEST_CASE("what a button does can depend on a rotary switch") {
     CHECK(bound(dial + ".pos_1") == "key:H");
 }
 
+TEST_CASE("a profile is renamed and deleted in the menu") {
+    Rig r;
+    std::filesystem::copy_file(r.folder / "hotas.json", r.folder / "hotas.json.bak");
+    r.editor->set_game("Game.exe", false);
+    r.editor->keep_for_game(true);
+    r.step();
+    r.tap("Profile");
+    r.tap("Rename");
+    r.tap("Erase all");
+    CHECK(r.editor->file_name() == "hotas");  // not before it is confirmed
+    for (const char* key : {"X", "B", "O", "X"}) r.tap(key);
+    r.tap("Rename");
+    CHECK(r.editor->file_name() == "hotas");  // XBOX is xbox, which is taken
+    CHECK(r.editor->message().find("already") != std::string::npos);
+    r.tap("Erase");
+    r.tap("Русский");
+    r.tap("Ж");
+    r.tap("Rename");
+    CHECK(r.editor->file_name() == "XBOЖ");
+    CHECK(r.editor->profile().name == "XBOЖ");
+    CHECK(r.editor->kept_for_game());
+    CHECK_FALSE(std::filesystem::exists(r.folder / "hotas.json"));
+    CHECK_FALSE(std::filesystem::exists(r.folder / "hotas.json.bak"));
+    CHECK(std::filesystem::exists(r.folder / utf8_path("XBOЖ.json.bak")));
+    CHECK(parse_profile(read_json(r.editor->file())).name == "XBOЖ");
+    CHECK(Memory::load(r.folder / "user.memory").profile == "XBOЖ");
+
+    Library library(r.folder, {}, r.folder / "user.memory");
+    for (const char* bad : {"", "a/b", "what?", "CON", "com1", "end.", " x"}) CHECK_THROWS(library.rename("xbox", bad));
+    CHECK(std::filesystem::exists(r.folder / "xbox.json"));
+
+    r.tap("Delete");
+    r.tap("Cancel");
+    CHECK(r.editor->file_name() == "XBOЖ");
+    r.tap("Delete");
+    r.tap("Delete");
+    CHECK(r.editor->file_name() == "xbox");
+    CHECK_FALSE(r.editor->kept_for_game());
+    CHECK(std::filesystem::exists(r.folder / "deleted" / utf8_path("XBOЖ.json")));
+    CHECK_FALSE(std::filesystem::exists(r.folder / utf8_path("XBOЖ.json")));
+    CHECK(r.editor->menu().pad_of("Delete") < 0);  // the last one stays
+}
+
 TEST_CASE("the mode of the throttle") {
     Rig r("xbox");
     r.tap("Control");

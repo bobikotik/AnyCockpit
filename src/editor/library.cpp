@@ -1,6 +1,10 @@
 #include "editor/library.h"
 
+#include <algorithm>
+#include <stdexcept>
+
 #include "core/config.h"
+#include "core/language.h"
 
 namespace anycockpit {
 
@@ -40,6 +44,36 @@ std::filesystem::path Library::new_file(const std::string& name) const {
     int n = 2;
     while (std::filesystem::exists(file(name + "-" + std::to_string(n)))) ++n;
     return file(name + "-" + std::to_string(n));
+}
+
+void Library::rename(const std::string& from, const std::string& to) {
+    // What Windows does not take as the name of a file.
+    std::string stem = to.substr(0, to.find('.'));
+    std::transform(stem.begin(), stem.end(), stem.begin(), [](unsigned char c) { return c < 128 ? static_cast<char>(std::toupper(c)) : static_cast<char>(c); });
+    const bool port = stem.size() == 4 && (stem.rfind("COM", 0) == 0 || stem.rfind("LPT", 0) == 0) && stem[3] >= '0' && stem[3] <= '9';
+    if (to.empty() || to.find_first_of("<>:\"/\\|?*") != std::string::npos || to.back() == '.' || to.back() == ' ' || to.front() == ' ' || to.front() == '.' ||
+        stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL" || port)
+        throw std::runtime_error(tr("this cannot be the name of a file"));
+    std::error_code none;
+    if (std::filesystem::exists(file(to)) && !std::filesystem::equivalent(file(from), file(to), none)) throw std::runtime_error(tr("there is a profile {} already", to));
+    std::filesystem::rename(file(from), file(to));
+    const auto backup = [this](const std::string& name) { return folder_ / utf8_path(name + ".json.bak"); };
+    if (!std::filesystem::exists(backup(to), none)) std::filesystem::rename(backup(from), backup(to), none);
+    for (auto& [game, name] : memory.games)
+        if (name == from) name = to;
+    refresh();
+}
+
+void Library::remove(const std::string& name) {
+    const auto bin = folder_ / "deleted";
+    std::filesystem::create_directories(bin);
+    std::string free = name;
+    for (int n = 2; std::filesystem::exists(bin / utf8_path(free + ".json")); ++n) free = name + "-" + std::to_string(n);
+    std::filesystem::rename(file(name), bin / utf8_path(free + ".json"));
+    std::error_code none;
+    std::filesystem::rename(folder_ / utf8_path(name + ".json.bak"), bin / utf8_path(free + ".json.bak"), none);
+    std::erase_if(memory.games, [&](const auto& kept) { return kept.second == name; });
+    refresh();
 }
 
 std::string Library::profile_for(const std::string& game) const {

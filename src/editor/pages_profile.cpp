@@ -14,7 +14,13 @@ void Editor::profiles_page() {
     for (const std::string& name : library_.names()) {
         std::string games;
         for (const std::string& game : library_.games_of(name)) games += (games.empty() ? " (" : ", ") + short_name(game);
-        entries.push_back({name + games + (games.empty() ? "" : ")"), [this, name] {
+        std::string text = name + games + (games.empty() ? "" : ")");
+        if (const auto all = characters(text); all.size() > 26 && all.size() > characters(name).size()) {  // it would be too small to read
+            text.clear();
+            for (size_t i = 0; i < std::max<size_t>(25, characters(name).size()); ++i) text += all[i];
+            text += "…";
+        }
+        entries.push_back({text, [this, name] {
             if (name == file_name()) return;
             if (unsaved_) say(tr("Save first"));
             else open(name);
@@ -30,7 +36,7 @@ void Editor::profiles_page() {
                      [this, here] { keep_for_game(here ? "" : file_name()); }, here);
     }
     // A copy made while a game is running is meant for that game.
-    menu_.button(6, 0, 6, game_.empty() ? tr("Save a copy") : tr("Copy for {}", short_name(game_)), [this] {
+    menu_.button(6, 0, 4, game_.empty() ? tr("Save a copy") : tr("Copy for {}", short_name(game_)), [this] {
         const auto file = library_.new_file(game_.empty() ? file_name() : short_name(game_));
         profile_.name = name_of(file);
         profile_.games.clear();  // those of the original
@@ -39,7 +45,7 @@ void Editor::profiles_page() {
         library_.refresh();
         if (file_ == file) keep_for_game(name_of(file));
     });
-    menu_.button(6, 6, 12, tr("New, empty"), [this] {
+    menu_.button(6, 4, 8, tr("New, empty"), [this] {
         if (unsaved_) return say(tr("Save first"));
         guarded([&] {
             const auto file = library_.new_file(game_.empty() ? "new" : short_name(game_));
@@ -61,10 +67,19 @@ void Editor::profiles_page() {
             go(Page::Add);
         });
     });
-    menu_.button(7, 0, 6, unsaved_ ? tr("Back to the saved one") : tr("No changes"), unsaved_ ? Menu::Action([this] { load(file_); }) : nullptr);
+    menu_.button(7, 0, 4, unsaved_ ? tr("Back to the saved one") : tr("No changes"), unsaved_ ? Menu::Action([this] { load(file_); }) : nullptr);
+    menu_.button(6, 8, 12, tr("Rename"), [this] {
+        go(Page::Name);
+        naming_profile_ = true;
+        draft_ = file_name();
+        letters_of(draft_);
+    });
+    menu_.button(7, 8, 12, tr("Delete"), library_.names().size() < 2 ? nullptr : Menu::Action([this] {
+        ask(tr("Delete {}?", tr("Profile: {}", file_name())), {tr("The file moves to profiles/deleted")}, tr("Delete"), [this] { remove_profile(); }, Page::Profiles);
+    }));
     const auto all = languages();
     const auto now = std::find_if(all.begin(), all.end(), [&](const Language& l) { return l.code == library_.memory.language; });
-    menu_.button(7, 6, 12, now == all.end() ? tr("Language: as in Windows") : tr("Language: {}", now->name), [this, all, now = now - all.begin()] {
+    menu_.button(7, 4, 8, now == all.end() ? tr("Language: as in Windows") : tr("Language: {}", now->name), [this, all, now = now - all.begin()] {
         const size_t next = now == static_cast<std::ptrdiff_t>(all.size()) ? 0 : static_cast<size_t>(now) + 1;
         set_language(next < all.size() ? all[next].code : "");
     });

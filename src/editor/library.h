@@ -21,6 +21,10 @@ public:
     std::filesystem::path file(const std::string& name) const;
     std::filesystem::path new_file(const std::string& name) const;  // with a number if the name is taken
 
+    // Both throw if it cannot be done. The former file (.bak) goes along, and so do the games kept for the profile.
+    void rename(const std::string& from, const std::string& to);
+    void remove(const std::string& name);  // into the folder "deleted" beside the profiles
+
     std::string profile_for(const std::string& game) const;  // the player's choice, or else the one that names the game; or ""
     std::vector<std::string> games_of(const std::string& profile) const;
     void keep(const std::string& game, const std::string& profile);  // "": none

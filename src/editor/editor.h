@@ -86,6 +86,9 @@ private:
     void settings_page();
     void curves_page();
     void name_page();
+    // The page with the letters. `text` is what has been typed, `type` takes what it becomes.
+    void letters(const std::string& text, const std::function<void(const std::string&)>& type);
+    void letters_of(const std::string& text);  // shows those it is written with
     void when_page();
     void confirm_page();
     void ask(const std::string& title, std::vector<std::string> lines, const std::string& yes, Menu::Action action, Page back);
@@ -107,6 +110,8 @@ private:
     void add_control(const std::string& type, const std::string& panel = "");  // or into a cell of the panel
     void copy_control();
     void remove_control();
+    void rename_profile(const std::string& name);
+    void remove_profile();
     void set_target(const std::string& target);
     void save(const std::filesystem::path& file);
     void load(const std::filesystem::path& file);
@@ -141,6 +146,8 @@ private:
     std::string tuned_;    // Tunable::key on the page with the curves
     int named_ = 0;         // on the page with the letters: 0 the control itself, or a mark of it, from 1
     bool typing_ = false;   // a name is undone as a whole, not by letters
+    bool naming_profile_ = false;
+    std::string draft_;     // of the name of the profile: a file is not renamed letter by letter
     std::string letters_;   // code of the language whose letters are shown
     struct Question { std::vector<std::string> lines; std::string title, yes; Menu::Action action; Page back = Page::Main; } question_;
     std::string title_, status_;

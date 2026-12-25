@@ -75,7 +75,8 @@ void Editor::when_page() {
         const std::string label = i.params.value("label", "");
         Group g{label.empty() ? i.id : label, {}};
         for (const std::string& name : names) g.entries.push_back(entry(name, called(name))), known.push_back(name);
-        all.push_back(g);
+        const bool used = std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& x) { return x.channel == channel_ && x.when.rfind(i.id + ".", 0) == 0; });
+        all.insert(used ? all.begin() + 1 : all.end(), g);  // what it depends on already is seen without scrolling
     }
     Group other{tr("Others"), {}};  // written in the file, or left by a control that is gone
     for (const Binding& b : profile_.bindings)
