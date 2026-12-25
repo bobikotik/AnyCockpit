@@ -1,0 +1,421 @@
+# Reference: controls, channels, targets
+
+Made by `AnyCockpit-cli.exe --describe templates\REFERENCE.md`, do not edit by hand.
+
+The name of a channel is the `id` of the control, a dot and the name from the table: for a joystick with `"id": "stick"` roll is `stick.x`.
+An axis runs from -1 to 1 and rests at 0, a slider from 0 to 1, a button is 0 or 1.
+
+## `button_round` — Button
+
+Pressed with a finger or the ray. Fits a cell of a panel. Lies within a sphere with a radius of 0.04 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `press` | button | Press |
+
+Settings in `params`:
+
+- `latching` — Stays down: `false` (no), `true` (yes); normally `false`
+- `color` — Colour: `[0.6,0.04,0.02]` (red), `[0.75,0.35,0.02]` (yellow), `[0.03,0.55,0.1]` (green), `[0.03,0.2,0.7]` (blue)
+- `label` — short and in capitals: `"GEAR"`
+
+## `collective_basic` — Collective
+
+Held by the hand. Takes 3 × 8 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.39 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `value` | slider | Lever |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+
+Settings in `params`:
+
+- `swing_deg` — Travel, °: 15..45; normally `28`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `initial` — where the lever stands at first: 0..1, 1 is up; normally `0`
+- `rest_mm` — as for a throttle: 0..30; normally `0`
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
+
+## `grid_panel` — Button panel
+
+Carries other controls. Lies within a sphere with a radius of 0.157 m.
+
+Settings in `params`:
+
+- `columns` — Columns: 1..12; normally `4`
+- `rows` — Rows: 1..8; normally `2`
+- `label` — short and in capitals: `"GEAR"`
+
+## `handlebar_basic` — Handlebar
+
+Held by the hand. Takes 4 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.37 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `steer` | axis | Steering |
+| `gas` | slider | Gas |
+| `brake` | slider | Brake |
+| `clutch` | slider | Clutch |
+| `right.mini_x` | axis | R: Thumbstick: sideways (with another setting) |
+| `right.mini_y` | axis | R: Thumbstick: up (with another setting) |
+| `right.lower` | button | R: Button A/X |
+| `right.upper` | button | R: Button B/Y |
+| `right.click` | button | R: Stick click |
+| `right.hat_up` | button | R: Hat up |
+| `right.hat_right` | button | R: Hat right |
+| `right.hat_down` | button | R: Hat down |
+| `right.hat_left` | button | R: Hat left |
+| `right.rest_tap` | button | R: Tap on the rest |
+| `right.rest` | button | R: Thumb on the rest |
+| `left.mini_x` | axis | L: Thumbstick: sideways (with another setting) |
+| `left.mini_y` | axis | L: Thumbstick: up (with another setting) |
+| `left.lower` | button | L: Button A/X |
+| `left.upper` | button | L: Button B/Y |
+| `left.click` | button | L: Stick click |
+| `left.hat_up` | button | L: Hat up |
+| `left.hat_right` | button | L: Hat right |
+| `left.hat_down` | button | L: Hat down |
+| `left.hat_left` | button | L: Hat left |
+| `left.rest_tap` | button | L: Tap on the rest |
+| `left.rest` | button | L: Thumb on the rest |
+
+Settings in `params`:
+
+- `range_deg` — Lock to lock, °: 30..110; normally `70`
+- `throttle` — Gas: `"twist"` (twist grip), `"trigger"` (trigger); normally `"twist"`
+- `throttle_deg` — Grip travel, °: 30..90; normally `50`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0.04, 1.2, 1, 0), `gas` (0.05, 1, 1, 0)
+
+## `keyboard_basic` — Keyboard
+
+Pressed with a finger or the ray. Takes 8 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.21 m.
+
+Every key is already bound to the same key, no `bindings` are needed.
+
+## `knob_round` — Knob
+
+Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Fits a cell of a panel. Lies within a sphere with a radius of 0.045 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `next` | button | Click clockwise |
+| `previous` | button | Click back |
+| `press` | button | Press |
+| `pos_1` | button | Mark 1 (with another setting) |
+| `pos_2` | button | Mark 2 (with another setting) |
+| `pos_3` | button | Mark 3 (with another setting) |
+| `pos_4` | button | Mark 4 (with another setting) |
+| `pos_5` | button | Mark 5 (with another setting) |
+| `pos_6` | button | Mark 6 (with another setting) |
+| `pos_7` | button | Mark 7 (with another setting) |
+| `pos_8` | button | Mark 8 (with another setting) |
+| `press_1` | button | Press at mark 1 (with another setting) |
+| `press_2` | button | Press at mark 2 (with another setting) |
+| `press_3` | button | Press at mark 3 (with another setting) |
+| `press_4` | button | Press at mark 4 (with another setting) |
+| `press_5` | button | Press at mark 5 (with another setting) |
+| `press_6` | button | Press at mark 6 (with another setting) |
+| `press_7` | button | Press at mark 7 (with another setting) |
+| `press_8` | button | Press at mark 8 (with another setting) |
+
+Settings in `params`:
+
+- `turn` — Turns: `"endless"` (without end), `"marks"` (between marks); normally `"endless"`
+- `positions` — Marks: 2..8; normally `4`; only with `"turn": "marks"`
+- `step_deg` — Turn per click, °: 15..45; normally `25`
+- `label` — short and in capitals: `"GEAR"`
+- `marks` — names of the marks, only for `selector_dial`: `["BOMB", "CARGO"]`; up to 6 capitals, set `positions` to their number
+- `initial` — the mark it stands at first: 1..8; normally `1`
+
+## `numpad_basic` — Number pad
+
+Pressed with a finger or the ray. Takes 2 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.07 m.
+
+Every key is already bound to the same key, no `bindings` are needed.
+
+## `selector_dial` — Rotary switch
+
+Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Takes 2 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.09 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `next` | button | Click clockwise |
+| `previous` | button | Click back |
+| `press` | button | Press |
+| `pos_1` | button | Mark 1 |
+| `pos_2` | button | Mark 2 |
+| `pos_3` | button | Mark 3 |
+| `pos_4` | button | Mark 4 |
+| `pos_5` | button | Mark 5 (with another setting) |
+| `pos_6` | button | Mark 6 (with another setting) |
+| `pos_7` | button | Mark 7 (with another setting) |
+| `pos_8` | button | Mark 8 (with another setting) |
+| `press_1` | button | Press at mark 1 |
+| `press_2` | button | Press at mark 2 |
+| `press_3` | button | Press at mark 3 |
+| `press_4` | button | Press at mark 4 |
+| `press_5` | button | Press at mark 5 (with another setting) |
+| `press_6` | button | Press at mark 6 (with another setting) |
+| `press_7` | button | Press at mark 7 (with another setting) |
+| `press_8` | button | Press at mark 8 (with another setting) |
+
+Settings in `params`:
+
+- `turn` — Turns: `"endless"` (without end), `"marks"` (between marks); normally `"marks"`
+- `positions` — Marks: 2..8; normally `4`; only with `"turn": "marks"`
+- `step_deg` — Turn per click, °: 15..45; normally `25`
+- `label` — short and in capitals: `"GEAR"`
+- `marks` — names of the marks, only for `selector_dial`: `["BOMB", "CARGO"]`; up to 6 capitals, set `positions` to their number
+- `initial` — the mark it stands at first: 1..8; normally `1`
+
+## `shifter_basic` — Gear shifter
+
+Held by the hand. Takes 3 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.2 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `gear_1` | button | 1st gear |
+| `gear_2` | button | 2nd gear |
+| `gear_3` | button | 3rd gear |
+| `gear_4` | button | 4th gear |
+| `gear_5` | button | 5th gear |
+| `gear_6` | button | 6th gear |
+| `gear_7` | button | 7th gear (with another setting) |
+| `gear_r` | button | Reverse |
+| `shift_up` | button | Shift up (with another setting) |
+| `shift_down` | button | Shift down (with another setting) |
+| `mini_x` | axis | Thumbstick: sideways (with another setting) |
+| `mini_y` | axis | Thumbstick: up (with another setting) |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up |
+| `hat_right` | button | Hat right |
+| `hat_down` | button | Hat down |
+| `hat_left` | button | Hat left |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+
+Settings in `params`:
+
+- `gate` — Pattern: `"5"` (5 + R), `"6"` (6 + R), `"7"` (7 + R), `"sequential"` (sequential); normally `"6"`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
+
+## `stick_basic` — Joystick
+
+Held by the hand. Takes 3 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.22 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `x` | axis | Roll |
+| `y` | axis | Pitch |
+| `twist` | axis | Yaw |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+
+Settings in `params`:
+
+- `lean` — Lean with: `"wrist"` (wrist), `"hand"` (whole hand); normally `"wrist"`
+- `range_deg` — Full lean, °: 10..45; normally `25`
+- `twist_range_deg` — Full twist, °: 10..60; normally `30`
+- `centre_lock_deg` — Centre lock, °: 0..8; normally `0`
+- `returns` — Returns to centre: `true` (yes), `false` (no)
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `x` (0.06, 1.5, 1, 0), `y` (0.06, 1.5, 1, 0), `twist` (0.06, 1.5, 1, 0), `mini` (0.12, 1.3, 1, 0)
+
+## `stick_center` — Floor joystick
+
+Held by the hand. Takes 4 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.33 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `x` | axis | Roll |
+| `y` | axis | Pitch |
+| `twist` | axis | Yaw |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+
+Settings in `params`:
+
+- `lean` — Lean with: `"wrist"` (wrist), `"hand"` (whole hand); normally `"hand"`
+- `range_deg` — Full lean, °: 10..45; normally `15`
+- `twist_range_deg` — Full twist, °: 10..60; normally `35`
+- `centre_lock_deg` — Centre lock, °: 0..8; normally `0`
+- `returns` — Returns to centre: `true` (yes), `false` (no)
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `x` (0.06, 1.5, 1, 0), `y` (0.06, 1.5, 1, 0), `twist` (0.25, 1.5, 1, 0), `mini` (0.12, 1.3, 1, 0)
+
+## `throttle_basic` — Throttle
+
+Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.22 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `value` | slider | Lever |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+
+Settings in `params`:
+
+- `mode` — Mode: `"two-sided"` (two-sided), `"one-sided"` (one-sided)
+- `detent_percent` — Detent at, %: 50..95; normally `80`; only with `"mode": "one-sided"`
+- `middle_zone` — Detent width: 0..0.4; normally `0.15`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `initial` — where the lever stands at first: 0..1; normally in the middle with `"mode": "two-sided"`, otherwise `0`
+- `rest_mm` — a lever that stands still moves only after a push of so many millimetres, so that a trembling hand does not change the thrust: 0..30; normally `0`
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
+
+## `throttle_flat` — Throttle, hand on top
+
+Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.22 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `value` | slider | Lever |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+
+Settings in `params`:
+
+- `mode` — Mode: `"two-sided"` (two-sided), `"one-sided"` (one-sided)
+- `detent_percent` — Detent at, %: 50..95; normally `80`; only with `"mode": "one-sided"`
+- `middle_zone` — Detent width: 0..0.4; normally `0.15`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `initial` — where the lever stands at first: 0..1; normally in the middle with `"mode": "two-sided"`, otherwise `0`
+- `rest_mm` — a lever that stands still moves only after a push of so many millimetres, so that a trembling hand does not change the thrust: 0..30; normally `0`
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
+
+## `toggle` — Toggle switch
+
+Pressed with a finger or the ray. Its lever can be taken with the trigger and moved. Fits a cell of a panel. Lies within a sphere with a radius of 0.045 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `up` | button | Up / on |
+| `middle` | button | Middle (with another setting) |
+| `down` | button | Down / off |
+| `flip` | button | Every flip |
+
+Settings in `params`:
+
+- `positions` — Positions: `2` (2), `3` (3); normally `2`
+- `pulse` — Signal of a position: `false` (hold), `true` (pulse); normally `false`
+- `spring` — Returns to middle: `false` (no), `true` (yes); normally `false`
+- `label` — short and in capitals: `"GEAR"`
+
+## `wheel_basic` — Steering wheel
+
+Held by the hand. Takes 4 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.27 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `steer` | axis | Steering |
+| `gas` | slider | Gas |
+| `brake` | slider | Brake |
+| `right.mini_x` | axis | R: Thumbstick: sideways (with another setting) |
+| `right.mini_y` | axis | R: Thumbstick: up (with another setting) |
+| `right.lower` | button | R: Button A/X |
+| `right.upper` | button | R: Button B/Y |
+| `right.click` | button | R: Stick click |
+| `right.hat_up` | button | R: Hat up |
+| `right.hat_right` | button | R: Hat right |
+| `right.hat_down` | button | R: Hat down |
+| `right.hat_left` | button | R: Hat left |
+| `right.rest_tap` | button | R: Tap on the rest |
+| `right.rest` | button | R: Thumb on the rest |
+| `left.mini_x` | axis | L: Thumbstick: sideways (with another setting) |
+| `left.mini_y` | axis | L: Thumbstick: up (with another setting) |
+| `left.lower` | button | L: Button A/X |
+| `left.upper` | button | L: Button B/Y |
+| `left.click` | button | L: Stick click |
+| `left.hat_up` | button | L: Hat up |
+| `left.hat_right` | button | L: Hat right |
+| `left.hat_down` | button | L: Hat down |
+| `left.hat_left` | button | L: Hat left |
+| `left.rest_tap` | button | L: Tap on the rest |
+| `left.rest` | button | L: Thumb on the rest |
+
+Settings in `params`:
+
+- `range_deg` — Lock to lock, °: 180..1080; normally `540`
+- `returns` — Returns to centre: `true` (yes), `false` (no); normally `true`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0, 1, 1, 0)
+
+## Targets (`target`)
+
+| Kind | Example | Allowed |
+|---|---|---|
+| Joystick axis | `vjoy:1:axis:X` | devices 1 and 2, eight axes |
+| Joystick button | `vjoy:1:button:5` | devices 1 and 2, buttons 1..128 |
+| Gamepad axis | `xbox:1:axis:LX` | LX, RX: + right; LY, RY: + up; LT, RT: -1 released, 1 pressed |
+| Gamepad button | `xbox:1:button:A` | |
+| Keys | `key:LCtrl+G` | a combination is joined with plus signs |
+| Keys in a row | `key:Home, PageUp, PageUp` | separated by commas, up to 0.1 s each; sent once when the channel comes on, not when the profile loads |
+
+Two controls can work as a pair: with `"when": "kind.pos_2"` a binding works only while that channel is on. So a rotary switch chooses what the switch beside it does:
+
+```json
+{"channel": "step.up", "target": "key:H", "when": "kind.pos_1"},
+{"channel": "step.up", "target": "key:Y", "when": "kind.pos_2"}
+```
+
+vJoy axes: `X` `Y` `Z` `RX` `RY` `RZ` `SL0` `SL1`
+
+Xbox axes: `LX` `LY` `RX` `RY` `LT` `RT`
+
+Xbox buttons: `A` `B` `X` `Y` `LB` `RB` `LS` `RS` `START` `BACK` `UP` `DOWN` `LEFT` `RIGHT`
+
+Keys: `A` `B` `C` `D` `E` `F` `G` `H` `I` `J` `K` `L` `M` `N` `O` `P` `Q` `R` `S` `T` `U` `V` `W` `X` `Y` `Z` `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` `F1` `F2` `F3` `F4` `F5` `F6` `F7` `F8` `F9` `F10` `F11` `F12` `Space` `Enter` `Esc` `Tab` `Backspace` `Up` `Down` `Left` `Right` `Insert` `Delete` `Home` `End` `PageUp` `PageDown` `LShift` `LCtrl` `LAlt` `RShift` `RCtrl` `RAlt` `CapsLock` `minus` `equals` `lbracket` `rbracket` `backslash` `semicolon` `apostrophe` `comma` `period` `slash` `grave` `Num0` `Num1` `Num2` `Num3` `Num4` `Num5` `Num6` `Num7` `Num8` `Num9` `NumPlus` `NumMinus` `NumMultiply` `NumDivide` `NumPeriod` `NumEnter`

@@ -1,0 +1,497 @@
+#include "interact/cockpit.h"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+#include "core/grid.h"
+
+namespace anycockpit {
+
+namespace {
+// Short dropouts (tracking glitches, SteamVR switching input priority) must not drop the stick.
+constexpr float kLostTolerance = 0.25f;
+constexpr float kHideAfter = 0.3f;  // buttons still down when a control is let go must not reach the game
+constexpr float kPedalFree = 0.05f;
+constexpr float kFullSink = 1;  // metres, i.e. to the end of any travel
+constexpr float kSpot = 0.024f, kCellReach = 0.065f;  // the second is more than the way to a neighbouring cell
+constexpr float kRayLength = 1.5f;
+constexpr float kFingerNear = 0.05f;     // the finger takes over from the ray
+constexpr float kFingerRelease = 0.003f;  // above the surface
+constexpr float kFingerSlip = 0.006f;     // sideways while pressed
+
+bool inside(const Pad& p, Vec3 v, float margin) {
+    return std::fabs(v.x - p.center.x) <= p.half_x + margin && std::fabs(v.z - p.center.z) <= p.half_z + margin;
+}
+}
+
+Cockpit::Cockpit(const Profile& profile, std::map<std::string, ControlType> types) : types_(std::move(types)) { apply(profile); }
+
+void Cockpit::apply(const Profile& profile) {
+    std::vector<Instance> fresh;
+    std::vector<int> kept;  // index of the present instance whose control is taken over, or -1
+    for (const Placement& p : profile.controls) {
+        const auto type = types_.find(p.type);
+        if (type == types_.end()) throw std::runtime_error("'" + p.id + "': unknown control type '" + p.type + "'");
+        Instance i;
+        i.id = p.id;
+        i.type = type->second;
+        i.params = p.params;
+        i.pose = p.pose;
+        const auto same = std::find_if(instances_.begin(), instances_.end(), [&](const Instance& o) {
+            return o.id == p.id && o.type.type == p.type && o.params == p.params;
+        });
+        kept.push_back(same == instances_.end() ? -1 : static_cast<int>(same - instances_.begin()));
+        if (kept.back() < 0) {
+            nlohmann::json params = type->second.params;
+            params.merge_patch(p.params);
+            try {
+                i.control = make_control(i.type.behavior, params);
+            } catch (const std::exception& e) {
+                throw std::runtime_error("'" + p.id + "': " + e.what());
+            }
+        }
+        fresh.push_back(std::move(i));
+    }
+    for (int hand = 0; hand < 2; ++hand) {
+        release(hand);
+        hands_[hand].moving = -1;
+        if (hands_[hand].pointer.instance != kMenu) unpress(hand);
+    }
+    const std::string selected = selected_ >= 0 ? instances_[selected_].id : "";
+    for (size_t n = 0; n < fresh.size(); ++n)
+        if (kept[n] >= 0) fresh[n].control = std::move(instances_[kept[n]].control);
+    for (size_t n = 0; n < fresh.size(); ++n) {
+        if (const float r = fresh[n].control->radius(); r > 0) fresh[n].type.radius = r;
+        const Placement& p = profile.controls[n];
+        if (p.panel.empty()) continue;
+        const auto panel = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.panel; });
+        if (panel == fresh.end() || !is_grid(panel->type)) continue;
+        fresh[n].panel = static_cast<int>(panel - fresh.begin());
+        fresh[n].slot = p.slot;
+    }
+    instances_ = std::move(fresh);
+    hide_both_ = profile.hide_both_controllers;
+    selected_ = moved_ = -1;
+    for (size_t n = 0; n < instances_.size(); ++n)
+        if (instances_[n].id == selected) selected_ = static_cast<int>(n);
+}
+
+void Cockpit::set_editing(bool on) {
+    if (on != editing_)
+        for (int hand = 0; hand < 2; ++hand) {
+            release(hand);
+            hands_[hand].moving = -1;
+            if (hands_[hand].pointer.instance != kMenu) unpress(hand);
+        }
+    editing_ = on;
+}
+
+void Cockpit::set_menu(IControl* menu, const Pose& world, int carrier, bool open) {
+    if (menu != menu_)
+        for (int hand = 0; hand < 2; ++hand)
+            if (hands_[hand].pointer.instance == kMenu) unpress(hand);
+    menu_ = menu;
+    menu_pose_ = world;
+    menu_carrier_ = carrier;
+    menu_open_ = open;
+}
+
+bool Cockpit::occupied(int panel, Slot slot, Cells size, int except) const {
+    for (size_t n = 0; n < instances_.size(); ++n) {
+        const Instance& i = instances_[n];
+        if (static_cast<int>(n) != except && i.panel == panel && overlap(slot, size, i.slot, i.type.cells)) return true;
+    }
+    return false;
+}
+
+std::vector<Cockpit::Spot> Cockpit::spots(int n) const {
+    const Instance& i = instances_[n];
+    if (!is_grid(i.type)) return {{i.type.center, i.type.radius * 0.6f}};
+    const Grid g = grid_of(i.params);
+    std::vector<Spot> all;
+    for (const float x : {-1.0f, 0.0f, 1.0f}) all.push_back({g.handle() + Vec3{x * g.handle_half(), 0, 0}, kSpot});
+    for (int row = 0; row < g.rows; ++row)
+        for (int column = 0; column < g.columns; ++column)
+            if (!occupied(n, {column, row}, {})) all.push_back({g.cell({column, row}), kSpot});
+    return all;
+}
+
+int Cockpit::within_reach(Vec3 palm) const {
+    int best = -1;
+    float smallest = 0.06f;
+    for (int n = 0; n < static_cast<int>(instances_.size()); ++n)
+        for (const Spot& s : spots(n)) {
+            const float gap = length(world(instances_[n]).apply(s.at) - palm) - s.radius;
+            if (gap >= smallest) continue;
+            best = n;
+            smallest = gap;
+        }
+    return best;
+}
+
+int Cockpit::aimed_at(const Pose& aim) const {
+    const Vec3 direction = aim.rotate({0, 0, -1});
+    int best = -1;
+    float nearest = 3;
+    for (int n = 0; n < static_cast<int>(instances_.size()); ++n)
+        for (const Spot& s : spots(n)) {
+            const Vec3 to = world(instances_[n]).apply(s.at) - aim.p;
+            const float along = dot(to, direction);
+            if (along <= 0 || along >= nearest || length(to - direction * along) > s.radius) continue;
+            best = n;
+            nearest = along;
+        }
+    return best;
+}
+
+// A control held over free cells jumps into them.
+void Cockpit::drop_into_cell(int n, const Pose& wanted) {
+    Instance& i = instances_[n];
+    i.panel = -1;
+    if (is_grid(i.type)) return;
+    const Cells size = i.type.cells;
+    float nearest = kCellReach;
+    for (int k = 0; k < static_cast<int>(instances_.size()); ++k) {
+        if (!is_grid(instances_[k].type)) continue;
+        const Grid g = grid_of(instances_[k].params);
+        for (int row = 0; row + size.rows <= g.rows; ++row)
+            for (int column = 0; column + size.columns <= g.columns; ++column) {
+                const Pose place = instances_[k].pose * g.place({column, row}, size);
+                const float gap = length(place.p - wanted.p);
+                if (gap >= nearest || occupied(k, {column, row}, size, n)) continue;
+                nearest = gap;
+                i.panel = k;
+                i.slot = {column, row};
+                i.pose = place;
+            }
+    }
+}
+
+void Cockpit::edit(int hand, const HandFrame& f, bool squeezed) {
+    Hand& h = hands_[hand];
+    if (h.moving >= 0) {
+        Instance& i = instances_[h.moving];
+        if (!h.latch.held()) {
+            moved_ = std::exchange(h.moving, -1);
+            h.haptic = haptic::kLetGo;
+            return;
+        }
+        const Vec3 before = i.pose.p;
+        const Pose wanted = inverse(seat_) * f.state.palm * h.grabbed;
+        const int panel = i.panel;
+        const Slot slot = i.slot;
+        i.pose = snap_ ? snapped(wanted) : wanted;
+        drop_into_cell(h.moving, wanted);
+        if (i.panel >= 0 && (i.panel != panel || i.slot.column != slot.column || i.slot.row != slot.row)) h.haptic = strongest(h.haptic, haptic::kPress);
+        else if (snap_ && length(i.pose.p - before) > 0.001f) h.haptic = strongest(h.haptic, haptic::step(0.2f));
+        if (is_grid(i.type))
+            for (Instance& o : instances_)
+                if (o.panel == h.moving) o.pose = i.pose * grid_of(i.params).place(o.slot, o.type.cells);
+        return;
+    }
+    const int target = within_reach(f.state.palm.p);
+    if (target >= 0) instances_[target].reachable = true;
+    if (squeezed && target >= 0 && hands_[1 - hand].moving != target) {
+        unpress(hand);
+        h.moving = selected_ = target;
+        h.grabbed = inverse(f.state.palm) * world(instances_[target]);
+        h.haptic = haptic::kGrab;
+        return;
+    }
+    point(hand, f);
+    if (h.clicked && h.pointer.instance < 0) {
+        if (const int aimed = aimed_at(f.aim); aimed >= 0) {
+            selected_ = aimed;
+            h.haptic = strongest(h.haptic, haptic::kPress);
+        }
+    }
+}
+
+void Cockpit::seat(const Pose& head) {
+    seat_ = rotation({0, 1, 0}, -attitude(head).heading);
+    seat_.p = head.p;
+}
+
+HandState Cockpit::local(const Instance& i, int hand, const HandState& s) const {
+    HandState r = s;
+    r.hand = hand;
+    r.palm = inverse(world(i)) * s.palm;
+    return r;
+}
+
+int Cockpit::nearest(Vec3 palm, int hand) const {
+    int best = -1;
+    float best_distance = 0;
+    for (size_t n = 0; n < instances_.size(); ++n) {
+        const Instance& i = instances_[n];
+        const Vec3 at = inverse(world(i)).apply(palm);
+        const GripPoint g = i.control->grip_near(at, hand);
+        if ((i.holder >= 0 && !i.control->two_handed()) || g.radius <= 0) continue;
+        const float distance = length(g.center - at);
+        if (distance <= g.radius && (best < 0 || distance < best_distance)) {
+            best = static_cast<int>(n);
+            best_distance = distance;
+        }
+    }
+    return best;
+}
+
+void Cockpit::release(int hand) {
+    Hand& h = hands_[hand];
+    if (h.holding < 0) return;
+    Instance& i = instances_[h.holding];
+    i.control->release(hand);
+    i.holder = hands_[1 - hand].holding == h.holding ? 1 - hand : -1;
+    h.holding = -1;
+    h.haptic = strongest(h.haptic, haptic::kLetGo);
+}
+
+bool Cockpit::driving() const {
+    return std::any_of(hands_.begin(), hands_.end(), [&](const Hand& h) { return h.holding >= 0 && instances_[h.holding].control->drives(); });
+}
+
+void Cockpit::pass_pedals(const std::array<HandFrame, 2>& frames) {
+    const bool on = driving();
+    for (int n = 0; n < 2; ++n) {
+        Hand& h = hands_[n];
+        const HandFrame& f = frames[n];
+        if (!f.valid && h.holding >= 0) continue;  // a short dropout
+        const float pull = f.valid ? std::clamp(f.state.trigger, 0.0f, 1.0f) : 0.0f;
+        const bool other = h.holding >= 0 && !instances_[h.holding].control->drives();  // its trigger belongs to that control
+        if (!on || other) h.pedal = false;
+        else if (pull < kPedalFree) h.pedal = true;
+        h.pull = h.pedal ? pull : 0;
+    }
+    for (Instance& i : instances_)
+        if (i.control->drives()) i.control->pedals(hands_[0].pull, hands_[1].pull);
+}
+
+void Cockpit::unpress(int hand) {
+    if (const int n = std::exchange(hands_[hand].pinching, -1); n >= 0) {
+        instances_[n].control->unpinch();
+        hands_[hand].haptic = strongest(hands_[hand].haptic, haptic::kRelease);
+    }
+    Pointer& p = hands_[hand].pointer;
+    if (p.pressed) {
+        target(p.instance).unpress(p.pad);
+        hands_[hand].haptic = strongest(hands_[hand].haptic, haptic::kRelease);
+    }
+    p = {};
+}
+
+bool Cockpit::pinch(int hand, const HandFrame& f) {
+    Hand& h = hands_[hand];
+    if (h.pinching >= 0) {
+        if (!h.trigger) {
+            unpress(hand);
+            return false;
+        }
+        Instance& i = instances_[h.pinching];
+        i.control->pinched(inverse(world(i)).apply(f.state.palm.apply(h.pinch_tip)) - h.pinch_from);
+        h.haptic = strongest(h.haptic, i.control->take_haptic(hand));
+        i.reachable = h.near_control = true;
+        return true;
+    }
+    if (editing_ || driving() || h.pointer.instance == kMenu || (h.pointer.pressed && h.pointer.ray)) return false;
+    int best = -1;
+    float nearest = 0;
+    for (int n = 0; n < static_cast<int>(instances_.size()); ++n) {
+        const GripPoint g = instances_[n].control->pinch();
+        if (g.radius <= 0 || hands_[1 - hand].pinching == n) continue;
+        const float distance = length(world(instances_[n]).apply(g.center) - f.fingertip);
+        if (distance > g.radius || (best >= 0 && distance >= nearest)) continue;
+        best = n;
+        nearest = distance;
+    }
+    if (best < 0) return false;
+    instances_[best].reachable = h.near_control = true;
+    if (!h.clicked) return false;
+    unpress(hand);  // the finger may have touched it on the way
+    h.pinching = best;
+    h.pinch_tip = inverse(f.state.palm).apply(f.fingertip);
+    h.pinch_from = inverse(world(instances_[best])).apply(f.fingertip);
+    instances_[best].control->pinched({});
+    h.haptic = strongest(h.haptic, haptic::kGrab);
+    return true;
+}
+
+void Cockpit::drag(int hand, const HandFrame& f) {
+    Pointer& p = hands_[hand].pointer;
+    const Pose to_world = target_pose(p.instance), to_local = inverse(to_world);
+    Vec3 at = to_local.apply(f.fingertip);
+    if (p.ray) {
+        const Vec3 from = to_local.apply(f.aim.p), direction = to_local.rotate(f.aim.rotate({0, 0, -1}));
+        if (direction.y >= -0.05f) return;  // along it or away
+        at = from + direction * ((p.area.center.y - from.y) / direction.y);
+    }
+    at = {std::clamp(at.x, p.area.center.x - p.area.half_x, p.area.center.x + p.area.half_x), p.area.center.y,
+          std::clamp(at.z, p.area.center.z - p.area.half_z, p.area.center.z + p.area.half_z)};
+    p.at = to_world.apply(at);
+    target(p.instance).drag(p.pad, at);
+}
+
+void Cockpit::point(int hand, const HandFrame& f) {
+    Hand& h = hands_[hand];
+    const bool trigger_was = std::exchange(h.trigger, f.state.trigger > (h.trigger ? 0.4f : 0.6f));
+    h.clicked = h.trigger && !trigger_was;
+    const Vec3 last_tip = h.had_tip ? h.last_tip : f.fingertip;
+    h.last_tip = f.fingertip;
+    h.had_tip = true;
+    if (pinch(hand, f)) return;
+
+    if (h.pointer.pressed) {
+        const Pad& pad = h.pointer.area;
+        const Vec3 tip = inverse(target_pose(h.pointer.instance)).apply(f.fingertip);
+        const bool keep = h.pointer.ray ? h.trigger : tip.y < pad.center.y + kFingerRelease && inside(pad, tip, kFingerSlip);
+        if (keep) {
+            drag(hand, f);
+            target(h.pointer.instance).sink(h.pointer.pad, h.pointer.ray ? kFullSink : pad.center.y - tip.y);
+            return;
+        }
+        unpress(hand);
+    }
+
+    Pointer best;
+    float best_distance = 0;
+    bool crossed = false;
+    // Another hand may be pressing the pad; then this one cannot.
+    const auto taken = [&](int instance, int pad) {
+        const Pointer& other = hands_[1 - hand].pointer;
+        return other.pressed && other.instance == instance && other.pad == pad;
+    };
+    const auto consider = [&](int n) {
+        const auto& pads = target(n).pads();
+        if (pads.empty()) return;
+        const Pose to_world = target_pose(n), to_local = inverse(to_world);
+        const Vec3 tip = to_local.apply(f.fingertip), before = to_local.apply(last_tip);
+        const Vec3 from = to_local.apply(f.aim.p), direction = to_local.rotate(f.aim.rotate({0, 0, -1}));
+        for (size_t k = 0; k < pads.size(); ++k) {
+            const Pad& pad = pads[k];
+            const float height = tip.y - pad.center.y;
+            const bool through = height < 0 && before.y >= pad.center.y;  // only from above, never from below or the side
+            if (best_distance >= 0 && inside(pad, tip, 0) && !taken(n, static_cast<int>(k)) && (through || (height >= 0 && height < kFingerNear))) {
+                best = {n, static_cast<int>(k), to_world.apply({tip.x, pad.center.y, tip.z}), false, false, pad};
+                crossed = through;
+                best_distance = -1;  // a finger beats any ray
+            }
+            // A squeezed hand is not pointing, and the trigger of a driver is a pedal.
+            if (pad.finger_only || best_distance < 0 || h.latch.held() || driving() || direction.y >= 0 || from.y <= pad.center.y) continue;
+            const float distance = (pad.center.y - from.y) / direction.y;
+            const Vec3 hit = from + direction * distance;
+            if (distance > kRayLength || !inside(pad, hit, 0) || taken(n, static_cast<int>(k))) continue;
+            if (best.instance >= 0 && distance >= best_distance) continue;
+            best = {n, static_cast<int>(k), to_world.apply(hit), true, false, pad};
+            best_distance = distance;
+        }
+    };
+    if (menu_ && hand != menu_carrier_) consider(kMenu);
+    if (!editing_)
+        for (size_t n = 0; n < instances_.size(); ++n) consider(static_cast<int>(n));
+    if (best.instance >= 0 && !best.area.inert && (best.instance != h.pointer.instance || best.pad != h.pointer.pad))
+        h.haptic = strongest(h.haptic, haptic::kHover);
+    h.pointer = best;
+    if (best.instance >= 0 && !best.area.inert && (best.ray ? h.clicked : crossed)) {
+        h.pointer.pressed = true;
+        target(best.instance).press(best.pad);
+        drag(hand, f);
+        target(best.instance).sink(best.pad, best.ray ? kFullSink : 0);
+        h.haptic = strongest(h.haptic, haptic::kPress);
+    }
+}
+
+std::vector<Binding> Cockpit::bindings(const Profile& profile) const {
+    std::vector<Binding> all = profile.bindings;
+    for (const Instance& i : instances_)
+        for (Binding& d : i.control->default_bindings(i.id)) {
+            const bool bound = std::any_of(profile.bindings.begin(), profile.bindings.end(),
+                                           [&](const Binding& b) { return b.channel == d.channel; });
+            if (!bound) all.push_back(std::move(d));
+        }
+    return all;
+}
+
+void Cockpit::release_all() {
+    for (int hand = 0; hand < 2; ++hand) {
+        release(hand);
+        unpress(hand);
+    }
+    pass_pedals({});
+}
+
+void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
+    for (Instance& i : instances_) {
+        i.reachable = false;
+        i.control->tick(dt);
+    }
+    for (int n = 0; n < 2; ++n) {
+        Hand& h = hands_[n];
+        const HandFrame& f = frames[n];
+        h.near_control = false;
+        if (!f.valid && h.holding >= 0 && (h.lost_for += dt) < kLostTolerance) continue;  // keep the last position
+        h.lost_for = 0;
+
+        const bool was = h.latch.held(), held = h.latch.update(f.valid, f.grip);
+        if (!held) release(n);
+        if (!f.valid) {
+            unpress(n);
+            h.had_tip = false;
+            if (h.moving >= 0) moved_ = std::exchange(h.moving, -1);
+            continue;
+        }
+        if (editing_) {
+            edit(n, f, held && !was);
+            continue;
+        }
+        if (h.holding < 0) {
+            const int target = nearest(f.state.palm.p, n);
+            if (target >= 0) instances_[target].reachable = h.near_control = true;
+            if (target < 0 || !held || was || h.pinching >= 0) {  // only closing the hand at the control grabs it
+                point(n, f);
+                continue;
+            }
+            unpress(n);
+            h.trigger = true;  // after letting go, a trigger still pulled for the control must not click anything
+            h.had_tip = false;
+            Instance& i = instances_[target];
+            i.holder = i.last_holder = n;
+            h.holding = target;
+            const HandState s = local(i, n, f.state);
+            i.control->grab(s);
+            h.palm_on_anchor = inverse(i.control->hand_anchor(n)) * s.palm;
+            h.palm_on_anchor.p = {};
+            if (i.control->seats_hand()) h.palm_on_anchor = {};
+            h.haptic = haptic::kGrab;
+        }
+        Instance& i = instances_[h.holding];
+        i.control->hold(local(i, n, f.state));
+        h.haptic = strongest(h.haptic, i.control->take_haptic(n));
+    }
+    if (menu_open())
+        for (int n = 0; n < 2; ++n) {
+            if (!frames[n].valid || hands_[n].holding >= 0 || hands_[n].moving >= 0) continue;
+            menu_->scroll(n, frames[n].state.stick_y, dt);
+            hands_[n].haptic = strongest(hands_[n].haptic, menu_->take_haptic(n));
+        }
+    pass_pedals(frames);
+    const bool in_use = hands_[0].holding >= 0 || hands_[1].holding >= 0;
+    for (Hand& h : hands_) {
+        const bool hide = h.holding >= 0 || h.pointer.instance >= 0 || h.near_control || (in_use && hide_both_) || editing_ || menu_open();
+        h.hide_for = hide ? kHideAfter : h.hide_for - dt;
+    }
+}
+
+Pose Cockpit::shown_palm(int hand) const {
+    const Hand& h = hands_[hand];
+    if (h.holding < 0) return {};
+    const Instance& i = instances_[h.holding];
+    return world(i) * i.control->hand_anchor(hand) * h.palm_on_anchor;
+}
+
+Channels Cockpit::channels() const {
+    Channels c;
+    for (const Instance& i : instances_) i.control->publish(i.id, c);
+    return c;
+}
+
+}  // namespace anycockpit

@@ -1,0 +1,13 @@
+{
+  "name": "Neutral",
+  // Zones: back (everything else), palm, fingertips, cuff, strap, hand_plate, knuckles, finger_plates, lines.
+  // color: red, green, blue, 0..1, linear. finish: fabric, leather, hard, or light (the colour of the profile). raise_mm: 0..5.
+  "zones": {
+    "back": {"color": [0.075, 0.08, 0.088]},
+    "palm": {"color": [0.032, 0.034, 0.038], "finish": "leather"},
+    "fingertips": {"color": [0.032, 0.034, 0.038], "finish": "leather"},
+    "cuff": {"color": [0.03, 0.032, 0.036]},
+    "strap": {"color": [0.13, 0.137, 0.15], "finish": "leather", "raise_mm": 0.8},
+    "knuckles": {"color": [0.13, 0.137, 0.15], "finish": "leather", "raise_mm": 1.4}
+  }
+}

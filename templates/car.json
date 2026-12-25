@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "Car",
+  "haptics": 1.0,  // strength of the vibration: 0 off .. 2
+  "sound": 0.3,  // volume of the clicks: 0 off .. 1
+  "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
+  "controls": [
+    {"id": "wheel", "type": "wheel_basic", "position": [0, -0.35, -0.45], "rotation": [0, 0, 0]},
+    {"id": "shifter", "type": "shifter_basic", "position": [0.3, -0.55, -0.4], "rotation": [0, 0, 0]}
+  ],
+  "bindings": [
+    {"channel": "wheel.steer", "target": "vjoy:1:axis:X"},
+    {"channel": "wheel.gas", "target": "vjoy:1:axis:Y"},
+    {"channel": "wheel.brake", "target": "vjoy:1:axis:Z"},
+    {"channel": "wheel.right.lower", "target": "vjoy:1:button:1"},
+    {"channel": "wheel.right.upper", "target": "vjoy:1:button:2"},
+    {"channel": "wheel.right.click", "target": "vjoy:1:button:3"},
+    {"channel": "wheel.right.rest_tap", "target": "vjoy:1:button:4"},
+    {"channel": "wheel.right.hat_up", "target": "vjoy:1:button:5"},
+    {"channel": "wheel.right.hat_right", "target": "vjoy:1:button:6"},
+    {"channel": "wheel.right.hat_down", "target": "vjoy:1:button:7"},
+    {"channel": "wheel.right.hat_left", "target": "vjoy:1:button:8"},
+    {"channel": "wheel.left.lower", "target": "vjoy:1:button:9"},
+    {"channel": "wheel.left.upper", "target": "vjoy:1:button:10"},
+    {"channel": "wheel.left.click", "target": "vjoy:1:button:11"},
+    {"channel": "wheel.left.rest_tap", "target": "vjoy:1:button:12"},
+    {"channel": "wheel.left.hat_up", "target": "vjoy:1:button:13"},
+    {"channel": "wheel.left.hat_right", "target": "vjoy:1:button:14"},
+    {"channel": "wheel.left.hat_down", "target": "vjoy:1:button:15"},
+    {"channel": "wheel.left.hat_left", "target": "vjoy:1:button:16"},
+    {"channel": "shifter.gear_1", "target": "vjoy:1:button:17"},
+    {"channel": "shifter.gear_2", "target": "vjoy:1:button:18"},
+    {"channel": "shifter.gear_3", "target": "vjoy:1:button:19"},
+    {"channel": "shifter.gear_4", "target": "vjoy:1:button:20"},
+    {"channel": "shifter.gear_5", "target": "vjoy:1:button:21"},
+    {"channel": "shifter.gear_6", "target": "vjoy:1:button:22"},
+    {"channel": "shifter.gear_7", "target": "vjoy:1:button:23"},
+    {"channel": "shifter.gear_r", "target": "vjoy:1:button:24"},
+    {"channel": "shifter.shift_up", "target": "vjoy:1:button:25"},
+    {"channel": "shifter.shift_down", "target": "vjoy:1:button:26"},
+    {"channel": "shifter.lower", "target": "vjoy:1:button:27"},
+    {"channel": "shifter.upper", "target": "vjoy:1:button:28"},
+    {"channel": "shifter.click", "target": "vjoy:1:button:29"},
+    {"channel": "shifter.rest_tap", "target": "vjoy:1:button:30"},
+    {"channel": "shifter.hat_up", "target": "vjoy:1:button:31"},
+    {"channel": "shifter.hat_right", "target": "vjoy:1:button:32"},
+    {"channel": "shifter.hat_down", "target": "vjoy:1:button:33"},
+    {"channel": "shifter.hat_left", "target": "vjoy:1:button:34"}
+  ]
+}

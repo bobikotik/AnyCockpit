@@ -1,0 +1,10 @@
+{
+  "name": "White",
+  "parts": {
+    "body": {"color": [0.4, 0.405, 0.41], "finish": "paint"},
+    "grip": {"color": [0.055, 0.058, 0.065], "finish": "rubber"},
+    "parts": {"color": [0.22, 0.225, 0.235], "finish": "paint"},
+    "trim": {"color": [0.8, 0.8, 0.82], "finish": "metal"},
+    "inset": {"color": [0.025, 0.026, 0.03], "finish": "rubber"}
+  }
+}

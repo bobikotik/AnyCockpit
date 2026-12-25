@@ -1,0 +1,19 @@
+{
+  "name": "Handlebar",
+  "behavior": "handlebar",
+  "place": [0, -0.42, -0.48],
+  "bounds": {"center": [0, 0, 0], "radius": 0.37},
+  "cells": [4, 2],
+  "mount": [0, -0.112, -0.024],
+  "center": [0, 0, 0],
+  "rake_deg": 25,
+  "grip": {"center": [0.27, 0.02, 0.06], "radius": 0.1},
+  "sweep_deg": 15,
+  "lever_pivot": [0.193, 0.022, -0.005],
+  "range_deg": 70,
+  "throttle": "twist",
+  "throttle_deg": 50,
+  "deadzone": 0.04,
+  "curve": 1.2,
+  "ministick": "hat"
+}

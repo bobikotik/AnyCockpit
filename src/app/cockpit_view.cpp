@@ -1,0 +1,295 @@
+#include "app/cockpit_view.h"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+#include "platform/log.h"
+#include "editor/menu.h"
+
+namespace anycockpit {
+
+namespace {
+constexpr int kMenuPanel = 900, kWristPanel = 901, kHandPanel = 1000;  // panel ids below are control indices
+constexpr float kHandRadius = 0.17f;
+constexpr float kNearGlow = 0.45f, kPointedGlow = 0.7f, kGlowSeconds = 0.08f, kPinchSeconds = 0.05f;
+constexpr float kRevealed = 0.7f, kInvisible = 0.02f;
+constexpr const char* kBlockNode = "block";  // half extents 1
+const Color kHandColor{0.16f, 0.17f, 0.19f, 1};
+}  // namespace
+
+CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, ControlType>& types, const std::filesystem::path& hands_folder,
+                         const std::vector<Glove>& gloves, const std::vector<Material>& materials)
+    : renderer_(renderer), text_(renderer), gloves_(gloves), materials_(materials) {
+    for (const auto& [name, type] : types) {
+        auto& pieces = models_[name];
+        std::vector<ModelPiece> model;
+        try {
+            model = load_model(type.model);
+        } catch (const std::exception& e) {  // a model by the player; the control works, only its labels are seen
+            logf("The model of '%s': %s", name.c_str(), e.what());
+        }
+        for (const ModelPiece& p : model) {
+            const int mesh = renderer.add_mesh(p.vertices, p.indices);
+            if (mesh < 0) throw std::runtime_error("no GPU memory for the model of '" + name + "'");
+            pieces.push_back({p.node, mesh, p.color, {{p.color.r, p.color.g, p.color.b}}});
+            if (p.node == kBlockNode) block_ = mesh;
+        }
+    }
+    for (int i = 0; i < 2; ++i) {
+        try {
+            hands_[i].bare = load_hand(hands_folder / (i ? "vr_glove_right_model_slim.glb" : "vr_glove_left_model_slim.glb"));
+            hands_[i].pinch = pinch_pose(hands_[i].bare.rest_bones());
+        } catch (const std::exception& e) {
+            logf("Hand model: %s. Simple markers are shown instead", e.what());
+        }
+    }
+    wear(kDefaultGlove);
+    make_of(kDefaultMaterial);
+}
+
+void CockpitView::make_of(const std::string& id) {
+    if (materials_.empty() || (material_ && material_->id == id)) return;
+    const auto found = std::find_if(materials_.begin(), materials_.end(), [&](const Material& m) { return m.id == id; });
+    const Material* wanted = found == materials_.end() ? &materials_.front() : &*found;
+    if (wanted == material_) return;
+    material_ = wanted;
+    for (auto& [type, pieces] : models_)
+        for (Piece& p : pieces) p.coat = coat_of(*material_, p.node, {p.color.r, p.color.g, p.color.b});
+}
+
+void CockpitView::paint(Item& item, const Coat& coat) const {
+    if (renderer_.style != Style::Metal) return;
+    item.color = {coat.color.x, coat.color.y, coat.color.z, item.color.a};
+    item.surface = coat.surface;
+}
+
+void CockpitView::wear(const std::string& name) {
+    if (name == worn_ || gloves_.empty()) return;
+    worn_ = name;
+    auto glove = std::find_if(gloves_.begin(), gloves_.end(), [&](const Glove& g) { return g.id == name; });
+    if (glove == gloves_.end()) {
+        logf("There are no gloves '%s'", name.c_str());
+        glove = gloves_.begin();
+    }
+    painted_ = !glove->zones.empty();
+    for (HandModel& h : hands_) {
+        if (h.bare.points.empty()) continue;
+        const auto [it, fresh] = h.gloves.try_emplace(glove->id);
+        if (fresh) {
+            it->second.mesh = dress(h.bare, *glove);
+            it->second.id = renderer_.add_mesh(it->second.mesh.pose({}), it->second.mesh.indices, false);
+            const Wristwatch w = make_wristwatch(it->second.mesh, &h == &hands_[1], painted_);
+            if (!w.indices.empty()) it->second.watch = renderer_.add_mesh(w.vertices, w.indices, !painted_);
+            it->second.face = w.face;
+        }
+        h.now = it->second.id > 0 ? &it->second : nullptr;
+    }
+}
+
+void CockpitView::add_hand(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand, float alpha) {
+    Color color = kHandColor;
+    if (painted_) color.a = alpha < 0.5f && renderer_.style == Style::Hologram ? 0.6f : 1;
+    else if (renderer_.style == Style::Hologram) color.a = alpha;
+    if (hands_[which].now) items.push_back({device, {1, 1, 1}, color, hands_[which].now->id, 0.3f, false, alpha < 0.5f});
+    else items.push_back({device * translation({0, 0, 0.09f}), {0.02f, 0.02f, 0.05f}, {0.6f, 0.6f, 0.6f}});
+    add_watch(items, which, device, hand);
+}
+
+void CockpitView::add_watch(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand) {
+    const Dressed* now = hands_[which].now;
+    if (watch != (which == kLeft ? Wrist::Left : Wrist::Right) || !now || now->watch < 0) return;
+    constexpr size_t kWristBone = 1;
+    const Pose wrist = device * (hand.bones.size() > kWristBone ? hand.bones : now->mesh.rest_bones())[kWristBone], face = wrist * now->face;
+    items.push_back({wrist, {1, 1, 1}, {0.055f, 0.06f, 0.07f, 1}, now->watch, 0.2f});
+    const auto line = [&](const std::string& s, float height, float down) {
+        if (const int mesh = text_.mesh(s); mesh > 0) items.push_back({face * translation({0, 0.0004f, down}), {height, 1, height}, {0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
+    };
+    line(time, 0.0135f, -0.0025f);
+    line(flown, 0.0070f, 0.0080f);
+}
+
+// The hand that has the lever of a switch is drawn holding it: thumb and index finger close on the lever, and the hand goes
+// where the lever is, not where the controller is.
+void CockpitView::pinch(int which, const Cockpit& cockpit, const HandInput& hand, float blend) {
+    HandModel& h = hands_[which];
+    const int lever = cockpit.pinched_by(which);
+    if (cockpit.held_by(which) >= 0) h.pinching = 0;
+    else h.pinching += ((lever >= 0 ? 1.0f : 0.0f) - h.pinching) * blend;
+    if (h.pinching < 0.01f) {
+        h.pinching = 0;
+        renderer_.update_mesh(h.now->id, h.now->mesh.pose(hand.bones));
+        return;
+    }
+    std::vector<Pose> bones = hand.bones.empty() ? h.bare.rest_bones() : hand.bones;
+    const Vec3 fingers = hand.device.apply(h.pinch.blend(bones, h.pinching));
+    if (lever >= 0) {
+        const auto& i = cockpit.instances()[lever];
+        h.shift = cockpit.world(i).apply(i.control->pinch().center) - fingers;
+    }
+    renderer_.update_mesh(h.now->id, h.now->mesh.pose(bones));
+}
+
+float CockpitView::wanted_opacity(const Cockpit& cockpit, int n, const IVrBackend& vr) const {
+    if (cockpit.editing() || cockpit.menu_open()) return std::max(opacity, Item::kReadable);  // or it could not be found again
+    if (!reveal || cockpit.instances()[n].holder >= 0) return opacity;
+    const float closeness = std::min(wanted_glow(cockpit, n, vr) / kNearGlow, 1.0f);
+    return opacity + (std::max(opacity, kRevealed) - opacity) * closeness;
+}
+
+// Idle controls are dim, they light up as a hand comes near and are brightest in use.
+float CockpitView::wanted_glow(const Cockpit& cockpit, int n, const IVrBackend& vr) const {
+    const auto& i = cockpit.instances()[n];
+    if (i.holder >= 0 || (cockpit.selected() == n && (cockpit.editing() || cockpit.menu_open()))) return 1;
+    float glow = i.reachable ? kPointedGlow : 0;
+    const Vec3 center = cockpit.world(i).apply(i.type.center);
+    for (int hand = 0; hand < 2; ++hand) {
+        const auto& p = cockpit.pointer(hand);
+        // Big controls highlight only the pad itself, see add_decoration.
+        if (p.instance == n && i.control->pads().size() < 3) glow = std::max(glow, p.pressed ? 1.0f : kPointedGlow);
+        if (!vr.hand(hand).valid || cockpit.held_by(hand) >= 0) continue;
+        const float gap = length(vr.hand(hand).pose.p - center) - i.type.radius * 0.6f;
+        glow = std::max(glow, kNearGlow * std::clamp(1 - gap / 0.2f, 0.0f, 1.0f));
+    }
+    return glow;
+}
+
+void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpit, int n) {
+    const bool menu = n == Cockpit::kMenu;
+    const IControl& control = menu ? *cockpit.menu() : *cockpit.instances()[n].control;
+    const Pose world = menu ? cockpit.menu_pose() : cockpit.world(cockpit.instances()[n]);
+    const float glow = menu ? 0.25f : glow_[n];
+    const auto pointed = [&](int pad) {
+        for (int hand = 0; hand < 2; ++hand) {
+            const auto& p = cockpit.pointer(hand);
+            // A pressed menu may already show another page there.
+            if (p.instance == n && p.pad == pad && !(menu && p.pressed)) return true;
+        }
+        return false;
+    };
+    int cap = block_;  // the model may bring its own shape for blocks
+    if (!menu)
+        for (const Piece& p : models_.at(cockpit.instances()[n].type.type))
+            if (p.node == kBlockNode) cap = p.mesh;
+    Decoration d;
+    control.decorate(d);
+    for (const Block& b : d.blocks) {
+        const bool lit = b.active || (b.pad >= 0 && pointed(b.pad));
+        Color color{b.color.x, b.color.y, b.color.z, 1};
+        if (b.active && renderer_.style == Style::Hologram) color = {0.6f, 0.6f, 0.6f, 1};  // shines in the tint
+        items.push_back({world * translation(b.center), b.half, color, cap, lit ? 1.0f : glow});
+        if (!menu && !b.active && material_) paint(items.back(), coat_of(*material_, kBlockNode, b.color));
+    }
+    for (int hand = 0; hand < 2; ++hand) {
+        const auto& p = cockpit.pointer(hand);
+        if (p.instance != n || !p.ray) continue;
+        Pose spot = world;
+        spot.p = world.apply(inverse(world).apply(p.at) + Vec3{0, 0.0005f, 0});
+        const float size = p.pressed ? 0.0016f : 0.0024f;
+        items.push_back({spot, {size, 0.0004f, size}, {0.2f, 0.8f, 1.0f, 1}, cap});
+    }
+    const bool dark_letters = !menu && renderer_.style == Style::Metal && material_ && material_->light();
+    for (const Label& l : d.labels) {
+        const int mesh = text_.mesh(l.text);
+        const float wide = l.fit > 0 ? text_.width(l.text) * l.height : 0, height = wide > l.fit ? l.height * l.fit / wide : l.height;
+        if (mesh > 0) items.push_back({world * translation(l.at), {height, 1, height}, (l.on_light ? renderer_.style == Style::Hologram : dark_letters) ? Color{0.02f, 0.02f, 0.02f, 1} : Color{0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
+    }
+}
+
+std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBackend& vr) {
+    std::vector<ScenePanel> panels;
+    const auto now = std::chrono::steady_clock::now();
+    const float passed = std::chrono::duration<float>(now - last_).count(), blend = 1 - std::exp(-passed / kGlowSeconds);
+    for (int n = 0; n < 2; ++n)
+        if (hands_[n].now && vr.hand(n).valid) pinch(n, cockpit, vr.hand(n), 1 - std::exp(-passed / kPinchSeconds));
+    last_ = now;
+    glow_.resize(cockpit.instances().size());
+    shown_.resize(glow_.size(), opacity);
+    for (size_t n = 0; n < glow_.size(); ++n) {
+        // It arrives, so that a control at rest looks the same in every frame and need not be drawn again.
+        const auto approach = [blend](float& v, float to) { v = std::fabs(to - v) < 0.004f ? to : v + (to - v) * blend; };
+        approach(glow_[n], wanted_glow(cockpit, static_cast<int>(n), vr));
+        approach(shown_[n], wanted_opacity(cockpit, static_cast<int>(n), vr));
+    }
+
+    // What stands on a panel is drawn in one picture with it: SteamVR would not know which of them is in front.
+    std::vector<int> order, picture(cockpit.instances().size(), -1);
+    for (const bool fixed : {false, true})
+        for (size_t n = 0; n < cockpit.instances().size(); ++n)
+            if ((cockpit.instances()[n].panel >= 0) == fixed) order.push_back(static_cast<int>(n));
+    for (const int n : order) {
+        const auto& i = cockpit.instances()[n];
+        const Pose world = cockpit.world(i);
+        ScenePanel panel;
+        panel.id = n;
+        panel.center = world.apply(i.type.center);
+        panel.radius = i.type.radius;
+        const bool visible = shown_[n] > kInvisible;
+        if (!visible && i.holder < 0) continue;  // costs nothing
+        if (visible) for (const Piece& p : models_.at(i.type.type)) {
+            if (p.node == kBlockNode || p.node.ends_with(i.side() ? "_left" : "_right")) continue;
+            Item item{world * i.control->part(p.node), {1, 1, 1}, p.color, p.mesh, glow_[n]};
+            paint(item, p.coat);
+            Color& c = item.color;
+            if (i.control->lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a};
+            if (const auto tint = i.control->tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a};
+            panel.items.push_back(item);
+        }
+        if (visible) add_decoration(panel.items, cockpit, n);
+        for (Item& item : panel.items) item.opacity = shown_[n];
+        // Drawn together with the control, so that fingers and handle cover each other correctly.
+        for (int hand = 0; hand < 2; ++hand) {
+            if (cockpit.held_by(hand) != n) continue;
+            const HandInput& h = vr.hand(hand);
+            panel.live = true;
+            add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device,
+                     h, i.control->seats_hand() ? 0.4f : 0.8f);  // the buttons under the fingers show through
+        }
+        if (const int onto = i.panel >= 0 ? picture[i.panel] : -1; onto >= 0) {
+            auto& items = panels[onto].items;
+            items.insert(items.end(), panel.items.begin(), panel.items.end());
+            continue;
+        }
+        picture[n] = static_cast<int>(panels.size());
+        panels.push_back(std::move(panel));
+    }
+    if (cockpit.menu()) {
+        ScenePanel panel;
+        panel.id = cockpit.menu_open() ? kMenuPanel : kWristPanel;
+        panel.center = cockpit.menu_pose().p;
+        panel.radius = cockpit.menu_open() ? Menu::kRadius : WristButton::kRadius;
+        add_decoration(panel.items, cockpit, Cockpit::kMenu);
+        panels.push_back(std::move(panel));
+    }
+    for (int n = 0; n < 2; ++n) {
+        const HandInput& h = vr.hand(n);
+        if (!h.valid || cockpit.held_by(n) >= 0) continue;
+        const HandModel& model = hands_[n];
+        Pose device = h.device;
+        device.p = device.p + model.shift * model.pinching;
+        ScenePanel panel;
+        panel.id = kHandPanel + n;
+        panel.center = device.apply({0, 0, 0.09f});
+        panel.radius = kHandRadius;
+        panel.hand = model.pinching > 0 ? -1 : n;  // it stays with the lever
+        panel.live = true;
+        add_hand(panel.items, n, device, h);
+        if (cockpit.pinched_by(n) >= 0) {  // the lever once more, so that the fingers go round it
+            const auto& i = cockpit.instances()[cockpit.pinched_by(n)];
+            const std::string moving = i.type.params.value("moving_node", "");
+            for (const Piece& p : models_.at(i.type.type))
+                if (p.node == moving) {
+                    panel.items.push_back({cockpit.world(i) * i.control->part(p.node), {1, 1, 1}, p.color, p.mesh, 1.0f});
+                    paint(panel.items.back(), p.coat);
+                }
+        }
+        if (n == 0 && cockpit.menu_open())  // the plates of the tool the menu comes from, along the forearm
+            for (int k = 0; k < 3; ++k)
+                panel.items.push_back({h.device * translation({0.042f, 0, 0.125f + 0.032f * static_cast<float>(k)}) * rotation({0, 0, 1}, -90),
+                                       {0.030f - 0.004f * static_cast<float>(k), 0.0012f, 0.013f}, {0.5f, 0.5f, 0.5f, 1}, block_, 1.0f});
+        panels.push_back(std::move(panel));
+    }
+    return panels;
+}
+
+}  // namespace anycockpit

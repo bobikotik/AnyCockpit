@@ -1,0 +1,136 @@
+// Toggle switch with 2 or 3 positions.
+//   up, middle, down   pressed while the switch is in that position (with 2 positions: up is "on", no middle)
+//   flip               a short press at every change, for games where one key toggles something
+// With "pulse" the positions too are short presses at the change, for games where each has a key of its own.
+// With "spring" it is pushed up or down and returns to the middle when let go: next and previous, more and less.
+// With 2 positions any press flips it; with 3 the far half moves it up a step, the near half down.
+// Taken with the trigger, the lever follows the hand. On the way from one end to the other the middle is felt, but it
+// only counts when the lever stops there: the game must not get a command that was only passed.
+#include "controls/behaviors.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace anycockpit {
+
+namespace {
+
+constexpr float kFlipSeconds = 0.12f;  // long enough for a game running at a low frame rate
+constexpr float kTravel = 0.015f;      // metres of the hand from one position to the next
+constexpr float kOver = 0.65f;         // share of it after which the lever jumps: no flutter between two
+constexpr float kStop = 0.15f;         // seconds in the middle
+constexpr float kPinch = 0.045f, kLever = 0.028f;  // metres: how close the finger must be, and to what above the pivot
+
+class Switch final : public IControl {
+public:
+    explicit Switch(const nlohmann::json& p)
+        : node_(p.value("moving_node", "bat")), pivot_(vec3(p.at("pivot"))), angle_(p.value("angle_deg", 24.0f)),
+          spring_(p.value("spring", false)), three_(spring_ || p.value("positions", 2) == 3), pulse_(p.value("pulse", false)), position_(three_ ? 0 : -1), label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f} {
+        const int positions = p.value("positions", 2);
+        if (positions != 2 && positions != 3) throw std::runtime_error("switch: positions must be 2 or 3");
+        Pad pad = pad_from_json(p.at("pad"));
+        if (three_) {
+            pad.half_z /= 2;
+            pads_ = {pad, pad};
+            pads_[0].center.z -= pad.half_z;
+            pads_[1].center.z += pad.half_z;
+        } else {
+            pads_ = {pad};
+        }
+    }
+    const std::vector<Pad>& pads() const override { return pads_; }
+    void press(int pad) override {
+        const int before = position_;
+        if (spring_) position_ = 0;
+        position_ = three_ ? std::clamp(position_ + (pad == 0 ? 1 : -1), -1, 1) : -position_;
+        if (position_ != before || spring_) flip_left_ = kFlipSeconds;
+        pressed_ = true;
+    }
+    void unpress(int) override { pressed_ = false; }
+
+    GripPoint pinch() const override { return {part(node_).apply(pivot_ + Vec3{0, kLever, 0}), kPinch}; }
+    void pinched(Vec3 by) override {
+        const int last = three_ ? 2 : 1;
+        if (!pinched_) {
+            pinched_ = true;
+            at_ = index();
+            from_ = static_cast<float>(at_);
+        }
+        float to = from_ - by.z / kTravel;  // away from the player is up
+        const float in = std::clamp(to, 0.0f, static_cast<float>(last));
+        from_ += in - to;  // beyond the end: on the way back it answers at once
+        to = in;
+        const int was = at_;
+        while (to - static_cast<float>(at_) > kOver) ++at_;
+        while (static_cast<float>(at_) - to > kOver) --at_;
+        lean_ = to - static_cast<float>(at_);
+        if (at_ == was) return;
+        haptic_ = haptic::kNotch;
+        stopped_for_ = 0;
+        if (!three_ || at_ != 1) settle();
+    }
+    void unpinch() override {
+        if (!pinched_) return;
+        settle();
+        pinched_ = false;
+        lean_ = 0;
+    }
+    Haptic take_haptic(int) override { return std::exchange(haptic_, {}); }
+    void tick(float dt) override {
+        flip_left_ = std::max(0.0f, flip_left_ - dt);
+        if (pinched_ && (stopped_for_ += dt) > kStop) settle();
+        if (spring_ && !pressed_ && !pinched_ && flip_left_ == 0) position_ = 0;
+    }
+    void publish(const std::string& id, Channels& channels) const override {
+        const auto put = [&](const char* name, bool on) { channels[id + name] = {ChannelKind::Button, on ? 1.0f : 0.0f}; };
+        const bool on = !pulse_ || flip_left_ > 0;
+        put(".up", on && position_ > 0);
+        if (three_ && !spring_) put(".middle", on && position_ == 0);
+        put(".down", on && position_ < 0);
+        put(".flip", flip_left_ > 0);
+    }
+    Pose part(const std::string& node) const override {
+        if (node != node_) return {};
+        return translation(pivot_) * rotation({1, 0, 0}, -angle_ * shown()) * translation(pivot_ * -1.0f);
+    }
+    void decorate(Decoration& d) const override { d.labels.push_back(label_); }
+
+private:
+    int index() const { return three_ ? position_ + 1 : (position_ + 1) / 2; }
+    void settle() {  // the position under the hand becomes the one the game gets
+        const int to = three_ ? at_ - 1 : at_ * 2 - 1;
+        if (std::exchange(position_, to) != to) flip_left_ = kFlipSeconds;
+    }
+    float shown() const {
+        if (!pinched_) return static_cast<float>(position_);
+        const float at = static_cast<float>(at_) + lean_ * 0.4f;
+        return three_ ? at - 1 : at * 2 - 1;
+    }
+
+    std::string node_;
+    Vec3 pivot_;
+    float angle_;
+    bool spring_, three_, pulse_, pressed_ = false;
+    int position_;  // -1 near, 0 middle, 1 far
+    float flip_left_ = 0;
+    bool pinched_ = false;
+    int at_ = 0;  // under the hand, from 0, the near one
+    float from_ = 0, lean_ = 0, stopped_for_ = 0;
+    Haptic haptic_;
+    Label label_;
+    std::vector<Pad> pads_;
+};
+
+}  // namespace
+
+Behavior switch_behavior() {
+    return {.name = "switch", .make = make<Switch>, .shelf = Behavior::Shelf::ForPanels, .label = "SW",
+            .settings = {{"positions", "Positions", 0, 0, 0, {{"2", 2}, {"3", 3}}},
+                         {"pulse", "Signal of a position", 0, 0, 0, {{"hold", false}, {"pulse", true}}},
+                         {"spring", "Returns to middle", 0, 0, 0, {{"no", false}, {"yes", true}}}},
+            .unused = [](const std::string& channel, const nlohmann::json& params) { return channel.ends_with(".middle") && params.value("positions", 2) == 2; },
+            .all_channels = {{"positions", 3}}};
+}
+
+}  // namespace anycockpit

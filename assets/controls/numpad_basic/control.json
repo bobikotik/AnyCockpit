@@ -1,0 +1,16 @@
+{
+  "name": "Number pad",
+  "behavior": "keyboard",
+  "bounds": {"center": [0, 0.01, 0], "radius": 0.07},
+  "cells": [2, 2],
+  "mount": [0, 0, 0],
+  "pitch": 0.0235,
+  "top": 0.015,
+  // As in keyboard_basic. The digits are those of the main row: more games know them than "Num1".
+  "rows": [
+    ["7", "8", "9"],
+    ["4", "5", "6"],
+    ["1", "2", "3"],
+    [["0", 2], ["Enter", 1, "Ent"]]
+  ]
+}

@@ -1,0 +1,350 @@
+#include "editor/editor.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "core/grid.h"
+#include "core/language.h"
+#include "editor/assign.h"
+#include "editor/changes.h"
+#include "editor/layout.h"
+
+namespace anycockpit {
+
+namespace {
+
+constexpr float kOpenFacing = 0.75f, kCloseFacing = 0.45f;  // cosine between the palm and the direction to the head
+constexpr float kOpenAfter = 0.25f, kCloseAfter = 0.35f;
+constexpr float kSignalAxis = 2.0f, kSignalButton = 0.5f;
+constexpr float kLeftBehind = 1.2f;  // metres from the head
+constexpr size_t kUndoSteps = 50;
+
+Vec3 normalized(Vec3 v) {
+    const float l = length(v);
+    return l > 1e-5f ? v * (1 / l) : Vec3{0, 1, 0};
+}
+Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+
+// A sheet at `at` turned to the viewer: +Y towards the eyes, text upright.
+Pose facing(Vec3 at, Vec3 eyes) {
+    const Vec3 y = normalized(eyes - at);
+    Vec3 x = cross({0, 1, 0}, y);
+    x = length(x) > 0.05f ? normalized(x) : Vec3{1, 0, 0};
+    const Vec3 z = cross(x, y);
+    return {{{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}}, at};
+}
+
+}  // namespace
+
+Editor::Editor(Cockpit& cockpit, Profile profile, std::filesystem::path file, Memory memory, std::filesystem::path memory_file)
+    : cockpit_(cockpit), profile_(std::move(profile)), file_(std::move(file)), library_(file_.parent_path(), std::move(memory), std::move(memory_file)) {
+    refresh();
+}
+
+void Editor::say(const std::string& text) {
+    status_ = text;
+    status_left_ = 5;
+}
+
+void Editor::remember() {
+    library_.memory.profile = file_name();
+    guarded([&] { library_.save(); });
+}
+
+void Editor::keep_for_game(const std::string& profile) {
+    if (game_.empty()) return;
+    library_.keep(game_, profile);
+    remember();
+}
+
+void Editor::set_game(const std::string& executable, bool follow) {
+    if (executable == game_) return;
+    game_ = executable;
+    library_.refresh();
+    const std::string wanted = library_.profile_for(game_);
+    if (!follow || wanted.empty() || wanted == file_name()) return;
+    const auto file = library_.file(wanted);
+    if (!std::filesystem::exists(file)) say(tr("There is no profile {}", wanted));
+    else if (unsaved_) say(tr("Unsaved changes: the profile of the game was not loaded"));
+    else load(file);
+}
+
+// ---- state
+
+void Editor::refresh() {
+    const bool one = !channel_.empty() && (only_this_ || signal_ >= 0);
+    const std::vector<Binding> all = cockpit_.bindings(profile_);
+    outgoing_.clear();
+    for (const Binding& b : all)
+        if (!one || b.channel == channel_) outgoing_.push_back(b);
+    ++version_;
+}
+
+void Editor::guarded(const std::function<void()>& f) {
+    try {
+        f();
+    } catch (const std::exception& e) {
+        say(tr("Error: {}", e.what()));
+    }
+}
+
+void Editor::change(const std::function<void(Profile&)>& edit, bool undoable) {
+    guarded([&] {
+        Profile next = profile_;
+        edit(next);
+        arrange(next, cockpit_.types());
+        cockpit_.apply(next);  // throws before anything has changed
+        if (undoable) {
+            undo_.push_back(std::move(profile_));
+            if (undo_.size() > kUndoSteps) undo_.erase(undo_.begin());
+        }
+        profile_ = std::move(next);
+        unsaved_ = true;
+        refresh();
+    });
+}
+
+void Editor::adjust(const std::function<void(Profile&)>& edit, bool undoable) {
+    if (undoable) {
+        undo_.push_back(profile_);
+        if (undo_.size() > kUndoSteps) undo_.erase(undo_.begin());
+    }
+    edit(profile_);
+    unsaved_ = true;
+}
+
+void Editor::open(const std::string& profile) { load(library_.file(profile)); }
+
+std::string Editor::file_name() const { return name_of(file_); }
+
+void Editor::set_detailed_log(bool on) {
+    library_.memory.detailed_log = on;
+    guarded([&] { library_.save(); });
+}
+
+void Editor::set_language(const std::string& code) {
+    library_.memory.language = code;
+    use_language(code);
+    guarded([&] { library_.save(); });
+}
+
+const Placement* Editor::selected() const {
+    const int n = cockpit_.selected();
+    return n >= 0 && n < static_cast<int>(profile_.controls.size()) ? &profile_.controls[n] : nullptr;
+}
+
+std::string Editor::display_name(const Placement& p) const {
+    const std::string label = p.params.value("label", "");
+    return tr(cockpit_.types().at(p.type).name) + " " + (label.empty() ? p.id : label);
+}
+
+std::string Editor::targets_of(const std::string& channel) const {
+    std::string s;
+    for (const Binding& b : cockpit_.bindings(profile_)) {
+        if (b.channel != channel) continue;
+        s += (s.empty() ? "" : ", ") + target_name(b.target) + (b.part > 0 ? " (+)" : b.part < 0 ? " (-)" : "");
+    }
+    return s.empty() ? "-" : s;
+}
+
+Channels Editor::channels() const {
+    Channels c = cockpit_.channels();
+    if (signal_ < 0) return c;
+    const auto it = c.find(channel_);
+    if (it == c.end()) return c;
+    const float t = signal_ - kSignalDelay;
+    if (it->second.kind == ChannelKind::Button) it->second.value = t >= 0 && t < kSignalButton ? 1.0f : 0.0f;
+    else it->second.value = t >= 0 && t < kSignalAxis ? std::sin(t / kSignalAxis * kPi) : 0.0f;
+    return c;
+}
+
+void Editor::pin(const Pose& pose) {
+    pinned_ = shown_ = true;
+    pose_ = pose;
+}
+
+void Editor::show(int page) {
+    if (cockpit_.selected() < 0) cockpit_.select(1);
+    if (page_ != static_cast<Page>(page)) go(static_cast<Page>(page));
+    if (page_ >= Page::Channel && page_ <= Page::Xbox && channel_.empty() && selected()) channel_ = selected()->id + ".trigger";
+}
+
+void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, float dt) {
+    if (const int moved = cockpit_.take_moved(); moved >= 0) {
+        const auto& i = cockpit_.instances()[moved];
+        const Pose pose = i.pose;
+        const std::string panel = i.panel >= 0 ? cockpit_.instances()[i.panel].id : "";
+        const Slot slot = i.slot;
+        change([&](Profile& p) {
+            Placement& c = p.controls[moved];
+            c.pose = pose, c.panel = panel, c.slot = slot;
+        });
+        // Taking hold of a control opens its page, unless the player is somewhere deeper in the menu.
+        if (page_ <= Page::Add) go(Page::Control);
+    }
+
+    if (signal_ >= 0) {
+        signal_ += dt;
+        if (signal_ > kSignalDelay + kSignalAxis + 0.3f) {
+            signal_ = -1;
+            refresh();
+        }
+    }
+    status_left_ -= dt;
+
+    if (const Menu::Action action = menu_.take_pressed()) action();
+    if (!pinned_) {
+        // Turning the palm to the face only shows the button; the menu itself needs a finger of the other hand.
+        const Vec3 wrist = carrier.apply({0, 0, 0.16f}), palm = carrier.rotate({1, 0, 0});
+        const float facing_head = dot(palm, normalized(head.p - wrist));
+        const bool free = carrier_valid && cockpit_.held_by(0) < 0 && !shown_;
+        const bool turn = wrist_shown_ ? facing_head < kCloseFacing : facing_head > kOpenFacing;
+        turned_for_ = free && turn ? turned_for_ + dt : 0;
+        if (!free) wrist_shown_ = false;
+        else if (turned_for_ > (wrist_shown_ ? kCloseAfter : kOpenAfter)) wrist_shown_ = !wrist_shown_, turned_for_ = 0;
+        if (wrist_shown_) wrist_pose_ = facing(wrist + palm * 0.055f, head.p);
+
+        if (wrist_button_.take_pressed() && wrist_shown_) {
+            // Opens over the wrist and stays there, so that it is steady and both hands are free.
+            shown_ = true;
+            wrist_shown_ = false;
+            pose_ = wrist_pose_;
+            pose_.p = wrist_pose_.apply({0, 0, -(Menu::kHeight / 2 + 0.03f)});
+        } else if (shown_ && (((cockpit_.held_by(0) >= 0 || cockpit_.held_by(1) >= 0) && page_ != Page::Curves) ||  // there it can be tried
+                              length(head.p - pose_.p) > kLeftBehind)) {
+            shown_ = false;  // the player flies, or has walked away
+        }
+    }
+
+    if (shown_) build();
+    if (shown_) cockpit_.set_menu(&menu_, pose_, -1, true);
+    else cockpit_.set_menu(wrist_shown_ ? &wrist_button_ : nullptr, wrist_pose_, 0, false);
+}
+
+// ---- changes
+
+void Editor::add_control(const std::string& type, const std::string& panel) {
+    change([&](Profile& p) {
+        if (!anycockpit::add_control(p, type, panel, cockpit_.types())) say(tr("Bind its actions yourself"));
+    });
+    if (!panel.empty()) return;  // more will follow
+    cockpit_.select(static_cast<int>(profile_.controls.size()) - 1);
+    cockpit_.set_editing(true);
+    go(Page::Control);
+}
+
+void Editor::copy_control() {
+    if (!selected()) return;
+    const int copy = static_cast<int>(profile_.controls.size());
+    change([&](Profile& p) { anycockpit::copy_control(p, cockpit_.selected(), cockpit_); });
+    if (copy < static_cast<int>(profile_.controls.size())) cockpit_.select(copy);
+}
+
+void Editor::remove_control() {
+    if (!selected()) return;
+    change([&](Profile& p) { anycockpit::remove_control(p, cockpit_.selected()); });
+    go(Page::Controls);
+}
+
+void Editor::set_target(const std::string& target) {
+    change([&](Profile& p) { anycockpit::set_target(p, channel_, target); });
+}
+
+void Editor::save(const std::filesystem::path& file) {
+    guarded([&] {
+        // The examples have comments that saving would lose.
+        auto backup = file;
+        backup += ".bak";
+        if (std::filesystem::exists(file) && !std::filesystem::exists(backup)) std::filesystem::copy_file(file, backup);
+        write_file(file, to_text(profile_));
+        file_ = file;
+        unsaved_ = false;
+        say(tr("Saved"));
+        remember();
+    });
+}
+
+void Editor::load(const std::filesystem::path& file) {
+    guarded([&] {
+        Profile next = parse_profile(read_json(file), cockpit_.types());
+        cockpit_.apply(next);
+        profile_ = std::move(next);
+        file_ = file;
+        undo_.clear();
+        unsaved_ = false;
+        refresh();
+        remember();
+        go(Page::Main);
+    });
+}
+
+// ---- the menu
+
+void Editor::go(Page page) {
+    if (page != Page::Channel && page != Page::Axis && page != Page::Button && page != Page::Key && page != Page::Xbox) {
+        const bool filtered = only_this_ || signal_ >= 0;
+        only_this_ = false;
+        signal_ = -1;
+        channel_.clear();
+        if (filtered) refresh();
+    }
+    if (page_ == Page::Controls) controls_top_ = menu_.top();
+    page_ = page;
+    if (page == Page::Profiles) library_.refresh();
+    menu_.scroll_to(page == Page::Controls ? controls_top_ : 0);
+    filling_.clear();
+}
+
+Editor::Tab Editor::tab() const {
+    if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
+    return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
+}
+
+void Editor::build() {
+    if (page_ > Page::Control && page_ <= Page::Xbox && !selected()) go(Page::Control);
+    menu_.clear();
+    title_.clear();
+    back_ = nullptr;
+    const std::pair<std::string, Page> tabs[] = {{tr("Cockpit"), Page::Main}, {tr("Control"), Page::Control}, {tr("Look"), Page::Look}, {tr("Profile"), Page::Profiles}};
+    for (int i = 0; i < 4; ++i) {
+        const float x = 1.3f + 2.05f * static_cast<float>(i);
+        menu_.button(0, x, x + 2.05f, tabs[i].first, [this, page = tabs[i].second] { go(page); }, static_cast<Tab>(i) == tab());
+    }
+    menu_.button(0, 9.6f, 10.7f, "×", [this] { shown_ = false; });
+    switch (page_) {
+        case Page::Main: main_page(); break;
+        case Page::Controls: header(tr("All controls"), Page::Main); controls_list(); break;
+        case Page::Add: add_page(); break;
+        case Page::Control: control_page(); break;
+        case Page::Settings: settings_page(); break;
+        case Page::Curves: curves_page(); break;
+        case Page::Bindings: bindings_page(); break;
+        case Page::Channel: channel_page(); break;
+        case Page::Axis: axis_page(); break;
+        case Page::Button: button_page(); break;
+        case Page::Key: key_page(); break;
+        case Page::Xbox: xbox_page(); break;
+        case Page::Look: look_page(); break;
+        case Page::Colors: colors_page(); break;
+        case Page::Gloves: gloves_page(); break;
+        case Page::Profiles: profiles_page(); break;
+        case Page::Materials: materials_page(); break;
+    }
+    menu_.text(kTitleRow, 0.2f, 11.8f, status_left_ > 0 ? status_ : title_);
+    menu_.button(kLastRow, 1.3f, 4.4f, tr("← Back"), back_);
+    menu_.button(kLastRow, 4.4f, 7.6f, tr("Undo"), undo_.empty() ? nullptr : Menu::Action([this] {
+        Profile last = std::move(undo_.back());
+        undo_.pop_back();
+        change([&](Profile& p) { p = last; }, false);
+    }));
+    menu_.button(kLastRow, 7.6f, 10.7f, unsaved_ ? tr("Save") : tr("Saved"), unsaved_ ? Menu::Action([this] { save(file_); }) : nullptr);
+}
+
+void Editor::header(const std::string& title) { title_ = title; }
+
+void Editor::header(const std::string& title, Page back) {
+    title_ = title;
+    back_ = [this, back] { go(back); };
+}
+
+}  // namespace anycockpit

@@ -1,0 +1,237 @@
+#include "core/config.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <set>
+#include <stdexcept>
+
+#include "core/grid.h"
+
+namespace anycockpit {
+
+using nlohmann::json;
+
+Vec3 vec3(const json& a) {
+    if (!a.is_array() || a.size() != 3) throw std::runtime_error("expected [x, y, z], got " + a.dump());
+    return {a[0].get<float>(), a[1].get<float>(), a[2].get<float>()};
+}
+
+Pose pose_from_json(const json& o) {
+    const Vec3 r = o.contains("rotation") ? vec3(o["rotation"]) : Vec3{};
+    return with_angles(vec3(o.at("position")), {r.x, r.y, r.z});
+}
+
+Pose with_angles(Vec3 position, const Angles& a) {
+    Pose p = rotation({0, 1, 0}, a.yaw) * rotation({1, 0, 0}, a.pitch) * rotation({0, 0, 1}, a.roll);
+    p.p = position;
+    return p;
+}
+
+Angles angles(const Pose& pose) {
+    const auto& m = pose.m;
+    if (std::fabs(m[1][2]) > 0.9999f)  // straight up or down: yaw and roll turn about the same axis
+        return {std::atan2(-m[2][0], m[0][0]) * kDegreesPerRadian, m[1][2] < 0 ? 90.0f : -90.0f, 0};
+    return {std::atan2(m[0][2], m[2][2]) * kDegreesPerRadian, std::asin(-m[1][2]) * kDegreesPerRadian, std::atan2(m[1][0], m[1][1]) * kDegreesPerRadian};
+}
+
+Pose snapped(const Pose& pose) {
+    const auto to = [](float v, float step) { return std::round(v / step) * step; };
+    const Angles a = angles(pose);
+    return with_angles({to(pose.p.x, 0.005f), to(pose.p.y, 0.005f), to(pose.p.z, 0.005f)}, {to(a.yaw, 5), to(a.pitch, 5), to(a.roll, 5)});
+}
+
+std::filesystem::path utf8_path(const std::string& name) { return std::u8string(name.begin(), name.end()); }
+
+json read_json(const std::filesystem::path& path) {
+    std::ifstream file(path);
+    if (!file) throw std::runtime_error("cannot open " + path.string());
+    try {
+        return json::parse(file, nullptr, true, true);  // comments allowed
+    } catch (const std::exception& e) {
+        throw std::runtime_error(path.string() + ": " + e.what());
+    }
+}
+
+namespace {
+// Without "cells" in the file they follow from the size of the model: a base is usually narrower than the whole.
+Cells cells_from(const json& j, const ControlType& t) {
+    Cells c;
+    if (j.contains("cells")) {
+        c.columns = j["cells"].at(0).get<int>();
+        c.rows = j["cells"].at(1).get<int>();
+    } else if (t.radius > 0.05f) {
+        c.columns = std::clamp(static_cast<int>(std::ceil(1.4f * t.radius / Grid::kCellX)), 1, Grid::kMostColumns);
+        c.rows = std::clamp(static_cast<int>(std::ceil(1.4f * t.radius / Grid::kCellZ)), 1, Grid::kMostRows);
+        c.mount = {t.center.x, 0, t.center.z};
+    }
+    if (c.columns < 1 || c.columns > Grid::kMostColumns || c.rows < 1 || c.rows > Grid::kMostRows) throw std::runtime_error("cells must be [columns, rows] of a panel");
+    if (j.contains("mount")) c.mount = vec3(j["mount"]);
+    return c;
+}
+}  // namespace
+
+ControlType parse_control_type(const std::string& type, const json& j, const std::filesystem::path& folder) {
+    try {
+        ControlType t;
+        t.type = type;
+        t.name = j.at("name").get<std::string>();
+        t.behavior = j.at("behavior").get<std::string>();
+        t.model = folder / j.value("model", "model.glb");
+        t.center = vec3(j.at("bounds").at("center"));
+        t.radius = j.at("bounds").at("radius").get<float>();
+        if (!(t.radius > 0)) throw std::runtime_error("bounds.radius must be positive");
+        t.cells = cells_from(j, t);
+        if (j.contains("place")) t.place = vec3(j.at("place"));
+        t.params = j;
+        return t;
+    } catch (const std::exception& e) {
+        throw std::runtime_error("control '" + type + "': " + e.what());
+    }
+}
+
+std::map<std::string, ControlType> load_control_types(const std::filesystem::path& folder, std::vector<std::string>* problems) {
+    std::map<std::string, ControlType> types;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        const auto file = entry.path() / "control.json";
+        if (!std::filesystem::exists(file)) continue;
+        const std::string type = entry.path().filename().string();
+        try {
+            ControlType t = parse_control_type(type, read_json(file), entry.path());
+            if (!std::filesystem::exists(t.model)) throw std::runtime_error("control '" + type + "': there is no " + t.model.filename().string());
+            types[type] = std::move(t);
+        } catch (const std::exception& e) {
+            if (!problems) throw;
+            problems->push_back(e.what());
+        }
+    }
+    return types;
+}
+
+std::filesystem::path player_profiles(const std::filesystem::path& root) {
+    const auto folder = root / "profiles", templates = root / "templates";
+    std::filesystem::create_directories(folder);
+    for (const auto& e : std::filesystem::directory_iterator(folder))
+        if (e.path().extension() == ".json") return folder;
+    if (std::filesystem::exists(templates))
+        for (const auto& e : std::filesystem::directory_iterator(templates))
+            if (e.path().extension() == ".json") std::filesystem::copy_file(e.path(), folder / e.path().filename());
+    return folder;
+}
+
+std::vector<std::string> profile_names(const std::filesystem::path& folder) {
+    std::vector<std::string> names;
+    std::error_code ignored;
+    for (const auto& e : std::filesystem::directory_iterator(folder, ignored)) {
+        const auto name = e.path().stem().u8string();
+        if (e.path().extension() == ".json") names.emplace_back(name.begin(), name.end());
+    }
+    return names;
+}
+
+Wrist parse_wrist(const std::string& s) {
+    if (s != "off" && s != "left" && s != "right") throw std::runtime_error("watch must be \"off\", \"left\" or \"right\"");
+    return s == "left" ? Wrist::Left : s == "right" ? Wrist::Right : Wrist::None;
+}
+
+Profile parse_profile(const json& j, const std::map<std::string, ControlType>& types) {
+    const int version = j.at("version").get<int>();
+    if (version != Profile::kVersion) throw std::runtime_error("profile version " + std::to_string(version) + " is not supported");
+    Profile p;
+    p.name = j.at("name").get<std::string>();
+    p.games = j.value("games", std::vector<std::string>{});
+    p.haptics = j.value("haptics", 1.0f);
+    if (!(p.haptics >= 0 && p.haptics <= 2)) throw std::runtime_error("haptics must be 0..2");
+    p.hide_both_controllers = j.value("hide_both_controllers", true);
+    p.sound = j.value("sound", 0.3f);
+    if (!(p.sound >= 0 && p.sound <= 1)) throw std::runtime_error("sound must be 0..1");
+    const std::string style = j.value("style", "hologram");
+    if (style != "hologram" && style != "metal") throw std::runtime_error("style must be \"hologram\" or \"metal\"");
+    p.style = style == "metal" ? Style::Metal : Style::Hologram;
+    p.material = j.value("material", p.material);
+    p.gloves = j.value("gloves", p.gloves);
+    p.watch = parse_wrist(j.value("watch", "off"));
+    if (j.contains("color")) p.color = vec3(j["color"]);
+    const auto [low, high] = std::minmax({p.color.x, p.color.y, p.color.z});
+    if (!(low >= 0 && high >= 0.3f && high <= 1)) throw std::runtime_error("color must be three numbers 0..1, the largest at least 0.3");
+    p.opacity = j.value("opacity", 0.86f);
+    p.reveal = j.value("reveal", true);
+    if (!(p.opacity >= 0 && p.opacity <= 1)) throw std::runtime_error("opacity must be 0..1");
+    std::set<std::string> ids;
+    for (const json& c : j.at("controls")) {
+        Placement x;
+        x.id = c.at("id").get<std::string>();
+        x.type = c.at("type").get<std::string>();
+        x.pose = pose_from_json(c);
+        if (c.contains("params")) x.params = c["params"];
+        x.panel = c.value("panel", "");
+        if (c.contains("slot")) x.slot = {c["slot"].at(0).get<int>(), c["slot"].at(1).get<int>()};
+        if (!ids.insert(x.id).second) throw std::runtime_error("duplicate control id '" + x.id + "'");
+        p.controls.push_back(std::move(x));
+    }
+    arrange(p, types);
+    for (const json& b : j.at("bindings")) {
+        const std::string part = b.value("part", "");
+        if (!part.empty() && part != "+" && part != "-") throw std::runtime_error("binding part must be \"+\" or \"-\"");
+        p.bindings.push_back({b.at("channel").get<std::string>(), b.at("target").get<std::string>(), b.value("invert", false),
+                              part == "+" ? 1 : part == "-" ? -1 : 0, b.value("when", "")});
+    }
+    return p;
+}
+
+// One control or binding per line, so that the file stays pleasant to edit by hand.
+std::string to_text(const Profile& p) {
+    const auto number = [](float v) { return json(std::round(v * 100.0) / 100 + 0.0); };
+    const auto list = [&](std::initializer_list<float> values, double digits) {
+        std::string s = "[";
+        for (const float v : values) s += (s.size() > 1 ? ", " : "") + json(std::round(v * digits) / digits + 0.0).dump();
+        return s + "]";
+    };
+    std::string s = "{\n  \"version\": " + std::to_string(Profile::kVersion) + ",\n  \"name\": " + json(p.name).dump() + ",\n";
+    if (!p.games.empty()) s += "  \"games\": " + json(p.games).dump() + ",  // loaded when one of these runs\n";
+    s += "  \"haptics\": " + number(p.haptics).dump() + ",  // strength of the vibration: 0 off .. 2\n";
+    s += "  \"sound\": " + number(p.sound).dump() + ",  // volume of the clicks: 0 off .. 1\n";
+    s += std::string("  \"style\": ") + (p.style == Style::Metal ? "\"metal\"" : "\"hologram\"") + ",  // hologram or metal\n";
+    s += "  \"material\": " + json(p.material).dump() + ",  // of the controls in metal: a file of assets/materials\n";
+    s += "  \"gloves\": " + json(p.gloves).dump() + ",  // the hands: a file of assets/gloves, or plain: like the controls\n";
+    s += std::string("  \"watch\": ") + (p.watch == Wrist::Left ? "\"left\"" : p.watch == Wrist::Right ? "\"right\"" : "\"off\"") + ",  // on the wrist: off, left or right\n";
+    s += "  \"color\": " + list({p.color.x, p.color.y, p.color.z}, 1e2) + ",  // of the light: red, green, blue, 0 .. 1\n";
+    s += "  \"opacity\": " + number(p.opacity).dump() + ",  // of the controls: 0 invisible .. 1\n";
+    s += std::string("  \"reveal\": ") + (p.reveal ? "true" : "false") + ",  // show faded controls while a free hand is near\n";
+    s += std::string("  \"hide_both_controllers\": ") + (p.hide_both_controllers ? "true" : "false") +
+         ",  // from the game while a control is held; false: only the hand that holds it\n  \"controls\": [";
+    for (size_t i = 0; i < p.controls.size(); ++i) {
+        const Placement& c = p.controls[i];
+        const Angles a = angles(c.pose);
+        s += std::string(i ? "," : "") + "\n    {\"id\": " + json(c.id).dump() + ", \"type\": " + json(c.type).dump() +
+             ", \"position\": " + list({c.pose.p.x, c.pose.p.y, c.pose.p.z}, 1e4) + ", \"rotation\": " + list({a.yaw, a.pitch, a.roll}, 1e2);
+        if (!c.panel.empty())
+            s += ", \"panel\": " + json(c.panel).dump() + ", \"slot\": [" + std::to_string(c.slot.column) + ", " + std::to_string(c.slot.row) + "]";
+        if (!c.params.empty()) s += ", \"params\": " + c.params.dump();
+        s += "}";
+    }
+    s += "\n  ],\n  \"bindings\": [";
+    for (size_t i = 0; i < p.bindings.size(); ++i) {
+        const Binding& b = p.bindings[i];
+        s += std::string(i ? "," : "") + "\n    {\"channel\": " + json(b.channel).dump() + ", \"target\": " + json(b.target).dump();
+        if (b.invert) s += ", \"invert\": true";
+        if (b.part) s += std::string(", \"part\": \"") + (b.part > 0 ? "+" : "-") + "\"";
+        if (!b.when.empty()) s += ", \"when\": " + json(b.when).dump();
+        s += "}";
+    }
+    return s + "\n  ]\n}\n";
+}
+
+void write_file(const std::filesystem::path& path, const std::string& text) {
+    auto fresh = path;
+    fresh += ".new";
+    {
+        std::ofstream file(fresh, std::ios::binary);
+        file << text;
+        file.close();
+        if (!file) throw std::runtime_error("cannot write " + fresh.string());
+    }
+    std::filesystem::rename(fresh, path);
+}
+
+}  // namespace anycockpit

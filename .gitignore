@@ -1,0 +1,36 @@
+# Build and release archives (the ready .dll and .lib in third_party are needed, so they are not ignored by extension)
+/build/
+/out/
+/CMakeSettings.json
+/CMakeUserPresets.json
+*.zip
+
+# Personal: working profiles, settings and logs. What comes with the program is in templates/ and examples/
+/profiles/
+/user.json
+/logs/
+*.json.bak
+*.json.new
+*.log
+*.dmp
+
+# Notes and own tools of the development, not part of the project
+/notes/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors and tools
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Windows
+Thumbs.db
+desktop.ini

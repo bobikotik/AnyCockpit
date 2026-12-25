@@ -1,0 +1,1106 @@
+#include <doctest.h>
+
+#include <fstream>
+
+#include "core/grid.h"
+#include "editor/assign.h"
+#include "editor/changes.h"
+#include "editor/editor.h"
+
+using namespace anycockpit;
+using doctest::Approx;
+
+namespace {
+
+const std::filesystem::path kRoot = ANYCOCKPIT_ROOT;
+constexpr float kDt = 1 / 72.0f;
+
+HandFrame idle() {
+    HandFrame f;
+    f.valid = true;
+    f.state.palm = f.aim = translation({0, 5, 0}) * rotation({1, 0, 0}, 90);
+    f.fingertip = {0, 5, 0};
+    return f;
+}
+
+std::vector<Material> materials() {
+    std::vector<std::string> problems;
+    const auto all = load_materials(kRoot / "assets/materials", problems);
+    REQUIRE(problems.empty());
+    return all;
+}
+
+// The whole thing on a copy of tests/profiles, because the player edits the real ones, with the menu fixed in front.
+struct Rig {
+    std::filesystem::path folder = std::filesystem::temp_directory_path() / "anycockpit_test_profiles";
+    Profile start;
+    std::unique_ptr<Cockpit> cockpit;
+    std::unique_ptr<Editor> editor;
+    std::array<HandFrame, 2> hands{idle(), idle()};
+    Pose head;
+
+    explicit Rig(const std::string& name = "hotas") {
+        std::filesystem::remove_all(folder);
+        std::filesystem::create_directories(folder);
+        for (const char* p : {"hotas.json", "xbox.json"}) std::filesystem::copy_file(kRoot / "tests/profiles" / p, folder / p);
+        start = parse_profile(read_json(folder / (name + ".json")));
+        cockpit = std::make_unique<Cockpit>(start, load_control_types(kRoot / "assets/controls"));
+        editor = std::make_unique<Editor>(*cockpit, start, folder / (name + ".json"), Memory{}, folder / "user.memory");
+        editor->pin(translation({0, 2, -0.4f}));
+        step();
+    }
+    ~Rig() { std::filesystem::remove_all(folder); }
+
+    void step(int frames = 1) {
+        for (int i = 0; i < frames; ++i) {
+            cockpit->update(hands, kDt);
+            editor->update(head, true, {}, kDt);
+        }
+    }
+    // Pokes the button with the right index finger.
+    void tap(const std::string& text) {
+        CAPTURE(text);
+        const int pad = editor->menu().pad_of(text);
+        REQUIRE(pad >= 0);
+        tap_pad(pad);
+    }
+    void tap_pad(int pad) {
+        const Vec3 at = cockpit->menu_pose().apply(editor->menu().pads()[pad].center);
+        for (const float height : {0.02f, -0.004f, -0.004f, 0.02f}) {
+            hands[1].fingertip = at + Vec3{0, height, 0};
+            step();
+        }
+        hands[1] = idle();
+        step();
+    }
+    bool shows(const std::string& text) const { return editor->menu().has(text); }
+    const Placement& control(const std::string& id) const {
+        for (const auto& c : editor->profile().controls)
+            if (c.id == id) return c;
+        throw std::runtime_error("no " + id);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("angles, snapping") {
+    for (const Angles a : {Angles{30, 40, -20}, Angles{-170, -60, 5}, Angles{0, 0, 0}}) {
+        const Angles b = angles(with_angles({}, a));
+        CHECK(b.yaw == Approx(a.yaw).epsilon(0.001));
+        CHECK(b.pitch == Approx(a.pitch).epsilon(0.001));
+        CHECK(b.roll == Approx(a.roll).epsilon(0.001));
+    }
+    const Pose up = with_angles({}, {40, 90, 0});
+    const Pose again = with_angles({}, angles(up));
+    CHECK(length(up.rotate({1, 0, 0}) - again.rotate({1, 0, 0})) < 0.01f);
+    const Pose s = snapped(with_angles({0.1012f, -0.3f, 0.0988f}, {31, 2, -1}));
+    CHECK(s.p.x == Approx(0.1f));
+    CHECK(s.p.z == Approx(0.1f));
+    CHECK(angles(s).yaw == Approx(30).epsilon(0.001));
+}
+
+TEST_CASE("saved profiles read back the same") {
+    for (const char* name : {"templates/hotas.json", "templates/xbox.json", "templates/hosas.json", "examples/EVERSPACE-2/ES2.json", "examples/EVERSPACE-2/ES2-xbox.json"}) {
+        CAPTURE(name);
+        const Profile a = parse_profile(read_json(kRoot / name));
+        const Profile b = parse_profile(nlohmann::json::parse(to_text(a), nullptr, true, true));
+        REQUIRE(a.controls.size() == b.controls.size());
+        for (size_t i = 0; i < a.controls.size(); ++i) {
+            CHECK(a.controls[i].id == b.controls[i].id);
+            CHECK(a.controls[i].params == b.controls[i].params);
+            CHECK(length(a.controls[i].pose.p - b.controls[i].pose.p) < 1e-4f);
+            CHECK(length(a.controls[i].pose.rotate({1, 2, 3}) - b.controls[i].pose.rotate({1, 2, 3})) < 1e-3f);
+        }
+        CHECK(length(a.color - b.color) < 0.01f);
+        CHECK(a.opacity == Approx(b.opacity));
+        REQUIRE(a.bindings.size() == b.bindings.size());
+        for (size_t i = 0; i < a.bindings.size(); ++i) {
+            CHECK(a.bindings[i].target == b.bindings[i].target);
+            CHECK(a.bindings[i].part == b.bindings[i].part);
+            CHECK(a.bindings[i].invert == b.bindings[i].invert);
+        }
+        CHECK(to_text(a) == to_text(b));
+    }
+}
+
+TEST_CASE("moving a control with the grip, and taking it back") {
+    Rig r;
+    r.tap("Arrange controls");
+    CHECK(r.cockpit->editing());
+    const auto& i = r.cockpit->instances()[1];
+    REQUIRE(i.id == "stick");
+    const Vec3 before = i.pose.p;
+    r.hands[1].state.palm = translation(r.cockpit->world(i).apply(i.type.center));
+    r.step();
+    r.hands[1].grip = 1;
+    r.step();
+    CHECK(r.cockpit->held_by(1) < 0);  // moved, not used
+    r.hands[1].state.palm.p = r.hands[1].state.palm.p + Vec3{0.1f, 0.02f, 0};
+    r.step();
+    r.hands[1].grip = 0;
+    r.step(2);
+    CHECK(r.control("stick").pose.p.x == Approx(before.x + 0.1f).epsilon(0.01));
+    CHECK(r.control("stick").pose.p.y == Approx(before.y + 0.02f).epsilon(0.01));
+    CHECK(r.editor->unsaved());
+    CHECK(r.shows("Joystick stick"));  // its page has opened
+    r.hands[1] = idle();
+    r.tap("Undo");
+    CHECK(r.control("stick").pose.p.x == Approx(before.x));
+    CHECK(r.cockpit->instances()[1].pose.p.x == Approx(before.x));
+}
+
+TEST_CASE("adding, copying and removing") {
+    Rig r;
+    const size_t controls = r.start.controls.size(), bindings = r.start.bindings.size();
+    r.tap("Add a control");
+    r.tap("Joystick");
+    REQUIRE(r.editor->profile().controls.size() == controls + 1);
+    // The first device has no axes left: the new stick goes to the second one as a whole, with the usual axes.
+    CHECK(user_of(r.editor->profile(), "vjoy:2:axis:X") == "stick2.x");
+    CHECK(user_of(r.editor->profile(), "vjoy:2:axis:Z") == "stick2.twist");
+    CHECK(user_of(r.editor->profile(), "vjoy:2:axis:RY") == "stick2.mini_y");
+    std::map<std::string, int> uses;
+    for (const Binding& b : r.editor->profile().bindings) ++uses[b.target];
+    for (const auto& [target, n] : uses) CHECK_MESSAGE(n == 1, target);
+    r.tap("Copy");
+    CHECK(r.editor->profile().controls.size() == controls + 2);
+    r.tap("Delete");
+    r.tap("Undo");
+    r.tap("Undo");
+    r.tap("Undo");
+    CHECK(r.editor->profile().controls.size() == controls);
+    CHECK(r.editor->profile().bindings.size() == bindings);
+}
+
+TEST_CASE("binding a button to another target") {
+    Rig r;
+    r.tap("Control");
+    r.tap("Joystick stick");
+    r.tap("Bindings");
+    r.tap("Trigger: vJoy 1 button 1");
+    r.tap("Joystick button");
+    CHECK(r.shows("Bound to this"));
+    r.tap("First free one");
+    CHECK(r.shows("Free"));
+    r.tap("Bind");
+    CHECK(r.shows("vJoy 1 button 24"));
+    CHECK(user_of(r.editor->profile(), "vjoy:1:button:1").empty());
+
+    r.tap("Key");
+    r.tap("Ctrl");
+    r.tap("G");
+    CHECK(user_of(r.editor->profile(), "key:Ctrl+G") == "stick.trigger");
+
+    // Only this one reaches the game while it is being bound there.
+    const size_t all = r.editor->bindings().size();
+    r.tap("Send a signal in 3 s");
+    CHECK(r.editor->bindings().size() == 1);
+    CHECK(r.editor->channels().at("stick.trigger").value == 0);
+    bool pressed = false;
+    for (int i = 0; i < 300; ++i) {
+        r.step();
+        pressed = pressed || r.editor->channels().at("stick.trigger").value == 1;
+    }
+    CHECK(pressed);
+    r.step(150);
+    CHECK(r.editor->bindings().size() == all);
+    CHECK(r.editor->channels().at("stick.trigger").value == 0);
+    r.tap("Send only this to the game");
+    CHECK(r.editor->bindings().size() == 1);
+    r.tap("← Back");
+    CHECK(r.editor->bindings().size() == all);
+}
+
+TEST_CASE("every key in the list exists") {
+    Rig r;
+    for (const std::string& k : kKeyNames) {
+        Profile p = r.start;
+        p.controls = {{"keyboard", "keyboard_basic", {}, {{"rows", {{k}}}}}};
+        CHECK_NOTHROW(Cockpit(p, r.cockpit->types()));
+    }
+}
+
+TEST_CASE("settings rebuild the control, bad files change nothing") {
+    Rig r;
+    r.cockpit->select(1);
+    r.step();
+    r.tap("Control");
+    r.tap("Properties");
+    r.tap("hat");
+    CHECK(r.control("stick").params.at("ministick") == "hat");
+    r.tap("← Back");
+    r.tap("Bindings");
+    CHECK(r.shows("Hat up"));
+    CHECK_FALSE(r.shows("Thumbstick: sideways"));
+
+    Profile broken = r.editor->profile();
+    broken.controls[0].type = "nonsense";
+    const size_t n = r.cockpit->instances().size();
+    CHECK_THROWS(r.cockpit->apply(broken));
+    CHECK(r.cockpit->instances().size() == n);
+    CHECK(r.cockpit->instances()[0].control);
+}
+
+TEST_CASE("curves: every axis on its own, tried without leaving the page") {
+    Rig r;
+    r.cockpit->select(1);
+    r.step();
+    r.tap("Control");
+    r.tap("Sensitivity and dead zones");
+    const auto response = [&](const std::string& key) {
+        for (const Tunable& t : r.cockpit->instances()[1].control->tunables())
+            if (t.key == key) return t.response;
+        throw std::runtime_error("no " + key);
+    };
+    CHECK(r.shows("6%"));
+    r.tap("Pitch");
+    const auto plus = [&](int row) {  // the buttons are all called the same
+        const auto& pads = r.editor->menu().pads();
+        const Vec3 at = pads[r.editor->menu().pad_of("Reset")].center;
+        for (size_t i = 0; i < pads.size(); ++i)
+            if (std::fabs(pads[i].center.z - (at.z - (6 - row) * Menu::kRow)) < 0.001f && pads[i].center.x > at.x + 0.05f) return r.tap_pad(static_cast<int>(i));
+        FAIL("no such button");
+    };
+    plus(2);
+    plus(5);
+    plus(5);
+    CHECK(response("y").deadzone == Approx(0.08f));
+    CHECK(response("y").out_min == Approx(0.04f));
+    CHECK(response("y").curve == Approx(1.5f));
+    CHECK(response("x").deadzone == Approx(0.06f));
+    CHECK(r.control("stick").params.at("response").at("y").at("deadzone") == 0.08);
+
+    r.tap("To all axes");
+    CHECK(response("twist").out_min == Approx(0.04f));
+    CHECK(response("mini").out_min == 0);
+    r.tap("Reset");
+    CHECK(response("y").out_min == 0);
+    CHECK(response("x").out_min == Approx(0.04f));
+
+    // The stick answers while its page stays open.
+    r.editor->pin(translation({0, 2, -0.4f}));
+    const auto& stick = r.cockpit->instances()[1];
+    r.hands[1].state.palm = r.cockpit->world(stick) * translation(stick.control->grip().center);
+    r.step();
+    r.hands[1].grip = 1;
+    r.step();
+    REQUIRE(r.cockpit->held_by(1) == 1);
+    r.hands[1].state.palm = r.hands[1].state.palm * rotation({1, 0, 0}, 10);
+    r.step();
+    CHECK(r.shows("Dead zone"));
+    const auto spots = [&] {  // on the graph
+        Decoration d;
+        r.editor->menu().decorate(d);
+        return std::count_if(d.blocks.begin(), d.blocks.end(), [](const Block& b) { return b.active && b.pad < 0; });
+    };
+    CHECK(spots() == 1);
+    CHECK(r.editor->channels().at("stick.y").value > 0.1f);
+
+    // It survives saving.
+    const Profile again = parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true));
+    CHECK(again.controls[1].params == r.control("stick").params);
+}
+
+TEST_CASE("curves are only offered where there is an axis, bad ones are refused") {
+    Rig r;
+    CHECK(make_control("button", r.cockpit->types().at("button_round").params)->tunables().empty());
+    nlohmann::json p = r.cockpit->types().at("stick_basic").params;
+    p["response"] = {{"x", {{"curve", 0}}}};
+    CHECK_THROWS(make_control("stick", p));
+    p["response"] = {{"x", {{"deadzone", 1}}}};
+    CHECK_THROWS(make_control("stick", p));
+    p.erase("response");
+    p["deadzone"] = 0.2;  // files from before
+    CHECK(make_control("stick", p)->tunables()[2].response.deadzone == Approx(0.2f));
+}
+
+TEST_CASE("lever: a wide middle") {
+    auto l = make_control("lever", {{"travel", {0, 0, -0.2}}, {"middle_zone", 0.2}, {"grip", {{"center", {0, 0, 0}}, {"radius", 0.1}}}});
+    HandState h;
+    l->grab(h);
+    const auto at = [&](float value) {
+        h.palm.p.z = -0.2f * value;
+        l->hold(h);
+        Channels c;
+        l->publish("l", c);
+        return c.at("l.value").value;
+    };
+    CHECK(at(0.45f) == Approx(0.5f));
+    CHECK(at(0.59f) == Approx(0.5f));
+    CHECK(at(0.8f) == Approx(0.75f));
+    CHECK(at(1) == 1);
+    CHECK(at(0) == 0);
+}
+
+TEST_CASE("one throttle is put for the other and keeps its place, settings and bindings") {
+    Rig r;
+    r.tap("Control");
+    r.tap("Throttle throttle");
+    r.tap("Properties");
+    r.tap("one-sided");
+    const Placement before = r.control("throttle");
+    const size_t bindings = r.editor->profile().bindings.size();
+    r.tap("Throttle, hand on top");
+    CHECK(r.control("throttle").type == "throttle_flat");
+    CHECK(r.control("throttle").pose == before.pose);
+    CHECK(r.control("throttle").params == before.params);
+    CHECK(r.editor->profile().bindings.size() == bindings);
+    CHECK(r.cockpit->channels().count("throttle.value") == 1);
+    r.tap("Undo");
+    CHECK(r.control("throttle").type == "throttle_basic");
+
+    const auto types = load_control_types(kRoot / "assets/controls");
+    CHECK(models_of("stick_basic", types).size() == 1);  // the other one stands on the floor
+    CHECK(models_of("keyboard_basic", types).size() == 1);
+}
+
+TEST_CASE("the mode of the throttle") {
+    Rig r("xbox");
+    r.tap("Control");
+    r.tap("Throttle throttle");
+    r.tap("Properties");
+    CHECK_FALSE(r.shows("Detent at, %"));
+    r.tap("one-sided");
+    CHECK(r.shows("Detent at, %"));
+    CHECK(r.cockpit->channels().at("throttle.value").value == 0);  // not the middle, where the profile had put it
+    r.tap("two-sided");
+    CHECK(r.cockpit->channels().at("throttle.value").value == 0.5f);
+}
+
+TEST_CASE("unchanged controls keep their state when the profile changes") {
+    Rig r;
+    const auto value = [&] { return r.cockpit->channels().at("throttle.value").value; };
+    const auto& i = r.cockpit->instances()[0];
+    REQUIRE(i.id == "throttle");
+    r.hands[0].state.palm = r.cockpit->world(i) * translation(i.control->grip().center);
+    r.step();
+    r.hands[0].grip = 1;
+    r.step();
+    r.hands[0].state.palm.p.z -= 0.08f;
+    r.step();
+    r.hands[0] = idle();
+    r.step();
+    const float before = value();
+    CHECK(before > 0.3f);
+    r.tap("Add a control");
+    r.tap("Toggle switch");
+    CHECK(value() == before);
+}
+
+TEST_CASE("profiles: save, save as, switch") {
+    Rig r;
+    r.tap("Add a control");
+    r.tap("Button");
+    r.tap("Profile");
+    r.tap("xbox");
+    CHECK(r.shows("Save first"));
+    CHECK(r.editor->file().stem() == "hotas");
+    r.tap("Save a copy");
+    CHECK(r.editor->file().stem() == "hotas-2");
+    CHECK_FALSE(r.editor->unsaved());
+    CHECK(parse_profile(read_json(r.folder / "hotas-2.json")).controls.size() == r.start.controls.size() + 1);
+    CHECK(parse_profile(read_json(r.folder / "hotas.json")).controls.size() == r.start.controls.size());
+    r.tap("xbox");
+    CHECK(r.editor->file().stem() == "xbox");
+    CHECK(r.cockpit->instances().size() == 2);
+    r.tap("Add a control");
+    r.tap("Button");
+    CHECK(r.shows("Bind its actions yourself"));  // a gamepad game does not see joysticks
+    r.tap("Save");
+    CHECK(std::filesystem::exists(r.folder / "xbox.json.bak"));
+}
+
+TEST_CASE("the menu opens by the button on the wrist") {
+    Rig r;
+    Editor e(*r.cockpit, r.start, r.folder / "hotas.json", {}, r.folder / "user.memory");
+    const Pose head = translation({0, 1.6f, 0});
+    Pose hand;
+    const auto run = [&](int frames) {
+        for (int i = 0; i < frames; ++i) {
+            r.cockpit->update(r.hands, kDt);
+            e.update(head, true, hand, kDt);
+        }
+    };
+    const auto button = [&] { return r.cockpit->menu() == &e.wrist_button(); };
+    const auto poke = [&] {
+        const Pose at = r.cockpit->menu_pose();
+        for (const float height : {0.02f, -0.004f, 0.02f}) {
+            r.hands[1].fingertip = at.apply({0, height, 0});
+            run(1);
+        }
+        r.hands[1] = idle();
+        run(1);
+    };
+    const Vec3 at{-0.2f, 1.1f, -0.35f};
+    const Pose resting = translation(at), down = translation(at) * rotation({0, 0, 1}, -90), turned = translation(at) * rotation({0, 0, 1}, 80);
+    for (const Pose& p : {resting, down}) {
+        hand = p;
+        run(200);
+        CHECK(r.cockpit->menu() == nullptr);
+    }
+    hand = turned;
+    run(5);
+    CHECK_FALSE(button());  // not at once
+    run(200);
+    CHECK(button());
+    CHECK_FALSE(e.open());  // however long the palm is up
+    CHECK_FALSE(r.cockpit->hidden_from_game(1));
+
+    // Pointing at it does nothing.
+    const Pose pad = r.cockpit->menu_pose();
+    r.hands[1].aim = pad * translation({0, 0.3f, 0}) * rotation({1, 0, 0}, -90);
+    run(1);
+    r.hands[1].state.trigger = 1;
+    run(2);
+    CHECK_FALSE(e.open());
+    r.hands[1] = idle();
+    run(1);
+
+    poke();
+    REQUIRE(e.open());
+    const Pose p = r.cockpit->menu_pose();
+    CHECK(dot(p.rotate({0, 1, 0}), head.p - p.p) > 0.9f * length(head.p - p.p));
+    CHECK(p.rotate({0, 0, -1}).y > 0.3f);
+    hand = resting;
+    run(200);
+    CHECK(e.open());  // stays where it is, without the hand
+    CHECK(length(r.cockpit->menu_pose().p - p.p) < 1e-5f);
+
+    // Taking the stick closes it.
+    const auto& stick = r.cockpit->instances()[1];
+    r.hands[1].state.palm = r.cockpit->world(stick) * translation(stick.control->grip().center);
+    run(1);
+    r.hands[1].grip = 1;
+    run(2);
+    CHECK_FALSE(e.open());
+    r.hands[1] = idle();
+    run(1);
+
+    // So does the cross.
+    hand = turned;
+    run(60);
+    poke();
+    REQUIRE(e.open());
+    const Vec3 cross = r.cockpit->menu_pose().apply(e.menu().pads()[e.menu().pad_of("×")].center);
+    for (const float height : {0.02f, -0.004f}) {
+        r.hands[1].fingertip = cross + r.cockpit->menu_pose().rotate({0, height, 0});
+        run(1);
+    }
+    CHECK_FALSE(e.open());
+}
+
+TEST_CASE("pressing between menu buttons does not reach what is behind") {
+    Rig r;
+    r.tap("Arrange controls");
+    r.cockpit->select(-1);
+    // Straight through a corner of the sheet, which has no button, at the stick.
+    const Vec3 corner = r.cockpit->menu_pose().apply({Menu::kWidth / 2 - 0.002f, 0, 0});
+    const auto& i = r.cockpit->instances()[1];
+    const Vec3 target = r.cockpit->world(i).apply(i.type.center);
+    const Vec3 d = corner - target, z = d * (1 / length(d));
+    Vec3 x{z.y, -z.x, 0};
+    x = x * (1 / length(x));
+    const Vec3 y{z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x};
+    r.hands[1].aim = {{{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}}, corner + z * 0.3f};
+    r.step();
+    r.hands[1].state.trigger = 1;
+    r.step();
+    CHECK(r.cockpit->selected() == -1);
+    // Without the menu in the way the same click selects.
+    r.hands[1].state.trigger = 0;
+    r.step();
+    r.hands[1].aim.p = corner + z * -0.05f;
+    r.step();
+    r.hands[1].state.trigger = 1;
+    r.step();
+    CHECK(r.cockpit->selected() == 1);
+}
+
+TEST_CASE("a profile for every game") {
+    Rig r;
+    const auto pinned = [&] { return Memory::load(r.folder / "user.memory").games; };
+    r.editor->set_game("ES2-Win64-Shipping.exe", true);
+    CHECK(r.editor->file().stem() == "hotas");  // nothing is kept for it yet
+    r.tap("Profile");
+    r.tap("Copy for ES2");
+    CHECK(r.editor->file().stem() == "ES2");
+    CHECK(pinned().at("ES2-Win64-Shipping.exe") == "ES2");
+    r.editor->set_game("Other.exe", true);
+    CHECK(r.editor->file().stem() == "ES2");
+    r.tap("xbox");
+    r.tap("Profile");
+    r.tap("Keep for Other");
+    r.editor->set_game("", true);
+    CHECK(r.editor->file().stem() == "xbox");  // quitting a game changes nothing
+    r.editor->set_game("ES2-Win64-Shipping.exe", false);
+    CHECK(r.editor->file().stem() == "xbox");  // --profile was given
+    r.editor->set_game("", true);
+    r.editor->set_game("ES2-Win64-Shipping.exe", true);
+    CHECK(r.editor->file().stem() == "ES2");
+    CHECK(r.cockpit->instances().size() == r.start.controls.size());
+    CHECK(Memory::load(r.folder / "user.memory").profile == "ES2");
+
+    // Unsaved work is not thrown away.
+    r.step();
+    r.tap("Add a control");
+    r.tap("Throttle");
+    r.editor->set_game("Other.exe", true);
+    CHECK(r.editor->file().stem() == "ES2");
+    CHECK(r.editor->unsaved());
+}
+
+TEST_CASE("a profile names its game, the player may decide otherwise") {
+    Rig r;
+    Profile own = r.start;
+    own.name = "Own";
+    own.games = {"Own.exe", "OwnDemo.exe"};
+    write_file(r.folder / "own.json", to_text(own));
+    CHECK(parse_profile(read_json(r.folder / "own.json")).games == own.games);
+
+    Editor& e = *r.editor;
+    e.set_game("Own.exe", true);
+    CHECK(e.file().filename() == "own.json");
+    r.tap("Profile");
+    CHECK(r.shows("own (Own, OwnDemo)"));
+    r.tap("Kept for Own");
+    CHECK(r.shows("Keep for Own"));
+    e.set_game("", true);
+    r.tap("xbox");
+    REQUIRE(e.file().filename() == "xbox.json");
+    e.set_game("Own.exe", true);
+    CHECK(e.file().filename() == "xbox.json");  // unpinned stays unpinned
+    e.set_game("OwnDemo.exe", true);
+    CHECK(e.file().filename() == "own.json");
+
+    // A copy for another game does not claim the first one.
+    e.set_game("Other.exe", true);
+    r.tap("Profile");
+    r.tap("Copy for Other");
+    CHECK(e.profile().games == std::vector<std::string>{"Other.exe"});
+}
+
+TEST_CASE("an empty profile grows into a HOSAS") {
+    Rig r;
+    r.tap("Profile");
+    r.tap("New, empty");
+    CHECK(r.cockpit->instances().empty());
+    for (int i = 0; i < 2; ++i) {
+        r.tap("Joystick");
+        r.tap("Cockpit");
+        r.tap("Add a control");
+    }
+    const Profile& p = r.editor->profile();
+    REQUIRE(p.controls.size() == 2);
+    CHECK(user_of(p, "vjoy:1:axis:X") == "stick.x");
+    CHECK(user_of(p, "vjoy:2:axis:X") == "stick2.x");
+}
+
+TEST_CASE("a floor stick is put on the floor") {
+    Rig r;
+    r.tap("Profile");
+    r.tap("New, empty");
+    r.tap("Floor joystick");
+    const Placement& p = r.editor->profile().controls.at(0);
+    CHECK(p.id == "stick");
+    CHECK(p.pose.p.y < -0.8f);
+    CHECK(user_of(r.editor->profile(), "vjoy:1:axis:X") == "stick.x");
+}
+
+TEST_CASE("a new handlebar gets its axes") {
+    Rig r;
+    r.tap("Profile");
+    r.tap("New, empty");
+    r.tap("Handlebar");
+    const Profile& p = r.editor->profile();
+    CHECK(p.controls.at(0).id == "handlebar");
+    CHECK(p.controls[0].pose.p.y == Approx(-0.42f));
+    CHECK(user_of(p, "vjoy:1:axis:X") == "handlebar.steer");
+    CHECK(user_of(p, "vjoy:1:axis:Y") == "handlebar.gas");
+    CHECK(user_of(p, "vjoy:1:axis:Z") == "handlebar.brake");
+    CHECK(user_of(p, "vjoy:1:axis:RZ") == "handlebar.clutch");
+}
+
+TEST_CASE("HOSAS: both sticks at once") {
+    const Profile p = parse_profile(read_json(kRoot / "tests/profiles/hosas.json"));
+    Cockpit c(p, load_control_types(kRoot / "assets/controls"));
+    std::array<HandFrame, 2> hands{idle(), idle()};
+    const auto at = [&](int n) { return c.world(c.instances()[n]) * translation(c.instances()[n].control->grip().center); };
+    for (int n = 0; n < 2; ++n) hands[n].state.palm = at(n);
+    c.update(hands, kDt);
+    hands[0].grip = hands[1].grip = 1;
+    c.update(hands, kDt);
+    REQUIRE(c.held_by(0) == 0);
+    REQUIRE(c.held_by(1) == 1);
+    hands[0].state.palm = hands[0].state.palm * rotation({0, 0, 1}, -30);
+    hands[1].state.palm = hands[1].state.palm * rotation({0, 0, 1}, 30);
+    hands[0].state.trigger = 1;
+    c.update(hands, kDt);
+    const OutputState out = route(c.bindings(p), c.channels());
+    CHECK(out.at("vjoy").at("2:axis:X") == Approx(1));
+    CHECK(out.at("vjoy").at("1:axis:X") == Approx(-1));
+    CHECK(out.at("vjoy").at("2:button:1") == 1);
+    CHECK(out.at("vjoy").at("1:button:1") == 0);
+}
+
+TEST_CASE("a new model needs only a folder") {
+    Rig r;
+    const auto folder = r.folder / "controls";
+    std::filesystem::copy(kRoot / "assets/controls", folder, std::filesystem::copy_options::recursive);
+    std::filesystem::copy(folder / "stick_basic", folder / "stick_mine", std::filesystem::copy_options::recursive);
+    auto json = read_json(folder / "stick_mine/control.json");
+    json["name"] = "My joystick";
+    json["range_deg"] = 15;
+    write_file(folder / "stick_mine/control.json", json.dump());
+    Cockpit c(r.start, load_control_types(folder));
+    Editor e(c, r.start, r.folder / "hotas.json", {}, r.folder / "user.memory");
+    e.pin(translation({0, 2, -0.4f}));
+    e.show(2);
+    e.update({}, true, {}, kDt);
+    CHECK(e.menu().has("My joystick"));
+}
+
+TEST_CASE("the colour of the hologram") {
+    Rig r;
+    const Vec3 orange = r.editor->profile().color;
+    r.tap("Look");
+    r.tap("Colour of the light");
+    r.tap("Blue");
+    CHECK(r.editor->profile().color.z == 1);
+    CHECK(r.editor->unsaved());
+    for (int i = 0; i < 36; ++i) r.tap("+");  // all the way round
+    const Vec3 c = r.editor->profile().color;
+    CHECK(c.z == Approx(1));
+    CHECK(c.x == Approx(0.08f).epsilon(0.02));
+    CHECK(c.y == Approx(0.55f).epsilon(0.1));
+    r.tap("← Back");
+    for (int i = 0; i < 37; ++i) r.tap("Undo");
+    CHECK(length(r.editor->profile().color - orange) < 0.01f);
+
+    auto j = read_json(kRoot / "tests/profiles/hotas.json");
+    j["color"] = {0, 0, 0};
+    CHECK_THROWS(parse_profile(j));  // would be invisible
+}
+
+TEST_CASE("transparency") {
+    Rig r;
+    r.tap("Look");
+    CHECK(r.shows("14%"));
+    r.tap("+");  // the first one on the page
+    CHECK(r.editor->profile().opacity == Approx(0.8f));
+    for (int i = 0; i < 12; ++i) r.tap("+");
+    CHECK(r.editor->profile().opacity == 0);  // invisible
+    CHECK(r.shows("100%"));
+    for (int i = 0; i < 12; ++i) r.tap("-");
+    CHECK(r.editor->profile().opacity == Approx(1));
+    CHECK(r.editor->profile().reveal);
+    r.tap("Show near a hand: yes");
+    CHECK_FALSE(r.editor->profile().reveal);
+    CHECK_FALSE(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).reveal);
+}
+
+TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
+    Rig r;
+    const auto placed = [&](const std::string& id) { return r.control(id).panel; };
+    const auto grab = [&](Vec3 at) {
+        r.hands[1] = idle();
+        r.step();
+        r.hands[1].state.palm = translation(at);
+        r.step();
+        r.hands[1].grip = 1;
+        r.step();
+    };
+    const auto put = [&](Vec3 by) {
+        r.hands[1].state.palm.p = r.hands[1].state.palm.p + by;
+        r.step();
+        r.hands[1].grip = 0;
+        r.step(2);
+        r.hands[1] = idle();
+        r.step();
+    };
+    const auto world_of = [&](const std::string& id) {
+        for (const auto& i : r.cockpit->instances())
+            if (i.id == id) return r.cockpit->world(i);
+        throw std::runtime_error("no " + id);
+    };
+
+    r.tap("Add a control");
+    r.tap("Button panel");
+    CHECK_FALSE(r.shows("Bind its actions yourself"));
+    r.tap("Add to the panel");
+    CHECK(r.shows("Free cells: 8"));
+    CHECK_FALSE(r.shows("Button panel"));
+    r.tap("Button");
+    r.tap("Toggle switch");
+    CHECK(r.shows("Free cells: 6"));
+    const std::string button = r.editor->profile().controls[r.start.controls.size() + 1].id, toggle = r.editor->profile().controls.back().id;
+    CHECK(placed(button) == "grid");
+    CHECK(r.control(toggle).slot.column == 1);
+    CHECK(user_of(r.editor->profile(), "key:none").empty());
+    // In line: one cell to the right on the panel.
+    const Vec3 between = inverse(world_of(button)).apply(world_of(toggle).p);
+    CHECK(between.x == Approx(Grid::kCellX));
+    CHECK(std::fabs(between.y) + std::fabs(between.z) < 1e-4f);
+
+    // By the handle everything moves, already while it is being held.
+    const Vec3 was = world_of(button).p, panel_was = world_of("grid").p;
+    grab(world_of("grid").apply(Grid{}.handle()));
+    r.hands[1].state.palm.p = r.hands[1].state.palm.p + Vec3{0, 0.4f, 0};
+    r.step();
+    CHECK(world_of(button).p.y - was.y == Approx(0.4f).epsilon(0.01));
+    put({});
+    CHECK(length((world_of(button).p - was) - (world_of("grid").p - panel_was)) < 1e-4f);
+    CHECK(placed(button) == "grid");
+
+    // Two cells to the right it falls into place although the hand is a little off; far away it is on its own.
+    grab(world_of(button).apply({0, 0.012f, 0.004f}));
+    put(world_of("grid").rotate({2 * Grid::kCellX + 0.01f, 0.01f, 0}));
+    CHECK(r.control(button).slot.column == 2);
+    CHECK(length(inverse(world_of("grid")).apply(world_of(button).p) - Grid{}.place({2, 0}, {}).p) < 1e-4f);
+    grab(world_of(button).apply({0, 0.012f, 0.004f}));
+    put({0, 0.3f, 0});
+    CHECK(placed(button).empty());
+    grab(world_of(button).apply({0, 0.012f, 0.004f}));
+    put({0, -0.3f, 0});
+    CHECK(placed(button) == "grid");
+    // Over the switch it goes to a free cell beside it.
+    grab(world_of(button).apply({0, 0.012f, 0.004f}));
+    put(world_of("grid").rotate({-Grid::kCellX, 0, 0}));
+    CHECK(placed(button) == "grid");
+    CHECK((r.control(button).slot.column != 1 || r.control(button).slot.row != 0));
+
+    const Profile saved = parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true));
+    CHECK(saved.controls.back().panel == "grid");
+    CHECK(length(saved.controls.back().pose.p - r.editor->profile().controls.back().pose.p) < 3e-4f);
+
+    // A copy brings its own buttons with bindings of their own.
+    const auto select = [&](const std::string& id) {
+        for (size_t n = 0; n < r.cockpit->instances().size(); ++n)
+            if (r.cockpit->instances()[n].id == id) r.cockpit->select(static_cast<int>(n));
+        r.editor->show(3);
+        r.step();
+    };
+    select("grid");
+    r.tap("Copy with its buttons");
+    CHECK(r.editor->profile().controls.size() == r.start.controls.size() + 6);
+    std::map<std::string, int> uses;
+    for (const Binding& b : r.editor->profile().bindings) ++uses[b.target];
+    for (const auto& [target, n] : uses) CHECK_MESSAGE(n == 1, target);
+    CHECK(std::count_if(r.editor->profile().controls.begin(), r.editor->profile().controls.end(), [](const Placement& p) { return p.panel == "grid2"; }) == 2);
+
+    // One cell: the first stays, there is no room for the other.
+    select("grid");
+    r.tap("Properties");
+    for (int i = 0; i < 3; ++i) r.tap_pad(r.editor->menu().pad_of("-"));
+    CHECK(grid_of(r.control("grid").params).columns == 1);
+    CHECK(placed(button) == "grid");
+    CHECK(placed(toggle) == "grid");  // in the second row
+    CHECK(r.control(button).slot.row != r.control(toggle).slot.row);
+
+    select(toggle);
+    r.tap("Take off the panel");
+    CHECK(placed(toggle).empty());
+    select(button);
+    r.tap("Whole panel");
+    const Vec3 stays = world_of(button).p;
+    r.tap("Delete");
+    CHECK(placed(button).empty());
+    CHECK(length(world_of(button).p - stays) < 1e-4f);
+    CHECK_THROWS(grid_of({{"columns", 13}}));
+}
+
+TEST_CASE("a rotary switch takes 2 x 2 cells of a panel") {
+    Rig r;
+    r.tap("Add a control");
+    r.tap("Button panel");  // 4 x 2
+    r.tap("Add to the panel");
+    r.tap("Button");
+    r.tap("Rotary switch 2×2");
+    CHECK(r.shows("Free cells: 3"));
+    const std::string button = r.editor->profile().controls[r.start.controls.size() + 1].id, dial = r.editor->profile().controls.back().id;
+    CHECK(r.control(dial).panel == "grid");
+    CHECK((r.control(dial).slot.column == 1 && r.control(dial).slot.row == 0));
+    const Vec3 at = inverse(r.control("grid").pose).apply(r.control(dial).pose.p);
+    CHECK(std::fabs(at.x) < 1e-4f);  // between the columns 1 and 2
+    CHECK(std::fabs(at.z) < 0.005f);
+    CHECK(r.editor->menu().pad_of("Rotary switch 2×2") < 0);  // three cells are free, but not 2 x 2
+    for (int i = 0; i < 3; ++i) r.tap("Button");
+    CHECK(r.shows("Free cells: 0"));
+
+    const auto types = load_control_types(kRoot / "assets/controls");
+    const auto file = nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true);
+    const Profile again = parse_profile(file, types);
+    for (const Placement& a : again.controls)
+        if (a.panel == "grid")
+            for (const Placement& b : again.controls)
+                if (&a != &b && b.panel == "grid") CHECK_FALSE(overlap(a.slot, cells_of(a, types), b.slot, cells_of(b, types)));
+
+    const nlohmann::json none = nlohmann::json::object();
+    // A button that claims a cell under the dial has to go elsewhere, and a dial does not fit a single row.
+    Profile p;
+    p.controls = {{"g", "grid_panel", {}, {{"columns", 3}, {"rows", 2}}}, {"d", "selector_dial", {}, none, "g", {0, 0}}, {"b", "button_round", {}, none, "g", {1, 1}}};
+    arrange(p, types);
+    CHECK((p.controls[2].slot.column == 2 && p.controls[2].slot.row == 0));
+    p.controls[0].params["rows"] = 1;
+    arrange(p, types);
+    CHECK(p.controls[1].panel.empty());
+    CHECK(p.controls[2].panel == "g");
+}
+
+TEST_CASE("every control goes on a panel, stands on it and stays within its cells") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    const nlohmann::json none = nlohmann::json::object();
+    for (const auto& [id, type] : types) {
+        if (is_grid(type)) continue;
+        CAPTURE(id);
+        Profile p;
+        p.controls = {{"g", "grid_panel", translation({0.1f, -0.4f, -0.5f}), {{"columns", 12}, {"rows", 8}}}, {"b", "button_round", {}, none, "g", {0, 0}}, {"c", id, {}, none, "g"}};
+        arrange(p, types);
+        const Placement& c = p.controls[2];
+        REQUIRE(c.panel == "g");
+        CHECK(c.slot.column == 1);  // beside the button
+        const Vec3 foot = inverse(p.controls[0].pose).apply(c.pose.apply(type.cells.mount));
+        const Vec3 first = grid_of(p.controls[0].params).cell(c.slot);
+        CHECK(std::fabs(foot.x - first.x - static_cast<float>(type.cells.columns - 1) / 2 * Grid::kCellX) < 1e-4f);
+        CHECK(std::fabs(foot.z - first.z - static_cast<float>(type.cells.rows - 1) / 2 * Grid::kCellZ) < 1e-4f);
+        CHECK(std::fabs(foot.y) < 1e-4f);
+        Cockpit cockpit(p, types);  // and works there
+        CHECK(cockpit.instances()[2].panel == 0);
+    }
+    // The name of a group stands in the gap of its bar.
+    const auto drawn = [](const nlohmann::json& params) {
+        Decoration d;
+        make_control("grid", params)->decorate(d);
+        return d;
+    };
+    CHECK(drawn({{"columns", 3}}).labels.empty());
+    REQUIRE(drawn({{"columns", 3}, {"label", "RADIO"}}).labels.size() == 1);
+    CHECK(drawn({{"columns", 3}, {"label", "RADIO"}}).blocks.size() == drawn({{"columns", 3}}).blocks.size() + 1);
+
+    // One without "cells" gets them from its size.
+    nlohmann::json own = {{"name", "Own"}, {"behavior", "button"}, {"bounds", {{"center", {0, 0, 0}}, {"radius", 0.1}}}};
+    CHECK(parse_control_type("own", own, "").cells.columns == 3);
+    own["cells"] = {0, 1};
+    CHECK_THROWS(parse_control_type("own", own, ""));
+}
+
+TEST_CASE("the menu: tabs, undo and save are on every page, and buttons do not overlap") {
+    Rig r;
+    r.editor->offer(load_gloves(kRoot / "assets/gloves"), materials());
+    for (int page = 0; page < 17; ++page) {
+        CAPTURE(page);
+        r.editor->show(page);
+        r.step();
+        for (const char* text : {"Cockpit", "Control", "Look", "Profile", "×"}) CHECK(r.editor->menu().pad_of(text) >= 0);
+        CHECK(r.shows("Undo"));
+        CHECK(r.shows("Saved"));
+        const auto& pads = r.editor->menu().pads();
+        for (size_t i = 0; i + 1 < pads.size(); ++i) {
+            CAPTURE(i);
+            CHECK(std::fabs(pads[i].center.x) + pads[i].half_x < Menu::kWidth / 2);
+            CHECK(std::fabs(pads[i].center.z) + pads[i].half_z < Menu::kHeight / 2);
+            for (size_t k = 0; k < i; ++k) {
+                const Vec3 gap = pads[i].center - pads[k].center;
+                CHECK((std::fabs(gap.x) > pads[i].half_x + pads[k].half_x || std::fabs(gap.z) > pads[i].half_z + pads[k].half_z));
+            }
+        }
+    }
+}
+
+TEST_CASE("the menu: a long list of controls is scrolled") {
+    Rig r;
+    r.tap("Control");
+    CHECK(r.shows("Choose a control"));
+    r.tap("Joystick stick");
+    CHECK(r.editor->menu().pad_of("Bindings") >= 0);
+    const auto all = [&] { return "All controls: " + std::to_string(r.editor->profile().controls.size()); };
+    r.tap("Cockpit");
+    r.tap(all());
+    CHECK(r.editor->menu().pad_of("scroll") < 0);  // they all fit
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    r.tap("Button panel");
+    const std::string panel = "Panel " + r.editor->profile().controls.back().id;
+    r.tap("Add to the panel");
+    r.tap("Rotary switch 2×2");
+    for (int i = 0; i < 4; ++i) r.tap("Button");
+    r.tap("Cockpit");
+    r.tap(all());
+    CHECK(r.editor->menu().pad_of("Joystick stick") >= 0);
+    CHECK(r.editor->menu().pad_of("BTN 6") < 0);
+
+    r.hands[1].state.stick_y = -1;  // down
+    r.step();
+    CHECK(r.editor->menu().top() == 1);
+    CHECK(r.cockpit->take_haptic(1).strength > 0);
+    r.step(60);
+    r.hands[1] = idle();
+    r.step();
+    const int bottom = r.editor->menu().top();
+    CHECK(bottom == 1);  // 4 lines, the panel, 3 lines: 8 for 7 rows
+    CHECK(r.editor->menu().pad_of("BTN 6") >= 0);
+    CHECK(r.editor->menu().pad_of("Joystick stick") < 0);
+
+    r.tap(panel);
+    CHECK(r.editor->menu().pad_of("Copy with its buttons") >= 0);
+    r.tap("← Back");
+    CHECK(r.editor->menu().top() == bottom);  // where it was left
+
+    // The bar, dragged by the finger.
+    const Pad bar = r.editor->menu().pads()[r.editor->menu().pad_of("scroll")];
+    const auto at = [&](float z, float height) { r.hands[1].fingertip = r.cockpit->menu_pose().apply(bar.center + Vec3{0, height, z}); r.step(); };
+    at(bar.half_z * 0.9f, 0.02f);
+    at(bar.half_z * 0.9f, -0.002f);
+    for (int i = 10; i > -10; --i) at(bar.half_z * 0.09f * static_cast<float>(i), -0.002f);
+    CHECK(r.editor->menu().top() == 0);
+    at(-bar.half_z * 0.9f, 0.03f);
+    CHECK(r.editor->menu().pad_of("Joystick stick") >= 0);
+}
+
+TEST_CASE("the style changes at once, is kept with the profile and can be undone") {
+    Rig r;
+    r.editor->offer({}, materials());
+    CHECK(r.editor->profile().style == Style::Hologram);
+    r.tap("Look");
+    r.tap("Material");
+    CHECK(r.editor->profile().style == Style::Hologram);  // until one is chosen
+    r.tap("Olive");
+    CHECK(r.editor->profile().style == Style::Metal);
+    CHECK(r.editor->profile().material == "olive");
+    CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).material == "olive");
+    r.tap("Undo");
+    CHECK(r.editor->profile().style == Style::Hologram);
+
+    auto j = read_json(kRoot / "tests/profiles/hotas.json");
+    j["style"] = "wood";
+    CHECK_THROWS(parse_profile(j));
+}
+
+TEST_CASE("gloves are chosen in the menu and kept with the profile") {
+    Rig r;
+    r.editor->offer(load_gloves(kRoot / "assets/gloves"), materials());
+    CHECK(r.editor->profile().gloves == kDefaultGlove);
+    r.tap("Look");
+    r.tap("Gloves and watch");
+    CHECK(r.editor->menu().pad_of("Neutral") >= 0);
+    r.tap("Pilot");
+    CHECK(r.editor->profile().gloves == "flight");
+    CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).gloves == "flight");
+    r.tap("Like the controls");
+    CHECK(r.editor->profile().gloves == "plain");
+    CHECK(r.editor->profile().watch == Wrist::None);
+    r.tap("On the left");
+    CHECK(r.editor->profile().watch == Wrist::Left);
+    CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).watch == Wrist::Left);
+    CHECK_THROWS(parse_wrist("nose"));
+}
+
+TEST_CASE("materials: files are read, those with mistakes are left out and named") {
+    const auto all = materials();
+    CHECK(all.size() >= 8);
+    CHECK(all.front().id == kDefaultMaterial);
+    CHECK_THROWS_WITH(parse_material("x", R"({"name": "X", "parts": {"nose": {}}})"), "material 'x': there is no part \"nose\"");
+    CHECK_THROWS(parse_material("x", R"({"name": "X", "parts": {"body": {"color": [0, 0, 0], "finish": "jelly"}}})"));
+    CHECK_THROWS(parse_material("x", R"({"name": "X", "parts": {"body": {"color": [0, 0, 7]}}})"));
+
+    const auto folder = std::filesystem::temp_directory_path() / "anycockpit_test_materials";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    write_file(folder / "broken.json", "{");
+    std::vector<std::string> problems;
+    CHECK(load_materials(folder, problems).size() == 1);  // steel is always there
+    CHECK(problems.size() == 1);
+    CHECK(load_materials(folder / "none", problems).size() == 1);
+    std::filesystem::remove_all(folder);
+}
+
+TEST_CASE("materials: which part gets which coat") {
+    const Material m = parse_material("x", R"({"name": "X", "parts": {"body": {"color": [0.5, 0.5, 0.5], "finish": "paint"},
+        "grip": {"color": [0.2, 0.1, 0], "finish": "wood"}, "trim": {"color": [0.9, 0.6, 0.2]}}})");
+    const Vec3 dark{0.055f, 0.06f, 0.07f};
+    CHECK(coat_of(m, "base", dark).surface == Surface::Paint);
+    CHECK(coat_of(m, "handle", dark).surface == Surface::Wood);
+    CHECK(coat_of(m, "wheel", {0.8f, 0.8f, 0.8f}).surface == Surface::Metal);
+    CHECK(coat_of(m, "handle", {0.33f, 0.35f, 0.38f}) == Coat{{0.33f, 0.35f, 0.38f}});       // left out
+    CHECK(coat_of(m, "trigger_left", {0.62f, 0.04f, 0.02f}) == Coat{{0.62f, 0.04f, 0.02f}});  // a colour of its own
+    CHECK(coat_of(m, "block", {0.1f, 0.1f, 0.1f}).color.x > coat_of(m, "block", {0.05f, 0.05f, 0.05f}).color.x);
+    CHECK(m.light());
+    CHECK_FALSE(Material{}.light());
+}
+
+TEST_CASE("gloves: files are read, mistakes in them are named") {
+    const auto all = load_gloves(kRoot / "assets/gloves");
+    CHECK(all.size() >= 5);
+    CHECK(all.front().id == kDefaultGlove);
+    CHECK(all.back().zones.empty());
+    CHECK_THROWS_WITH(parse_glove("x", R"({"name": "X", "zones": {"nose": {}}})"), "glove 'x': there is no zone \"nose\"");
+    CHECK_THROWS(parse_glove("x", R"({"name": "X", "zones": {}})"));
+    CHECK_THROWS(parse_glove("x", R"({"name": "X", "zones": {"back": {"color": [0, 0, 0], "finish": "wood"}}})"));
+    CHECK_THROWS(parse_glove("x", R"({"name": "X", "zones": {"back": {"color": [0, 0, 0], "raise_mm": 9}}})"));
+}
+
+TEST_CASE("the templates fill an empty folder of profiles and then stay out of it") {
+    const auto root = std::filesystem::temp_directory_path() / "anycockpit_test_root";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root / "templates");
+    write_file(root / "templates/a.json", "1");
+    write_file(root / "templates/b.json", "1");
+    write_file(root / "templates/note.md", "1");
+    const auto folder = player_profiles(root);
+    CHECK(std::filesystem::exists(folder / "a.json"));
+    CHECK(std::filesystem::exists(folder / "b.json"));
+    CHECK_FALSE(std::filesystem::exists(folder / "note.md"));
+
+    write_file(folder / "a.json", "2");  // the player's version
+    std::filesystem::remove(folder / "b.json");
+    player_profiles(root);
+    CHECK(read_json(folder / "a.json") == 2);
+    CHECK_FALSE(std::filesystem::exists(folder / "b.json"));
+    std::filesystem::remove_all(root);
+}
+
+TEST_CASE("a broken control is left out, the others work") {
+    const auto folder = std::filesystem::temp_directory_path() / "anycockpit_test_controls";
+    std::filesystem::remove_all(folder);
+    const auto put = [&](const std::string& name, const std::string& text, bool model = true) {
+        std::filesystem::create_directories(folder / name);
+        std::ofstream(folder / name / "control.json") << text;
+        if (model) std::ofstream(folder / name / "model.glb") << "x";
+    };
+    const auto button = read_json(kRoot / "assets/controls/button_round/control.json");
+    auto strange = button;
+    strange["behavior"] = "catapult";
+    put("good", button.dump());
+    put("cut_off", "{ \"name\": ");
+    put("no_model", button.dump(), false);
+    put("strange", strange.dump());
+    std::vector<std::string> problems;
+    const auto types = usable_control_types(folder, problems);
+    CHECK(types.size() == 1);
+    CHECK(types.count("good") == 1);
+    CHECK(problems.size() == 3);
+    CHECK_THROWS(load_control_types(folder));
+    std::filesystem::remove_all(folder);
+}
+
+TEST_CASE("templates of a new version reach the player once") {
+    const auto root = std::filesystem::temp_directory_path() / "anycockpit_test_templates";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root / "templates");
+    std::filesystem::create_directories(root / "profiles");
+    const auto put = [&](const char* file, const char* text) { std::ofstream(root / file) << text; };
+    put("templates/hotas.json", "{}");
+    put("templates/car.json", "{}");
+    put("profiles/hotas.json", R"({"mine": 1})");
+    Memory memory;
+    CHECK(add_new_templates(root, memory) == std::vector<std::string>{"car"});
+    CHECK(read_json(root / "profiles/hotas.json").contains("mine"));  // not touched
+
+    std::filesystem::remove(root / "profiles/car.json");
+    memory.save(root / "user.json");
+    memory = Memory::load(root / "user.json");
+    CHECK(add_new_templates(root, memory).empty());  // deleted on purpose
+
+    put("templates/helicopter.json", "{}");
+    CHECK(add_new_templates(root, memory) == std::vector<std::string>{"helicopter"});
+    std::filesystem::remove_all(root);
+}

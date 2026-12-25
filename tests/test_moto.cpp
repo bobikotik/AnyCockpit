@@ -1,0 +1,151 @@
+#include <doctest.h>
+
+#include "editor/assign.h"
+#include "interact/cockpit.h"
+
+using namespace anycockpit;
+using doctest::Approx;
+using nlohmann::json;
+
+namespace {
+
+const std::filesystem::path kRoot = ANYCOCKPIT_ROOT;
+constexpr float kDt = 1 / 72.0f;
+
+// The handlebar alone: 70 degrees from stop to stop, 50 of throttle.
+struct Moto {
+    Profile profile;
+    std::unique_ptr<Cockpit> c;
+    std::array<HandFrame, 2> hands;
+
+    explicit Moto(const json& params = json::object()) {
+        profile.controls = {{"bar", "handlebar_basic", with_angles({0.05f, -0.4f, -0.45f}, {15, 5, 0}), params}};
+        c = std::make_unique<Cockpit>(profile, load_control_types(kRoot / "assets/controls"));
+        c->seat({});
+        for (int n = 0; n < 2; ++n) hands[n].valid = true, put(n, 0);
+        step();
+    }
+    void step(int frames = 1) {
+        for (int i = 0; i < frames; ++i) c->update(hands, kDt);
+    }
+    // The hand holds the bar from above, thumb inwards, with the bar turned by `steer` and the wrist rolled back by `roll`.
+    void put(int hand, float steer, float roll = 0) {
+        const float side = hand ? 1.0f : -1.0f;
+        hands[hand].state.palm = c->world(c->instances()[0]) * rotation({1, 0, 0}, 25) * rotation({0, 1, 0}, -steer) *
+                                 translation({0.27f * side, 0.02f, 0.06f}) * rotation({0, 1, 0}, -15 * side) * rotation({1, 0, 0}, roll) *
+                                 rotation({0, 1, 0}, 90 * side) * rotation({0, 0, 1}, 20);
+    }
+    void take(int hand) {
+        hands[hand].grip = 0;
+        step();
+        hands[hand].grip = 1;
+        step();
+        REQUIRE(c->held_by(hand) == 0);
+    }
+    void let_go(int hand) {
+        hands[hand].grip = 0;
+        step();
+    }
+    float at(const std::string& channel) { return c->channels().at("bar." + channel).value; }
+    float turned() { return c->instances()[0].control->tunables()[0].deflection * 35; }
+    float rolled() { return c->instances()[0].control->tunables()[1].deflection; }
+};
+
+}  // namespace
+
+TEST_CASE("handlebar: turns with both hands or one, straight hands are a straight bar") {
+    Moto m;
+    m.take(0), m.take(1);
+    CHECK(m.at("steer") == 0);
+    m.put(0, 20), m.put(1, 20);
+    m.step(2);
+    CHECK(m.turned() == Approx(20).epsilon(0.01));  // right
+    CHECK(m.at("steer") > 0.4f);
+    CHECK(m.at("gas") == 0);  // steering does not open the throttle
+    for (int n = 0; n < 2; ++n) CHECK(length(m.c->shown_palm(n).p - m.hands[n].state.palm.p) < 0.003f);
+
+    m.put(0, 60), m.put(1, 60);  // past the stop
+    m.step(2);
+    CHECK(m.at("steer") == 1);
+    m.put(0, 0), m.put(1, 0);
+    m.step(2);
+    CHECK(m.turned() == Approx(0).epsilon(0.01));
+
+    for (int n = 0; n < 2; ++n) m.hands[n].state.palm.p = m.hands[n].state.palm.p + Vec3{0, 0, -0.1f};  // both arms stretched
+    m.step(2);
+    CHECK(std::fabs(m.turned()) < 4);
+
+    m.put(0, -20), m.put(1, -20);
+    m.step(2);
+    m.let_go(0);
+    CHECK(m.turned() == Approx(-20).epsilon(0.01));  // no jump
+    m.put(1, -10);
+    m.step(2);
+    CHECK(m.turned() == Approx(-10).epsilon(0.01));
+    m.let_go(1);
+    m.step(100);
+    CHECK(m.at("steer") == 0);
+}
+
+TEST_CASE("handlebar: rolling the right hand back is the throttle") {
+    Moto m;
+    m.take(0), m.take(1);
+    m.put(1, 0, 25);
+    m.step(2);
+    CHECK(m.rolled() == Approx(0.5f).epsilon(0.01));
+    CHECK(m.at("gas") > 0.4f);
+    CHECK(m.at("steer") == 0);
+    m.put(0, 25), m.put(1, 25, 25);
+    m.step(2);
+    CHECK(m.rolled() == Approx(0.5f).epsilon(0.02));
+    m.put(0, 0), m.put(1, 0, 80);
+    m.step();
+    CHECK(m.at("gas") == 1);
+    m.put(1, 0, 55);  // no dead travel after the stop
+    m.step();
+    CHECK(m.rolled() == Approx(0.5f).epsilon(0.02));
+    m.put(1, 0, 0);
+    m.step();
+    CHECK(m.at("gas") == 0);
+    m.put(1, 0, 25);  // shut a bit too far: it opens at once again
+    m.step();
+    CHECK(m.rolled() == Approx(0.5f).epsilon(0.02));
+    m.put(0, 0, 40);
+    m.step();
+    CHECK(m.rolled() == Approx(0.5f).epsilon(0.02));  // the left hand has no throttle
+    m.let_go(1);
+    CHECK(m.at("gas") == 0);
+    CHECK(m.c->held_by(0) == 0);
+}
+
+TEST_CASE("handlebar: the triggers are the levers") {
+    for (const char* throttle : {"twist", "trigger"}) {
+        CAPTURE(throttle);
+        const bool twist = throttle == std::string("twist");
+        Moto m(json{{"throttle", throttle}});
+        m.take(0), m.take(1);
+        m.hands[0].state.trigger = 0.25f;
+        m.hands[1].state.trigger = 0.75f;
+        m.hands[1].state.lower = true;
+        m.step();
+        CHECK(m.at("brake") == Approx(twist ? 0.75f : 0.25f));
+        CHECK(m.at("clutch") == Approx(twist ? 0.25f : 0));
+        CHECK(m.at("gas") == Approx(twist ? 0 : 0.75f));
+        CHECK(m.at("right.lower") == 1);
+        CHECK(m.at("left.lower") == 0);
+        CHECK(m.c->channels().count("bar.right.trigger") == 0);
+        CHECK(is_unused("bar.clutch", json{{"behavior", "handlebar"}, {"throttle", throttle}}) == !twist);
+        const Vec3 tip{0.32f, 0, 0};
+        CHECK(length(m.c->instances()[0].control->part("brake_lever").apply(tip) - tip) > 0.01f);
+    }
+    CHECK_THROWS(Moto(json{{"throttle", "pedal"}}));
+}
+
+TEST_CASE("handlebar: each hand has its own grip") {
+    Moto m;
+    m.hands[0].state.palm = m.hands[1].state.palm;  // the left hand at the throttle
+    m.step();
+    m.hands[0].grip = 1;
+    m.step();
+    CHECK(m.c->held_by(0) == -1);
+}

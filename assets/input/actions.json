@@ -1,0 +1,135 @@
+{
+ "default_bindings": [
+  {
+   "controller_type": "oculus_touch",
+   "binding_url": "bindings_oculus_touch.json"
+  },
+  {
+   "controller_type": "frame_controller",
+   "binding_url": "bindings_frame_controller.json"
+  },
+  {
+   "controller_type": "knuckles",
+   "binding_url": "bindings_knuckles.json"
+  }
+ ],
+ "actions": [
+  {
+   "name": "/actions/main/in/pose_left",
+   "type": "pose",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/aim_left",
+   "type": "pose",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/grip_left",
+   "type": "vector1",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/trigger_left",
+   "type": "vector1",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/stick_left",
+   "type": "vector2",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/stick_click_left",
+   "type": "boolean",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/lower_left",
+   "type": "boolean",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/upper_left",
+   "type": "boolean",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/thumbrest_left",
+   "type": "boolean",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/pose_right",
+   "type": "pose",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/aim_right",
+   "type": "pose",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/grip_right",
+   "type": "vector1",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/trigger_right",
+   "type": "vector1",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/stick_right",
+   "type": "vector2",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/stick_click_right",
+   "type": "boolean",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/lower_right",
+   "type": "boolean",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/upper_right",
+   "type": "boolean",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/thumbrest_right",
+   "type": "boolean",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/skeleton_left",
+   "type": "skeleton",
+   "skeleton": "/skeleton/hand/left",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/in/skeleton_right",
+   "type": "skeleton",
+   "skeleton": "/skeleton/hand/right",
+   "requirement": "optional"
+  },
+  {
+   "name": "/actions/main/out/haptic_left",
+   "type": "vibration"
+  },
+  {
+   "name": "/actions/main/out/haptic_right",
+   "type": "vibration"
+  }
+ ],
+ "action_sets": [
+  {
+   "name": "/actions/main",
+   "usage": "leftright"
+  }
+ ],
+ "localization": []
+}

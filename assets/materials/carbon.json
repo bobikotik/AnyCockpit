@@ -1,0 +1,9 @@
+{
+  "name": "Carbon",
+  "parts": {
+    "body": {"color": [0.03, 0.031, 0.034], "finish": "carbon"},
+    "parts": {"color": [0.09, 0.092, 0.1], "finish": "brushed"},
+    "trim": {"color": [0.55, 0.56, 0.58], "finish": "metal"},
+    "inset": {"color": [0.012, 0.012, 0.014], "finish": "rubber"}
+  }
+}

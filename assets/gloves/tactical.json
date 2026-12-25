@@ -1,0 +1,13 @@
+{
+  "name": "Tactical",
+  "zones": {
+    "back": {"color": [0.022, 0.023, 0.025]},
+    "palm": {"color": [0.17, 0.125, 0.075], "finish": "leather"},
+    "fingertips": {"color": [0.17, 0.125, 0.075], "finish": "leather"},
+    "cuff": {"color": [0.018, 0.018, 0.02]},
+    "strap": {"color": [0.05, 0.05, 0.053], "finish": "leather", "raise_mm": 1},
+    "hand_plate": {"color": [0.035, 0.036, 0.039], "finish": "leather", "raise_mm": 1.2},
+    "knuckles": {"color": [0.05, 0.052, 0.056], "finish": "hard", "raise_mm": 2.6},
+    "finger_plates": {"color": [0.05, 0.052, 0.056], "finish": "hard", "raise_mm": 1.4}
+  }
+}

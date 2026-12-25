@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "PW",
+  "games": ["ProjectWingman-Win64-Shipping.exe"],  // loaded when one of these runs
+  "haptics": 1.0,  // strength of the vibration: 0 off .. 2
+  "sound": 0.3,  // volume of the clicks: 0 off .. 1
+  "color": [1.0, 0.36, 0.05],  // of the hologram: red, green, blue, 0 .. 1
+  "opacity": 0.1,  // of the controls: 0 invisible .. 1
+  "reveal": true,  // show faded controls while a free hand is near
+  "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
+  "controls": [
+    {"id": "throttle", "type": "throttle_basic", "position": [-0.12, -0.525, -0.32], "rotation": [-15.0, 5.0, 0.0], "params": {"initial":0.5,"middle_zone":0.15,"ministick":"hat"}},
+    {"id": "stick", "type": "stick_basic", "position": [0.36, -0.5, -0.2], "rotation": [-20.0, -5.0, 5.0], "params": {"ministick":"axis","response":{"twist":{"curve":2.0,"deadzone":0.12,"gain":1.0,"out_min":0.0},"x":{"curve":1.7,"deadzone":0.08,"gain":1.0,"out_min":0.0},"y":{"curve":1.7,"deadzone":0.08,"gain":1.0,"out_min":0.0}}}},
+    {"id": "grid", "type": "grid_panel", "position": [-0.285, -0.445, -0.345], "rotation": [75.0, 40.0, 0.0], "params": {"columns":5,"rows":1}},
+    {"id": "pause", "type": "button_round", "position": [-0.3168, -0.4399, -0.25], "rotation": [75.0, 40.0, 0.0], "panel": "grid", "slot": [0, 0], "params": {"color":[0.75,0.35,0.02],"label":"PAUSE"}},
+    {"id": "ok", "type": "button_round", "position": [-0.3039, -0.4399, -0.2983], "rotation": [75.0, 40.0, 0.0], "panel": "grid", "slot": [1, 0], "params": {"color":[0.75,0.35,0.02],"label":"OK"}},
+    {"id": "camera", "type": "button_round", "position": [-0.2909, -0.4399, -0.3466], "rotation": [75.0, 40.0, 0.0], "panel": "grid", "slot": [2, 0], "params": {"color":[0.03,0.2,0.7],"label":"CAM"}},
+    {"id": "hud", "type": "button_round", "position": [-0.278, -0.4399, -0.3949], "rotation": [75.0, 40.0, 0.0], "panel": "grid", "slot": [3, 0], "params": {"color":[0.03,0.2,0.7],"label":"HUD"}},
+    {"id": "arcade", "type": "button_round", "position": [-0.265, -0.4399, -0.4432], "rotation": [75.0, 40.0, 0.0], "panel": "grid", "slot": [4, 0], "params": {"color":[0.6,0.04,0.02],"label":"ARCADE"}},
+    {"id": "keyboard", "type": "keyboard_basic", "position": [0.165, -0.51, -0.47], "rotation": [-15.0, 25.0, 0.0]}
+  ],
+  "bindings": [
+    {"channel": "stick.x", "target": "vjoy:1:axis:X"},
+    {"channel": "stick.y", "target": "vjoy:1:axis:Y"},
+    {"channel": "stick.twist", "target": "vjoy:1:axis:RZ"},
+    {"channel": "throttle.value", "target": "vjoy:1:axis:Z"},
+    {"channel": "stick.mini_x", "target": "vjoy:1:axis:RX"},
+    {"channel": "stick.mini_y", "target": "vjoy:1:axis:RY"},
+    {"channel": "stick.trigger", "target": "vjoy:1:button:1"},
+    {"channel": "stick.lower", "target": "vjoy:1:button:2"},
+    {"channel": "stick.upper", "target": "vjoy:1:button:3"},
+    {"channel": "stick.click", "target": "vjoy:1:button:4"},
+    {"channel": "throttle.trigger", "target": "vjoy:1:button:5"},
+    {"channel": "throttle.lower", "target": "vjoy:1:button:6"},
+    {"channel": "throttle.upper", "target": "vjoy:1:button:7"},
+    {"channel": "throttle.hat_up", "target": "vjoy:1:button:8"},
+    {"channel": "throttle.hat_right", "target": "vjoy:1:button:9"},
+    {"channel": "throttle.hat_down", "target": "vjoy:1:button:10"},
+    {"channel": "throttle.hat_left", "target": "vjoy:1:button:11"},
+    {"channel": "pause.press", "target": "key:Esc"},
+    {"channel": "ok.press", "target": "vjoy:2:button:22"},
+    {"channel": "camera.press", "target": "vjoy:2:button:23"},
+    {"channel": "hud.press", "target": "vjoy:2:button:24"},
+    {"channel": "arcade.press", "target": "vjoy:2:button:25"}
+  ]
+}

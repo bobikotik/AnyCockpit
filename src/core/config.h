@@ -1,0 +1,90 @@
+// JSON files: control definitions (assets/controls/<type>/control.json) and profiles (profiles/<name>.json).
+#pragma once
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "core/channels.h"
+#include "core/math.h"
+#include "core/style.h"
+
+namespace anycockpit {
+
+Vec3 vec3(const nlohmann::json& array);
+Pose pose_from_json(const nlohmann::json& object);  // "position" metres, "rotation" [yaw, pitch, roll] degrees
+
+struct Angles { float yaw = 0, pitch = 0, roll = 0; };  // degrees, as in "rotation"
+Angles angles(const Pose& pose);
+Pose with_angles(Vec3 position, const Angles& a);
+Pose snapped(const Pose& pose);  // to 5 mm and 5 degrees
+
+// What a control takes on a panel, see core/grid.h.
+struct Cells {
+    int columns = 1, rows = 1;
+    Vec3 mount{0, 0, 0.008f};  // the point of the control that stands in the middle of them; a small one has its label on the near side
+};
+
+// A model that can be placed. New looks and proportions need only a new folder, no code.
+struct ControlType {
+    std::string type;       // folder name
+    std::string name;       // for people
+    std::string behavior;   // key in the control factory: "stick", "lever"...
+    std::filesystem::path model;
+    Vec3 center;            // sphere that encloses the model in every position
+    float radius = 0;
+    Cells cells;
+    std::optional<Vec3> place;  // where a new one is put, relative to the head; without it, by its behaviour
+    nlohmann::json params;  // the whole file, for the behaviour to read its own settings
+};
+
+struct Slot { int column = -1, row = -1; };
+
+struct Placement {
+    std::string id;    // unique in the profile; prefix of the channel names
+    std::string type;  // ControlType
+    Pose pose;         // relative to the seat: head position, level, facing forward
+    nlohmann::json params = nlohmann::json::object();  // overrides ControlType::params
+    std::string panel = {};  // id of the panel it is fixed to, "" if none; then `pose` follows from the cell, see core/grid.h
+    Slot slot = {};
+};
+
+struct Profile {
+    static constexpr int kVersion = 1;
+    std::string name;
+    std::vector<std::string> games;  // executables it is made for, e.g. "AceCombat8.exe": it is loaded when one of them runs
+    float haptics = 1;  // strength of all vibration, 0 turns it off
+    bool hide_both_controllers = true;  // from the game while a control is held; false: only the hand that holds it
+    float sound = 0.3f;  // volume of the clicks, 0 turns them off
+    Style style = Style::Hologram;
+    std::string material = "steel";  // id of a Material: what the controls are made of in metal
+    std::string gloves = "neutral";  // id of a Glove
+    Wrist watch = Wrist::None;
+    Vec3 color{1.0f, 0.36f, 0.05f};  // of the light: linear RGB, 0..1
+    float opacity = 0.86f;  // of the controls: down to 0.5 only the dark backing fades, then the lines too; metal fades evenly; 0: invisible
+    bool reveal = true;  // faded controls show up while a free hand is near
+    std::vector<Placement> controls;
+    std::vector<Binding> bindings;
+};
+
+// All throw std::runtime_error with a message naming the file or the field.
+std::filesystem::path utf8_path(const std::string& name);
+Wrist parse_wrist(const std::string& s);  // "off", "left", "right"
+nlohmann::json read_json(const std::filesystem::path& path);
+ControlType parse_control_type(const std::string& type, const nlohmann::json& json, const std::filesystem::path& folder);
+// A folder that cannot be used is left out and named in `problems`; without them it throws.
+std::map<std::string, ControlType> load_control_types(const std::filesystem::path& folder, std::vector<std::string>* problems = nullptr);
+// The folder of the player's own profiles. If it has none yet, those in templates/ are copied there; later it is left alone,
+// so that a new version of AnyCockpit does not touch them.
+std::filesystem::path player_profiles(const std::filesystem::path& root);
+std::vector<std::string> profile_names(const std::filesystem::path& folder);  // without .json
+// Without the types every control on a panel is taken to fill one cell.
+Profile parse_profile(const nlohmann::json& json, const std::map<std::string, ControlType>& types = {});
+std::string to_text(const Profile& profile);  // JSON
+void write_file(const std::filesystem::path& path, const std::string& text);  // the old file survives a failure
+
+}  // namespace anycockpit

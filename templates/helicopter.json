@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "Helicopter",
+  "haptics": 1.0,  // strength of the vibration: 0 off .. 2
+  "sound": 0.3,  // volume of the clicks: 0 off .. 1
+  "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
+  "controls": [
+    {"id": "cyclic", "type": "stick_center", "position": [0, -0.88, -0.43], "rotation": [0, 0, 0], "params": {"ministick": "hat", "returns": false, "response": {"x": {"deadzone": 0.03, "curve": 1.4}, "y": {"deadzone": 0.03, "curve": 1.4}}}},
+    {"id": "collective", "type": "collective_basic", "position": [-0.3, -0.74, -0.1], "rotation": [0, 0, 0]},
+    {"id": "panel", "type": "grid_panel", "position": [0.375, -0.435, -0.43], "rotation": [-10, 60, 5], "params": {"columns": 3, "rows": 2, "label": "HELI"}},
+    {"id": "engine", "type": "toggle", "position": [0.375, -0.435, -0.43], "rotation": [-10, 60, 5], "panel": "panel", "slot": [0, 0], "params": {"label": "ENGINE"}},
+    {"id": "gear", "type": "toggle", "position": [0.375, -0.435, -0.43], "rotation": [-10, 60, 5], "panel": "panel", "slot": [1, 0], "params": {"label": "GEAR"}},
+    {"id": "light", "type": "toggle", "position": [0.375, -0.435, -0.43], "rotation": [-10, 60, 5], "panel": "panel", "slot": [2, 0], "params": {"label": "LIGHT"}},
+    {"id": "hover", "type": "button_round", "position": [0.375, -0.435, -0.43], "rotation": [-10, 60, 5], "panel": "panel", "slot": [0, 1], "params": {"label": "HOVER", "color": [0.03, 0.2, 0.7]}},
+    {"id": "hook", "type": "button_round", "position": [0.375, -0.435, -0.43], "rotation": [-10, 60, 5], "panel": "panel", "slot": [1, 1], "params": {"label": "HOOK", "color": [0.75, 0.35, 0.02]}},
+    {"id": "trim", "type": "button_round", "position": [0.375, -0.435, -0.43], "rotation": [-10, 60, 5], "panel": "panel", "slot": [2, 1], "params": {"label": "TRIM", "color": [0.03, 0.55, 0.1]}}
+  ],
+  "bindings": [
+    {"channel": "cyclic.x", "target": "vjoy:1:axis:X"},
+    {"channel": "cyclic.y", "target": "vjoy:1:axis:Y"},
+    {"channel": "cyclic.twist", "target": "vjoy:1:axis:RZ"},  // the pedals: twist the cyclic or
+    {"channel": "collective.mini_x", "target": "vjoy:1:axis:RZ"},  // move the thumbstick of the collective
+    {"channel": "collective.value", "target": "vjoy:1:axis:Z"},
+    {"channel": "collective.mini_y", "target": "vjoy:1:axis:SL0", "invert": true},
+    {"channel": "cyclic.trigger", "target": "vjoy:1:button:1"},
+    {"channel": "cyclic.lower", "target": "vjoy:1:button:2"},
+    {"channel": "cyclic.upper", "target": "vjoy:1:button:3"},
+    {"channel": "cyclic.click", "target": "vjoy:1:button:4"},
+    {"channel": "cyclic.rest_tap", "target": "vjoy:1:button:5"},
+    {"channel": "cyclic.hat_up", "target": "vjoy:1:button:6"},
+    {"channel": "cyclic.hat_right", "target": "vjoy:1:button:7"},
+    {"channel": "cyclic.hat_down", "target": "vjoy:1:button:8"},
+    {"channel": "cyclic.hat_left", "target": "vjoy:1:button:9"},
+    {"channel": "collective.trigger", "target": "vjoy:1:button:10"},
+    {"channel": "collective.lower", "target": "vjoy:1:button:11"},
+    {"channel": "collective.upper", "target": "vjoy:1:button:12"},
+    {"channel": "collective.click", "target": "vjoy:1:button:13"},
+    {"channel": "collective.rest_tap", "target": "vjoy:1:button:14"},
+    {"channel": "engine.up", "target": "vjoy:1:button:15"},
+    {"channel": "engine.down", "target": "vjoy:1:button:16"},
+    {"channel": "gear.up", "target": "vjoy:1:button:17"},
+    {"channel": "gear.down", "target": "vjoy:1:button:18"},
+    {"channel": "light.up", "target": "vjoy:1:button:19"},
+    {"channel": "light.down", "target": "vjoy:1:button:20"},
+    {"channel": "hover.press", "target": "vjoy:1:button:21"},
+    {"channel": "hook.press", "target": "vjoy:1:button:22"},
+    {"channel": "trim.press", "target": "vjoy:1:button:23"}
+  ]
+}

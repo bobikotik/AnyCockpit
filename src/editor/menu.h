@@ -1,0 +1,78 @@
+// The menu as a control: flat buttons on a sheet. Pages are filled in by the editor.
+#pragma once
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "controls/control.h"
+
+namespace anycockpit {
+
+class Menu final : public IControl {
+public:
+    static constexpr float kWidth = 0.26f, kRow = 0.0235f, kRadius = 0.185f;
+    static constexpr int kRows = 10;
+    static constexpr float kHeight = kRow * kRows + 0.012f;
+
+    using Action = std::function<void()>;
+
+    void clear();
+    // Columns run from 0 to 12. A button without an action is shown but cannot be pressed.
+    void button(int row, float from, float to, const std::string& text, Action action, bool active = false,
+                std::optional<Vec3> color = std::nullopt);
+    // For a list of `total` lines of which `rows` fit on the page: returns the first one to show. If they do not all fit, there
+    // is a bar at the right, from column kBar on; it is dragged, and the thumbstick moves the list as well.
+    static constexpr float kBar = 11.1f;
+    int scrollbar(int row, int rows, int total);
+    int top() const { return top_; }
+    void scroll_to(int line) { top_ = line; }
+    void text(int row, float from, float to, const std::string& text);
+    // A line through y(x), both 0..1, in a square whose top is at `row`; a bright spot on it at `x` if that is not 0.
+    void graph(int row, float from, float to, const std::function<float(float)>& y, float x);
+    Action take_pressed() { return std::exchange(pressed_, nullptr); }
+    bool has(const std::string& text) const;  // for tests
+    int pad_of(const std::string& text) const;
+
+    const std::vector<Pad>& pads() const override { return pads_; }
+    void press(int pad) override;
+    void drag(int pad, Vec3 at) override;
+    void scroll(int hand, float stick_y, float dt) override;
+    Haptic take_haptic(int hand) override { return std::exchange(felt_[hand], {}); }
+    void publish(const std::string&, Channels&) const override {}
+    Pose part(const std::string&) const override { return {}; }
+    void decorate(Decoration& d) const override { d = shown_; }
+
+private:
+    std::vector<Pad> pads_;  // the last one is the sheet: it stops the ray from reaching what is behind
+    std::vector<Action> actions_;
+    std::vector<std::string> names_;
+    Decoration shown_;
+    Action pressed_;
+    int top_ = 0, lines_ = 0, visible_ = 0;  // of the list
+    int bar_ = -1;                           // pad
+    float push_[2] = {};                     // of the thumbsticks: lines still to go
+    Haptic felt_[2];
+};
+
+// The button on the left wrist that opens the menu.
+class WristButton final : public IControl {
+public:
+    static constexpr float kRadius = 0.04f;
+
+    WristButton();
+    bool take_pressed() { return std::exchange(pressed_, false); }
+
+    const std::vector<Pad>& pads() const override { return pads_; }
+    void press(int) override { pressed_ = true; }
+    void publish(const std::string&, Channels&) const override {}
+    Pose part(const std::string&) const override { return {}; }
+    void decorate(Decoration& d) const override;
+
+private:
+    std::vector<Pad> pads_;
+    bool pressed_ = false;
+};
+
+}  // namespace anycockpit

@@ -1,0 +1,18 @@
+{
+  "name": "Keyboard",
+  "behavior": "keyboard",
+  "bounds": {"center": [0, 0.01, 0], "radius": 0.21},
+  "cells": [8, 3],
+  "mount": [0, 0, 0],
+  "pitch": 0.0235,
+  "top": 0.015,
+  // Name from core/keys.cpp, or [name, width in keys, label]. "" with a width leaves a gap.
+  "rows": [
+    ["Esc", ["", 0.5], "F1", "F2", "F3", "F4", ["", 0.25], "F5", "F6", "F7", "F8", ["", 0.25], "F9", "F10", "F11", "F12", ["Delete", 1, "Del"]],
+    [["grave", 1, "`"], "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ["minus", 1, "-"], ["equals", 1, "="], ["Backspace", 2, "←"], ["Home", 1, "Home"]],
+    [["Tab", 1.5], "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", ["lbracket", 1, "["], ["rbracket", 1, "]"], ["backslash", 1.5, "\\"], ["PageUp", 1, "PgUp"]],
+    [["CapsLock", 1.75, "Caps"], "A", "S", "D", "F", "G", "H", "J", "K", "L", ["semicolon", 1, ";"], ["apostrophe", 1, "'"], ["Enter", 2.25], ["PageDown", 1, "PgDn"]],
+    [["LShift", 2.25, "Shift"], "Z", "X", "C", "V", "B", "N", "M", ["comma", 1, ","], ["period", 1, "."], ["slash", 1, "/"], ["RShift", 1.75, "Shift"], ["Up", 1, "↑"], ["End", 1]],
+    [["LCtrl", 1.5, "Ctrl"], ["LAlt", 1.5, "Alt"], ["Space", 6.75], ["RAlt", 1.25, "Alt"], ["RCtrl", 1.25, "Ctrl"], ["", 0.75], ["Left", 1, "←"], ["Down", 1, "↓"], ["Right", 1, "→"]]
+  ]
+}

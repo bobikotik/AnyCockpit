@@ -1,0 +1,14 @@
+{
+  "name": "Toggle switch",
+  "behavior": "switch",
+  "bounds": {"center": [0, 0.018, 0.004], "radius": 0.045},
+  "moving_node": "bat",
+  "pivot": [0, 0.008, 0],
+  "angle_deg": 24,
+  "pad": {"center": [0, 0.024, 0], "half": [0.016, 0.02]},
+  "label_at": [0, 0.0065, 0.0275],
+  "positions": 2,
+  "pulse": false,
+  "spring": false,
+  "label": ""
+}

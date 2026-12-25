@@ -1,0 +1,13 @@
+{
+  "name": "Gear shifter",
+  "behavior": "shifter",
+  "bounds": {"center": [0, 0.09, 0], "radius": 0.2},
+  "cells": [3, 2],
+  "mount": [0, -0.004, 0],
+  "moving_node": "handle",
+  "pivot": [0, -0.085, 0],
+  "plate_height": 0.012,
+  "grip": {"center": [0, 0.115, 0], "radius": 0.1},
+  "gate": "6",
+  "ministick": "hat"
+}

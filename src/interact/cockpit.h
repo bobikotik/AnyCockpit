@@ -1,0 +1,150 @@
+// The placed controls of a profile and the hands using them. No VR or rendering dependencies.
+#pragma once
+
+#include <array>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "controls/control.h"
+#include "core/feel.h"
+
+namespace anycockpit {
+
+// One hand for one frame, world space.
+struct HandFrame {
+    bool valid = false;
+    float grip = 0;
+    HandState state;
+    Pose aim;        // where the hand points: -Z
+    Vec3 fingertip;  // of the index finger
+};
+
+// Squeezing the grip at a control makes it active; from then on all buttons of that hand belong to the control.
+// The trigger of a hand that holds nothing works AnyCockpit itself: it takes the lever of a switch at the finger, or
+// presses what the hand points at.
+class Cockpit {
+public:
+    static constexpr int kMenu = 1 << 20;  // Pointer::instance when it is the menu
+
+    struct Pointer {
+        int instance = -1, pad = -1;
+        Vec3 at;             // world space
+        bool ray = false;    // pointing from a distance; otherwise the finger is close to the pad
+        bool pressed = false;
+        Pad area{};          // what is pressed; the menu may already show another page there
+    };
+
+    struct Instance {
+        std::string id;
+        ControlType type;
+        nlohmann::json params;  // Placement::params
+        Pose pose;  // relative to the seat
+        int panel = -1;  // index of the panel it is fixed to
+        Slot slot;
+        std::unique_ptr<IControl> control;
+        int holder = -1;       // hand index; one of the two if both hold it
+        int last_holder = -1;
+        // The hand that the model is shaped for: the one that used it last, at first the one on its side of the seat.
+        int side() const { return last_holder >= 0 ? last_holder : pose.p.x < 0 ? 0 : 1; }
+        bool reachable = false;  // a free hand is close enough to grab it
+    };
+
+    // Throws std::runtime_error naming the control that cannot be built.
+    Cockpit(const Profile& profile, std::map<std::string, ControlType> types);
+    // Shows the changed profile. Controls that did not change keep their state. Throws like the constructor and then
+    // leaves everything as it was.
+    void apply(const Profile& profile);
+    const std::map<std::string, ControlType>& types() const { return types_; }
+
+    // In editing mode the grip moves controls instead of using them, and the trigger selects.
+    void set_editing(bool on);
+    bool editing() const { return editing_; }
+    void set_snap(bool on) { snap_ = on; }
+    int selected() const { return selected_; }  // index into instances(), -1 if none
+    void select(int instance) { selected_ = instance; }
+    int take_moved() { return std::exchange(moved_, -1); }  // the control that has just been put down
+
+    // The menu is pressed like any other control, only not by the hand that carries it. nullptr hides it.
+    // `open`: it takes the controllers from the game; otherwise it is only the button that opens it.
+    void set_menu(IControl* menu, const Pose& world, int carrier, bool open);
+    const IControl* menu() const { return menu_; }
+    bool menu_open() const { return menu_ && menu_open_; }
+    const Pose& menu_pose() const { return menu_pose_; }
+
+    void seat(const Pose& head);  // puts the whole set around this head position, level
+    void update(const std::array<HandFrame, 2>& hands, float dt);
+    void release_all();
+
+    const std::vector<Instance>& instances() const { return instances_; }
+    Pose world(const Instance& i) const { return seat_ * i.pose; }
+    int pinched_by(int hand) const { return hands_[hand].pinching; }  // the same for the lever of a switch
+    int held_by(int hand) const { return hands_[hand].holding; }  // index into instances(), -1 if none
+    Haptic take_haptic(int hand) { return std::exchange(hands_[hand].haptic, {}); }
+    const Pointer& pointer(int hand) const { return hands_[hand].pointer; }
+    // The game must not see the buttons of this hand. While any control is held that goes for both hands, or a game that
+    // turns the controllers into a gamepad would get a second set of commands. With nothing held, e.g. in its menus, the
+    // game has the controllers, except for a hand that is at a control or points at one.
+    bool hidden_from_game(int hand) const { return hands_[hand].hide_for > 0; }
+    std::vector<Binding> bindings(const Profile& profile) const;  // plus the defaults of channels the profile leaves unbound
+    // While a hand holds a control its palm is drawn at the grip point: returns where the palm is shown, world space.
+    Pose shown_palm(int hand) const;
+    Channels channels() const;
+
+private:
+    struct Hand {
+        GripLatch latch;
+        int holding = -1;
+        float lost_for = 0;  // seconds without tracking while holding
+        Haptic haptic;
+        Pointer pointer;
+        bool had_tip = false, trigger = false;
+        bool near_control = false;
+        bool clicked = false;  // the trigger went down in this frame
+        int pinching = -1;     // the instance whose lever the trigger holds
+        Vec3 pinch_tip;        // the fingertip then, relative to the palm: pulling the trigger must not move the lever
+        Vec3 pinch_from;       // the same in the space of the control
+        int moving = -1;       // in editing mode
+        Pose grabbed;          // the moving control relative to the palm
+        float hide_for = 0;  // seconds
+        bool pedal = false;  // the trigger is a pedal; not before it was let go once
+        float pull = 0;
+        Vec3 last_tip;
+        Pose palm_on_anchor;  // rotation of the palm relative to the control's anchor
+    };
+    int nearest(Vec3 palm, int hand) const;
+    HandState local(const Instance& i, int hand, const HandState& world_state) const;
+    void release(int hand);
+    bool driving() const;  // a hand is on a control of a car
+    void pass_pedals(const std::array<HandFrame, 2>& frames);
+    void unpress(int hand);
+    void point(int hand, const HandFrame& frame);
+    void drag(int hand, const HandFrame& frame);
+    bool pinch(int hand, const HandFrame& frame);  // true: the hand has a lever
+    void edit(int hand, const HandFrame& frame, bool squeezed);
+    // Where a control can be taken in editing mode, in its own space. A panel offers its handle and its empty cells, so
+    // that what stands on it can be taken too.
+    struct Spot { Vec3 at; float radius; };
+    std::vector<Spot> spots(int instance) const;
+    bool occupied(int panel, Slot slot, Cells size, int except = -1) const;
+    void drop_into_cell(int instance, const Pose& wanted);
+    int within_reach(Vec3 palm) const;
+    int aimed_at(const Pose& aim) const;
+    IControl& target(int index) { return index == kMenu ? *menu_ : *instances_[index].control; }
+    Pose target_pose(int index) const { return index == kMenu ? menu_pose_ : world(instances_[index]); }
+
+    std::map<std::string, ControlType> types_;
+    IControl* menu_ = nullptr;
+    Pose menu_pose_;
+    int menu_carrier_ = -1;
+    bool menu_open_ = false;
+    bool editing_ = false, snap_ = true;
+    int selected_ = -1, moved_ = -1;
+    std::vector<Instance> instances_;
+    std::array<Hand, 2> hands_;
+    bool hide_both_ = true;
+    Pose seat_;
+};
+
+}  // namespace anycockpit

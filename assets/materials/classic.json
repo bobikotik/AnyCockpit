@@ -1,0 +1,10 @@
+{
+  "name": "Wood and brass",
+  "parts": {
+    "body": {"color": [0.028, 0.022, 0.018], "finish": "leather"},
+    "grip": {"color": [0.2, 0.075, 0.025], "finish": "wood"},
+    "parts": {"color": [0.6, 0.38, 0.13], "finish": "brushed"},
+    "trim": {"color": [0.85, 0.6, 0.25], "finish": "metal"},
+    "inset": {"color": [0.03, 0.016, 0.01], "finish": "leather"}
+  }
+}

@@ -1,0 +1,145 @@
+{
+ "action_manifest_version": 0,
+ "controller_type": "frame_controller",
+ "name": "AnyCockpit default",
+ "bindings": {
+  "/actions/main": {
+   "sources": [
+    {
+     "path": "/user/hand/left/input/grip",
+     "mode": "trigger",
+     "inputs": {
+      "pull": {
+       "output": "/actions/main/in/grip_left"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/left/input/trigger",
+     "mode": "trigger",
+     "inputs": {
+      "pull": {
+       "output": "/actions/main/in/trigger_left"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/left/input/thumbstick",
+     "mode": "joystick",
+     "inputs": {
+      "position": {
+       "output": "/actions/main/in/stick_left"
+      },
+      "click": {
+       "output": "/actions/main/in/stick_click_left"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/left/input/x",
+     "mode": "button",
+     "inputs": {
+      "click": {
+       "output": "/actions/main/in/lower_left"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/left/input/y",
+     "mode": "button",
+     "inputs": {
+      "click": {
+       "output": "/actions/main/in/upper_left"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/right/input/grip",
+     "mode": "trigger",
+     "inputs": {
+      "pull": {
+       "output": "/actions/main/in/grip_right"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/right/input/trigger",
+     "mode": "trigger",
+     "inputs": {
+      "pull": {
+       "output": "/actions/main/in/trigger_right"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/right/input/thumbstick",
+     "mode": "joystick",
+     "inputs": {
+      "position": {
+       "output": "/actions/main/in/stick_right"
+      },
+      "click": {
+       "output": "/actions/main/in/stick_click_right"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/right/input/a",
+     "mode": "button",
+     "inputs": {
+      "click": {
+       "output": "/actions/main/in/lower_right"
+      }
+     }
+    },
+    {
+     "path": "/user/hand/right/input/b",
+     "mode": "button",
+     "inputs": {
+      "click": {
+       "output": "/actions/main/in/upper_right"
+      }
+     }
+    }
+   ],
+   "poses": [
+    {
+     "output": "/actions/main/in/pose_left",
+     "path": "/user/hand/left/pose/handgrip"
+    },
+    {
+     "output": "/actions/main/in/aim_left",
+     "path": "/user/hand/left/pose/tip"
+    },
+    {
+     "output": "/actions/main/in/pose_right",
+     "path": "/user/hand/right/pose/handgrip"
+    },
+    {
+     "output": "/actions/main/in/aim_right",
+     "path": "/user/hand/right/pose/tip"
+    }
+   ],
+   "haptics": [
+    {
+     "output": "/actions/main/out/haptic_left",
+     "path": "/user/hand/left/output/haptic"
+    },
+    {
+     "output": "/actions/main/out/haptic_right",
+     "path": "/user/hand/right/output/haptic"
+    }
+   ],
+   "skeleton": [
+    {
+     "output": "/actions/main/in/skeleton_left",
+     "path": "/user/hand/left/input/skeleton/left"
+    },
+    {
+     "output": "/actions/main/in/skeleton_right",
+     "path": "/user/hand/right/input/skeleton/right"
+    }
+   ]
+  }
+ }
+}

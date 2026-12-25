@@ -1,0 +1,12 @@
+{
+  "name": "Button",
+  "behavior": "button",
+  "bounds": {"center": [0, 0.012, 0.004], "radius": 0.04},
+  "moving_node": "cap",
+  "pad": {"center": [0, 0.022, 0], "half": [0.015, 0.015]},
+  "travel": 0.005,
+  "label_at": [0, 0.0065, 0.0275],
+  "color": [0.6, 0.04, 0.02],
+  "latching": false,
+  "label": ""
+}

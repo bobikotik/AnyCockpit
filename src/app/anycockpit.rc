@@ -1,0 +1,25 @@
+#include <winver.h>
+
+1 ICON "../../assets/anycockpit.ico"
+1 24 "anycockpit.manifest"
+
+1 VERSIONINFO
+FILEVERSION ANYCOCKPIT_VERSION_NUMBERS,0
+PRODUCTVERSION ANYCOCKPIT_VERSION_NUMBERS,0
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "AnyCockpit"
+            VALUE "ProductName", "AnyCockpit"
+            VALUE "FileVersion", ANYCOCKPIT_VERSION
+            VALUE "ProductVersion", ANYCOCKPIT_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

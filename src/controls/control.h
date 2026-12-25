@@ -1,0 +1,204 @@
+// A virtual control: reacts to the hand holding it, moves its parts and publishes channels.
+// To add a behaviour, derive from IControl, describe it as a Behavior in the same file and list that in factory.cpp.
+#pragma once
+
+#include <array>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "core/channels.h"
+#include "core/config.h"
+#include "core/feel.h"
+#include "core/haptics.h"
+#include "core/math.h"
+
+namespace anycockpit {
+
+// The hand as a control sees it; poses are in the control's own space.
+struct HandState {
+    Pose palm;
+    float trigger = 0;
+    float stick_x = 0, stick_y = 0;
+    bool stick_click = false, lower = false, upper = false;
+    bool thumbrest = false;  // the thumb touches its rest
+    int hand = 1;  // 0 left, 1 right
+};
+
+struct GripPoint {
+    Vec3 center;
+    float radius = 0;  // 0: cannot be held
+};
+
+// An axis whose response can be tuned. It is kept as "response": {"<key>": {"deadzone", "curve", "gain", "out_min"}}.
+struct Tunable {
+    std::string key;  // as the channel is called: "x", "y", "twist", "steer", "gas"; "mini" for the thumbstick
+    Response response;
+    float deflection = 0;  // of the hand now, before the response
+    float lock = 0;  // centre lock: nothing is sent this near to zero, even if the deadzone is smaller
+    float output(float v) const {
+        Response r = response;
+        r.deadzone = std::max(r.deadzone, lock);
+        return r.apply(v);
+    }
+};
+// Settings that the JSON does not give are taken from `usual`. Throws if they make no sense.
+Response response_from(const nlohmann::json& params, const std::string& key, Response usual);
+
+// A surface that a free hand presses: with a finger from above, or by pointing at it and pulling the trigger.
+// It lies in the control's XZ plane and faces +Y.
+struct Pad {
+    Vec3 center;
+    float half_x = 0, half_z = 0;
+    bool inert = false;  // cannot be pressed, but stops the ray
+    bool finger_only = false;  // cannot be pointed at
+};
+Pad pad_from_json(const nlohmann::json& object);  // "center": [x, y, z], "half": [x, z]
+
+// Drawn in addition to the model.
+struct Label {
+    std::string text;
+    Vec3 at;  // centre of the text, which lies flat and is read from +Z
+    float height = 0.01f;
+    float fit = 0;  // shrunk to this width; 0: any
+    bool on_light = false;  // dark, to be read on an active block
+};
+struct Block {
+    Vec3 center, half;
+    Vec3 color;
+    int pad = -1;  // highlighted while this pad is pointed at
+    bool active = false;
+};
+struct Decoration {
+    std::vector<Block> blocks;
+    std::vector<Label> labels;
+};
+
+// A node named "..._left" or "..._right" is shown only for that hand. Returns the name without the ending.
+std::string without_side(const std::string& node);
+
+class IControl {
+public:
+    virtual ~IControl() = default;
+
+    // For controls that are held: squeezing the grip at the grip point makes the control active, and then every button
+    // of that hand belongs to it.
+    virtual GripPoint grip() const { return {}; }  // where to reach, moves with the control
+    virtual GripPoint grip_near(Vec3 /*palm*/, int /*hand*/) const { return grip(); }  // for what can be held in many places
+    virtual bool two_handed() const { return false; }  // both hands may hold it at once
+    virtual void grab(const HandState&) {}
+    virtual void hold(const HandState&) {}  // every frame between grab and release
+    virtual void release(int /*hand*/ = 0) {}
+    virtual Pose hand_anchor(int /*hand*/ = 0) const { return {}; }  // the held hand is drawn rigidly attached to this
+    virtual bool seats_hand() const { return false; }  // the anchor also gives the rotation of the palm, to fit the model
+
+    // For controls of a car. While a hand is on one of them the triggers of both hands are the pedals, whatever the other
+    // hand does, and go to every such control.
+    virtual bool drives() const { return false; }
+    virtual void pedals(float /*left*/, float /*right*/) {}  // 0..1
+
+    // For controls that are pressed.
+    virtual const std::vector<Pad>& pads() const {
+        static const std::vector<Pad> none;
+        return none;
+    }
+    virtual void press(int /*pad*/) {}
+    virtual void unpress(int /*pad*/) {}
+    virtual void drag(int /*pad*/, Vec3 /*at*/) {}  // where a pressed pad is touched or pointed at, every frame
+    virtual void scroll(int /*hand*/, float /*stick_y*/, float /*dt*/) {}  // only for the menu: the thumbstick of a free hand
+    virtual void sink(int /*pad*/, float /*metres*/) {}  // how deep the finger is in a pressed pad; only for the looks
+
+    // For small levers: with the finger close to this point the trigger takes hold of the lever until it is let go.
+    virtual GripPoint pinch() const { return {}; }  // moves with the lever
+    virtual void pinched(Vec3 /*by*/) {}  // every frame: how far the hand has moved since, in the space of the control
+    virtual void unpinch() {}
+
+    virtual void tick(float /*dt*/) {}
+    virtual std::vector<Tunable> tunables() const { return {}; }
+    virtual float radius() const { return 0; }  // if the size depends on the settings; otherwise ControlType::radius holds
+
+    virtual void publish(const std::string& id, Channels& channels) const = 0;  // always the full set of channels
+    virtual Pose part(const std::string& node) const = 0;  // movement of a model node; identity if it does not move
+    virtual std::vector<Binding> default_bindings(const std::string& /*id*/) const { return {}; }  // unless the profile binds the channel
+    virtual bool lit(const std::string& /*node*/) const { return false; }  // a button of the model that is on
+    virtual std::optional<Vec3> tint(const std::string& /*node*/) const { return std::nullopt; }
+    virtual void decorate(Decoration&) const {}
+    virtual Haptic take_haptic(int /*hand*/ = 0) { return {}; }  // for a holding hand, since the last call
+};
+
+// The controller's own buttons act as buttons of the held control:
+// trigger, lower (A/X), upper (B/Y), click, and the thumbstick, which the setting "ministick" makes either
+//   "axis"  a small analog joystick: mini_x (+ right), mini_y (+ up); the default
+//   "hat"   a four-way switch: hat_up, hat_right, hat_down, hat_left
+// The channels of the other mode exist but stay at rest, so a profile may bind both and only change the setting.
+// The thumb often just lies on its rest, so a short tap on it is the button: rest_tap. rest is on for as long as it is touched.
+// A button that was already down at the grab does not count until it has been released: that press was not for this control.
+//
+// A model may carry the head of a Quest 3 controller. "head": {"position": [x, y, z], "tilt_deg": n} is where the
+// controller itself would be, its handle hanging down at n = 90. Then the nodes trigger, lower, upper, ministick and
+// rest move and light up with the real buttons, and the hand is drawn exactly where it holds the controller.
+class HeldButtons {
+public:
+    explicit HeldButtons(const nlohmann::json& params);
+    Haptic update(const HandState& hand);  // the click to be felt
+    void tick(float dt);
+    void clear() { *this = HeldButtons(hat_mode_, heads_, mini_); }
+    void add_tunable(std::vector<Tunable>& all) const;  // the thumbstick, unless it is a hat
+    std::optional<Pose> part(const std::string& node) const;  // nullopt: not one of the head's buttons
+    bool lit(const std::string& node) const;
+    std::optional<Pose> palm(int hand) const;  // where it sits; nullopt without a head
+    void publish(const std::string& id, Channels& channels) const;
+
+private:
+    using Heads = std::optional<std::array<Pose, 2>>;  // for the left and the right hand
+    HeldButtons(bool hat_mode, Heads heads, Response mini) : hat_mode_(hat_mode), heads_(heads), mini_(mini) {}
+    struct Latch {
+        bool armed = false, on = false;
+        void update(bool pressed);
+    };
+    Latch trigger_, lower_, upper_, click_, stick_, rest_;
+    float touched_for_ = 0, tap_left_ = 0;  // seconds
+    bool hat_mode_;
+    Heads heads_;
+    Response mini_;
+    float pull_ = 0, lean_x_ = 0, lean_y_ = 0;  // as they are on the controller, for the looks
+    float x_ = 0, y_ = 0;
+    int hat_ = -1;  // 0 up, 1 right, 2 down, 3 left
+};
+
+// What the editor lets the player change; `key` is the name in the JSON.
+struct Setting {
+    std::string key, name;
+    float low = 0, high = 0, step = 0;  // a number, unless there are choices
+    std::vector<std::pair<std::string, nlohmann::json>> choices = {};
+    std::string needs_key = {}, needs_value = {};  // only matters while that setting has this value
+};
+
+// All that the menu, the check and the reference have to know of a behaviour. Nothing else knows any of them by name,
+// except for the panel that carries others, see core/grid.h. Channels with new names get theirs for people in editor/assign.cpp.
+struct Behavior {
+    enum class Shelf { Held, ForPanels, Other };  // the group in the menu "Add a control"
+
+    std::string name;  // "behavior" in control.json
+    std::unique_ptr<IControl> (*make)(const nlohmann::json& params) = nullptr;
+    Shelf shelf = Shelf::Other;
+    Pose place = with_angles({0, -0.3f, -0.45f}, {0, 40, 0});  // of a new one, relative to the head, unless control.json has its own
+    std::string label = "BTN";  // on a new one, with a number, if the model has a label
+    std::vector<Setting> settings = {};
+    std::vector<std::string> more = {};  // other names in "params" that it reads
+    // Whether a channel stays at rest with these settings. The buttons of a held control are seen to by themselves.
+    bool (*unused)(const std::string& channel, const nlohmann::json& params) = nullptr;
+    std::string reference = {};  // lines about `more` for REFERENCE.md
+    nlohmann::json all_channels = nlohmann::json::object();  // settings with which it has all of its channels
+};
+const std::vector<Behavior>& behaviors();  // in the order of the menu
+const Behavior& behavior(const std::string& name);  // an empty one if there is none
+
+// Throws std::runtime_error for an unknown behaviour or bad settings.
+std::unique_ptr<IControl> make_control(const std::string& behavior, const nlohmann::json& params);
+// Everything in the folder that also works; what does not is only named in `problems`. One bad folder must not stop the program.
+std::map<std::string, ControlType> usable_control_types(const std::filesystem::path& folder, std::vector<std::string>& problems);
+
+}  // namespace anycockpit

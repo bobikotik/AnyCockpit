@@ -1,0 +1,10 @@
+{
+  "name": "Aluminium",
+  "parts": {
+    "body": {"color": [0.42, 0.43, 0.45], "finish": "brushed"},
+    "grip": {"color": [0.02, 0.021, 0.023], "finish": "rubber"},
+    "parts": {"color": [0.5, 0.51, 0.53], "finish": "brushed"},
+    "trim": {"color": [0.85, 0.85, 0.86], "finish": "metal"},
+    "inset": {"color": [0.03, 0.03, 0.033], "finish": "rubber"}
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "name": "ES2-xbox",
+  "haptics": 1.0,  // strength of the vibration: 0 off .. 2
+  "sound": 0.30000000000000004,  // volume of the clicks: 0 off .. 1
+  "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
+  "controls": [
+    {"id": "throttle", "type": "throttle_basic", "position": [-0.235, -0.54, -0.305], "rotation": [0.0, 5.0, 0.0], "params": {"initial":0.5,"ministick":"hat"}},
+    {"id": "stick", "type": "stick_basic", "position": [0.285, -0.565, -0.325], "rotation": [-5.0, -5.0, 0.0]},
+    {"id": "keyboard", "type": "keyboard_basic", "position": [0.045, -0.315, -0.5], "rotation": [0.0, 60.0, 0.0]}
+  ],
+  "bindings": [
+    {"channel": "stick.x", "target": "xbox:1:axis:LX"},
+    {"channel": "stick.y", "target": "xbox:1:axis:LY", "invert": true},
+    {"channel": "stick.twist", "target": "xbox:1:button:LB", "part": "-"},
+    {"channel": "stick.twist", "target": "xbox:1:button:RB", "part": "+"},
+    {"channel": "throttle.value", "target": "xbox:1:axis:RT", "part": "+"},
+    {"channel": "throttle.value", "target": "xbox:1:axis:LT", "part": "-"},
+    {"channel": "stick.mini_x", "target": "xbox:1:axis:RX"},
+    {"channel": "stick.mini_y", "target": "xbox:1:axis:RY"},
+    {"channel": "stick.trigger", "target": "xbox:1:button:A"},
+    {"channel": "stick.lower", "target": "xbox:1:button:B"},
+    {"channel": "stick.upper", "target": "xbox:1:button:Y"},
+    {"channel": "stick.click", "target": "xbox:1:button:RS"},
+    {"channel": "throttle.trigger", "target": "xbox:1:button:X"},
+    {"channel": "throttle.lower", "target": "xbox:1:button:LS"},
+    {"channel": "throttle.upper", "target": "xbox:1:button:START"},
+    {"channel": "throttle.click", "target": "xbox:1:button:BACK"},
+    {"channel": "throttle.hat_up", "target": "xbox:1:button:UP"},
+    {"channel": "throttle.hat_right", "target": "xbox:1:button:RIGHT"},
+    {"channel": "throttle.hat_down", "target": "xbox:1:button:DOWN"},
+    {"channel": "throttle.hat_left", "target": "xbox:1:button:LEFT"}
+  ]
+}

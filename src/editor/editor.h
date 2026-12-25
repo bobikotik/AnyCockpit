@@ -1,0 +1,147 @@
+// Building a cockpit inside VR: a menu opened by a button on the left wrist, and moving controls by hand.
+// Owns the profile. All changes go through change(), which makes them undoable and shows them in the cockpit.
+#pragma once
+
+#include <array>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/config.h"
+#include "core/gloves.h"
+#include "core/materials.h"
+#include "editor/library.h"
+#include "editor/menu.h"
+#include "interact/cockpit.h"
+
+namespace anycockpit {
+
+struct NamedColor { const char* name; Vec3 color; };
+extern const std::array<NamedColor, 8> kColors;  // offered for the light
+
+class Editor {
+public:
+    // `file` is the profile that is loaded in the cockpit, `memory_file` the user.json that `memory` was read from.
+    Editor(Cockpit& cockpit, Profile profile, std::filesystem::path file, Memory memory, std::filesystem::path memory_file);
+
+    void offer(std::vector<Glove> gloves, std::vector<Material> materials) { gloves_ = std::move(gloves), materials_ = std::move(materials); }
+
+    // The game that is running now, "" for none. Loads the profile kept for it if `follow` is set.
+    void set_game(const std::string& executable, bool follow);
+
+    // After Cockpit::update(). `carrier` is the pose of the left hand model: palm +X, fingers -Z, wrist 16 cm behind.
+    void update(const Pose& head, bool carrier_valid, const Pose& carrier, float dt);
+
+    const Profile& profile() const { return profile_; }
+    const std::filesystem::path& file() const { return file_; }
+    const Menu& menu() const { return menu_; }
+    bool open() const { return shown_; }
+    const WristButton& wrist_button() const { return wrist_button_; }
+    bool unsaved() const { return unsaved_; }
+    bool take_recentre() { return std::exchange(recentre_, false); }
+
+    // What goes out: normally everything; while a channel is being bound in the game only that one.
+    const std::vector<Binding>& bindings() const { return outgoing_; }
+    int bindings_version() const { return version_; }  // changes when targets may have been left pressed
+    Channels channels() const;
+
+    // For the window on the desktop. `edit` must leave the controls and bindings alone.
+    void adjust(const std::function<void(Profile&)>& edit, bool undoable = true);
+    void save() { save(file_); }
+    void open(const std::string& profile);  // discards unsaved changes
+    const std::string& game() const { return game_; }
+    bool kept_for_game() const { return !game_.empty() && library_.profile_for(game_) == file_name(); }
+    void keep_for_game(bool keep) { keep_for_game(keep ? file_name() : std::string()); }
+    std::string file_name() const;  // of the profile, without .json
+    void say(const std::string& text);  // shown for a few seconds
+    std::string message() const { return status_left_ > 0 ? status_ : ""; }
+    void pass_time(float dt) { status_left_ -= dt; }  // while there is no headset to call update()
+    bool detailed_log() const { return library_.memory.detailed_log; }
+    void set_detailed_log(bool on);
+    const std::string& language() const { return library_.memory.language; }
+    void set_language(const std::string& code);  // "": that of Windows
+
+    void pin(const Pose& pose);  // keeps the menu open there, for pictures and tests
+    void show(int page);         // likewise; selects something to show
+
+private:
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials };
+    enum class Tab { Cockpit, Control, Look, Profile };
+
+    void change(const std::function<void(Profile&)>& edit, bool undoable = true);
+    void refresh();  // outgoing bindings
+    void go(Page page);
+    void build();
+    Tab tab() const;
+    void header(const std::string& title);  // of the first page of a tab
+    void header(const std::string& title, Page back);
+    void controls_list();
+    void guarded(const std::function<void()>& f);  // says what went wrong
+
+    // Each in pages_*.cpp, by tabs.
+    void main_page();
+    void control_page();
+    void settings_page();
+    void curves_page();
+    void bindings_page();
+    void channel_page();
+    void axis_page();
+    void button_page();
+    void key_page();
+    void xbox_page();
+    void add_page();
+    void profiles_page();
+    void look_page();
+    void colors_page();
+    void gloves_page();
+    void materials_page();
+
+    void add_control(const std::string& type, const std::string& panel = "");  // or into a cell of the panel
+    void copy_control();
+    void remove_control();
+    void set_target(const std::string& target);
+    void save(const std::filesystem::path& file);
+    void load(const std::filesystem::path& file);
+    void remember();
+    void keep_for_game(const std::string& profile);  // "": none
+    const Placement* selected() const;
+    std::string display_name(const Placement& p) const;
+    std::string targets_of(const std::string& channel) const;
+
+    Cockpit& cockpit_;
+    Profile profile_;
+    std::filesystem::path file_;
+    Library library_;
+    std::string game_;
+    Menu menu_;
+    WristButton wrist_button_;
+    std::vector<Glove> gloves_;
+    std::vector<Material> materials_;
+    std::vector<Profile> undo_;
+    std::vector<Binding> outgoing_;
+    int version_ = 0;
+
+    Page page_ = Page::Main;
+    int controls_top_ = 0;  // where the list of controls was left
+    std::string filling_;  // the panel that the Add page puts new controls on
+    std::string channel_;  // being bound
+    std::string tuned_;    // Tunable::key on the page with the curves
+    std::string title_, status_;
+    Menu::Action back_;
+    float status_left_ = 0;
+    bool unsaved_ = false, recentre_ = false, snap_ = true;
+    int button_device_ = 1, button_number_ = 1;
+    bool modifiers_[3] = {};  // Ctrl, Shift, Alt
+    bool only_this_ = false;
+    static constexpr float kSignalDelay = 3.0f;
+    float signal_ = -1;  // seconds since the signal was asked for, -1: none
+
+    bool pinned_ = false, shown_ = false;
+    bool wrist_shown_ = false;
+    float turned_for_ = 0;
+    Pose pose_, wrist_pose_;
+};
+
+}  // namespace anycockpit

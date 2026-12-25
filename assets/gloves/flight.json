@@ -1,0 +1,10 @@
+{
+  "name": "Pilot",
+  "zones": {
+    "back": {"color": [0.098, 0.115, 0.06]},
+    "palm": {"color": [0.27, 0.255, 0.225], "finish": "leather"},
+    "fingertips": {"color": [0.27, 0.255, 0.225], "finish": "leather"},
+    "cuff": {"color": [0.098, 0.115, 0.06]},
+    "strap": {"color": [0.065, 0.077, 0.04], "raise_mm": 0.5}
+  }
+}

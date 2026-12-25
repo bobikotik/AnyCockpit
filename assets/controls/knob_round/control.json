@@ -1,0 +1,13 @@
+{
+  "name": "Knob",
+  "behavior": "rotary",
+  "bounds": {"center": [0, 0.018, 0.004], "radius": 0.045},
+  "moving_node": "knob",
+  "grip": {"center": [0, 0.045, 0.01], "radius": 0.055},
+  "pad": {"center": [0, 0.0285, 0], "half": [0.012, 0.012]},
+  "label_at": [0, 0.0065, 0.0275],
+  "turn": "endless",
+  "positions": 4,
+  "step_deg": 25,
+  "label": ""
+}

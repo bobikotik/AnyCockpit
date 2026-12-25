@@ -1,0 +1,70 @@
+// Minimal rigid-transform maths. Right-handed, +Y up, -Z forward (same as OpenVR).
+#pragma once
+
+#include <cmath>
+
+namespace anycockpit {
+
+constexpr float kPi = 3.14159265358979f, kDegreesPerRadian = 180.0f / kPi;
+
+struct Vec3 { float x = 0, y = 0, z = 0; bool operator==(const Vec3&) const = default; };
+
+inline Vec3 operator+(Vec3 a, Vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+inline Vec3 operator-(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+inline Vec3 operator*(Vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
+inline float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline float length(Vec3 a) { return std::sqrt(dot(a, a)); }
+
+// m[row][col]; the columns are the local axes expressed in the parent space.
+struct Pose {
+    float m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    Vec3 p;
+
+    Vec3 rotate(Vec3 v) const {
+        return {m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z, m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z,
+                m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z};
+    }
+    Vec3 apply(Vec3 v) const { return rotate(v) + p; }
+    bool operator==(const Pose&) const = default;
+};
+
+inline Pose operator*(const Pose& a, const Pose& b) {
+    Pose r;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) {
+            r.m[i][j] = 0;
+            for (int k = 0; k < 3; ++k) r.m[i][j] += a.m[i][k] * b.m[k][j];
+        }
+    r.p = a.apply(b.p);
+    return r;
+}
+
+inline Pose inverse(const Pose& a) {
+    Pose r;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) r.m[i][j] = a.m[j][i];
+    r.p = r.rotate(a.p) * -1.0f;
+    return r;
+}
+
+inline Pose translation(Vec3 p) {
+    Pose r;
+    r.p = p;
+    return r;
+}
+
+// Rotation about a unit axis, degrees.
+inline Pose rotation(Vec3 a, float deg) {
+    const float rad = deg / kDegreesPerRadian;
+    const float c = std::cos(rad), s = std::sin(rad), t = 1 - c;
+    Pose r;
+    r.m[0][0] = t * a.x * a.x + c;       r.m[0][1] = t * a.x * a.y - s * a.z; r.m[0][2] = t * a.x * a.z + s * a.y;
+    r.m[1][0] = t * a.x * a.y + s * a.z; r.m[1][1] = t * a.y * a.y + c;       r.m[1][2] = t * a.y * a.z - s * a.x;
+    r.m[2][0] = t * a.x * a.z - s * a.y; r.m[2][1] = t * a.y * a.z + s * a.x; r.m[2][2] = t * a.z * a.z + c;
+    return r;
+}
+
+// Frustum given by the tangents of its sides; left and down are negative.
+struct Fov { float left = -1, right = 1, down = -1, up = 1; };
+
+}  // namespace anycockpit

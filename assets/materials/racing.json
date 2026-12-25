@@ -1,0 +1,10 @@
+{
+  "name": "Racing",
+  "parts": {
+    "body": {"color": [0.03, 0.031, 0.034], "finish": "carbon"},
+    "grip": {"color": [0.022, 0.021, 0.021], "finish": "leather"},
+    "parts": {"color": [0.5, 0.02, 0.015], "finish": "brushed"},
+    "trim": {"color": [0.6, 0.61, 0.63], "finish": "metal"},
+    "inset": {"color": [0.012, 0.012, 0.013], "finish": "leather"}
+  }
+}

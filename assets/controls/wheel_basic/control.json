@@ -1,0 +1,16 @@
+{
+  "name": "Steering wheel",
+  "behavior": "wheel",
+  "bounds": {"center": [0, 0, 0], "radius": 0.27},
+  "cells": [4, 3],
+  "mount": [0, -0.175, -0.04],
+  "moving_node": "wheel",
+  "center": [0, 0, 0],
+  "rake_deg": 20,
+  "rim": 0.165,
+  "grip_radius": 0.09,
+  "range_deg": 540,
+  "curve": 1,
+  "returns": true,
+  "ministick": "hat"
+}

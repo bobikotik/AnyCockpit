@@ -1,0 +1,26 @@
+// The built-in behaviours, for factory.cpp.
+#pragma once
+
+#include <stdexcept>
+#include <utility>
+
+#include "controls/control.h"
+
+namespace anycockpit {
+
+Behavior stick_behavior();
+Behavior lever_behavior();
+Behavior collective_behavior();  // a lever that rises about an axis
+Behavior wheel_behavior();
+Behavior handlebar_behavior();
+Behavior shifter_behavior();
+Behavior button_behavior();
+Behavior switch_behavior();
+Behavior rotary_behavior();
+Behavior keyboard_behavior();
+Behavior grid_behavior();
+
+template <typename T> std::unique_ptr<IControl> make(const nlohmann::json& params) { return std::make_unique<T>(params); }
+Setting ministick_setting();  // for everything with HeldButtons
+
+}  // namespace anycockpit

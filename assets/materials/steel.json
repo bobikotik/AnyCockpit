@@ -1,0 +1,12 @@
+{
+  // A material of the controls. Copy this file under another name and change it: the name of the file is the value of
+  // "material" in a profile. Colours are linear red, green, blue, 0..1. Finishes: metal, brushed, paint, rubber, carbon,
+  // wood, leather. Parts that are left out look like here; "grip" (handles, rims, knobs) looks like "body" then.
+  "name": "Steel",
+  "parts": {
+    "body": {"color": [0.055, 0.06, 0.07], "finish": "metal"},   // bases and panels; a light one gets dark letters
+    "parts": {"color": [0.33, 0.35, 0.38], "finish": "metal"},   // the mechanics
+    "trim": {"color": [0.8, 0.8, 0.8], "finish": "metal"},       // rings and marks
+    "inset": {"color": [0.022, 0.023, 0.026], "finish": "metal"} // pads under the fingers, recesses
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "name": "HOSAS",
+  "haptics": 1.0,  // strength of the vibration: 0 off .. 2
+  "sound": 0.3,  // volume of the clicks: 0 off .. 1
+  "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
+  "controls": [
+    {"id": "left", "type": "stick_basic", "position": [-0.31, -0.48, -0.45], "rotation": [0, 0, 0], "params": {"label": "left"}},
+    {"id": "right", "type": "stick_basic", "position": [0.31, -0.48, -0.45], "rotation": [0, 0, 0], "params": {"label": "right"}},
+    {"id": "keyboard", "type": "keyboard_basic", "position": [0, -0.42, -0.58], "rotation": [0, 35, 0]},
+    {"id": "switch1", "type": "toggle", "position": [-0.12, -0.34, -0.68], "rotation": [0, 40, 0], "params": {"label": "SW 1"}},
+    {"id": "switch2", "type": "toggle", "position": [-0.06, -0.34, -0.68], "rotation": [0, 40, 0], "params": {"label": "SW 2", "positions": 3}},
+    {"id": "button1", "type": "button_round", "position": [0.06, -0.34, -0.68], "rotation": [0, 40, 0], "params": {"label": "BTN 1"}},
+    {"id": "button2", "type": "button_round", "position": [0.12, -0.34, -0.68], "rotation": [0, 40, 0], "params": {"label": "BTN 2", "color": [0.75, 0.35, 0.02], "latching": true}}
+  ],
+  // The right stick is the first vJoy device, the left one the second.
+  "bindings": [
+    {"channel": "right.x", "target": "vjoy:1:axis:X"},
+    {"channel": "right.y", "target": "vjoy:1:axis:Y"},
+    {"channel": "right.twist", "target": "vjoy:1:axis:Z"},
+    {"channel": "right.mini_x", "target": "vjoy:1:axis:RX"},
+    {"channel": "right.mini_y", "target": "vjoy:1:axis:RY", "invert": true},
+    {"channel": "right.trigger", "target": "vjoy:1:button:1"},
+    {"channel": "right.lower", "target": "vjoy:1:button:2"},
+    {"channel": "right.upper", "target": "vjoy:1:button:3"},
+    {"channel": "right.click", "target": "vjoy:1:button:4"},
+    {"channel": "right.hat_up", "target": "vjoy:1:button:5"},
+    {"channel": "right.hat_right", "target": "vjoy:1:button:6"},
+    {"channel": "right.hat_down", "target": "vjoy:1:button:7"},
+    {"channel": "right.hat_left", "target": "vjoy:1:button:8"},
+    {"channel": "right.rest_tap", "target": "vjoy:1:button:9"},
+    {"channel": "left.x", "target": "vjoy:2:axis:X"},
+    {"channel": "left.y", "target": "vjoy:2:axis:Y"},
+    {"channel": "left.twist", "target": "vjoy:2:axis:Z"},
+    {"channel": "left.mini_x", "target": "vjoy:2:axis:RX"},
+    {"channel": "left.mini_y", "target": "vjoy:2:axis:RY", "invert": true},
+    {"channel": "left.trigger", "target": "vjoy:2:button:1"},
+    {"channel": "left.lower", "target": "vjoy:2:button:2"},
+    {"channel": "left.upper", "target": "vjoy:2:button:3"},
+    {"channel": "left.click", "target": "vjoy:2:button:4"},
+    {"channel": "left.hat_up", "target": "vjoy:2:button:5"},
+    {"channel": "left.hat_right", "target": "vjoy:2:button:6"},
+    {"channel": "left.hat_down", "target": "vjoy:2:button:7"},
+    {"channel": "left.hat_left", "target": "vjoy:2:button:8"},
+    {"channel": "left.rest_tap", "target": "vjoy:2:button:9"},
+    {"channel": "button1.press", "target": "vjoy:1:button:17"},
+    {"channel": "button2.press", "target": "vjoy:1:button:18"},
+    {"channel": "switch1.up", "target": "vjoy:1:button:19"},
+    {"channel": "switch2.up", "target": "vjoy:1:button:20"},
+    {"channel": "switch2.down", "target": "vjoy:1:button:21"}
+  ]
+}
