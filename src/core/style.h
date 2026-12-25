@@ -32,6 +32,8 @@ struct Cover {
     }
 };
 
+using WindowName = std::string;  // what a control shows of the desktop: "Discord.exe", or "screen:1"
+
 enum class Wrist { None, Left, Right };  // where the watch is worn
 
 }  // namespace anycockpit

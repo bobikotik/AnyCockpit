@@ -40,7 +40,7 @@ CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, Control
             const int mesh = renderer.add_mesh(p.vertices, p.indices);
             if (mesh < 0) throw std::runtime_error("no GPU memory for the model of '" + name + "'");
             pieces.push_back({p.node, mesh, p.color});
-            if (p.node == kBlockNode) block_ = mesh;
+            if (p.node == kBlockNode && (!block_ || name == "keyboard_basic")) block_ = mesh;  // the menu has the same whatever models are added
         }
     }
     for (int i = 0; i < 2; ++i) {
@@ -51,6 +51,8 @@ CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, Control
             logf("Hand model: %s. Simple markers are shown instead", e.what());
         }
     }
+    const Vec3 up{0, 1, 0};
+    sheet_ = renderer.add_mesh({{{-1, 0, -1}, up, 0, 0}, {{1, 0, -1}, up, 1, 0}, {{1, 0, 1}, up, 1, 1}, {{-1, 0, 1}, up, 0, 1}}, {0, 1, 2, 0, 2, 3}, false);
     wear(kDefaultGlove);
     cover_with({}, {});
 }
@@ -223,6 +225,18 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
     }
 }
 
+void CockpitView::add_screen(std::vector<Item>& items, const Pose& world, const Screen& s, const Pose& head) {
+    if (!screens) return;
+    const Vec3 to = world.apply(s.center) - head.p;
+    const bool seen = dot(to, head.rotate({0, 0, -1})) > 0.3f * length(to);  // otherwise the old picture will do
+    const auto shown = screens->show(s.source, s.fps, seen);
+    if (!shown) return;
+    const float half_x = std::min(s.half_x, s.half_z * shown->aspect);
+    Item item{world * translation(s.center), {half_x, 1, half_x / shown->aspect}, {1, 1, 1, 1}, sheet_};
+    item.picture = shown->picture, item.revision = shown->revision;
+    items.push_back(item);
+}
+
 std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBackend& vr) {
     std::vector<ScenePanel> panels;
     const auto now = std::chrono::steady_clock::now();
@@ -273,6 +287,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             panel.items.push_back(item);
         }
         if (visible) add_decoration(panel.items, cockpit, n);
+        if (const auto screen = i.control->screen(); visible && screen) add_screen(panel.items, world, *screen, vr.head());
         // Fainter than its panel: the panel shows through, not the game behind it.
         const bool veil = i.panel >= 0 && (opacity(n) < opacity(i.panel) || (made.cover.style == Style::Hologram && covering(i.panel).cover.style == Style::Metal));
         for (Item& item : panel.items) item.opacity = shown_[n], item.veil = veil;

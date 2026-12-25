@@ -7,6 +7,7 @@
 
 #include "core/language.h"
 #include "platform/log.h"
+#include "platform/screens.h"
 #include "vr/backend.h"
 
 namespace anycockpit {
@@ -52,6 +53,7 @@ Engine::Engine(const std::filesystem::path& root, EngineOptions options) : root_
         cockpit_ = std::make_unique<Cockpit>(profile, types);
         editor_ = std::make_unique<Editor>(*cockpit_, profile, file(name), memory, memory_file);
         editor_->offer(looks_.gloves, looks_.materials);
+        editor_->offer_windows(open_windows);
     };
     if (!options_.profile.empty()) {
         load();

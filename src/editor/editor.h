@@ -32,6 +32,8 @@ public:
 
     void offer(std::vector<Glove> gloves, std::vector<Material> materials) { gloves_ = std::move(gloves), materials_ = std::move(materials); }
 
+    void offer_windows(std::function<std::vector<WindowName>()> open) { open_windows_ = std::move(open); }  // to show in the cockpit
+
     // The game that is running now, "" for none. Loads the profile kept for it if `follow` is set.
     void set_game(const std::string& executable, bool follow);
 
@@ -71,7 +73,7 @@ public:
     void show(int page);         // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window };
     enum class Tab { Cockpit, Control, Look, Profile };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -110,6 +112,7 @@ private:
     void colors_page();
     void gloves_page();
     void materials_page();
+    void window_page();
     void dress_page();  // of the selected control
     // The hologram and the materials. `pick` changes the cover that is shown as `now`; nullptr: none of them is.
     std::vector<Entry> covers(const Cover* now, const std::function<void(const std::function<void(Cover&)>&)>& pick);
@@ -152,6 +155,8 @@ private:
     WristButton wrist_button_;
     std::vector<Glove> gloves_;
     std::vector<Material> materials_;
+    std::function<std::vector<WindowName>()> open_windows_;
+    std::vector<WindowName> windows_;  // when the page was opened
     std::vector<Profile> undo_;
     // Since the profile was loaded: what was deleted, for the next one of its kind, and what was added, as it was then.
     std::vector<Removed> removed_;

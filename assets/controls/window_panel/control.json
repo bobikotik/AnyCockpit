@@ -1,0 +1,9 @@
+{
+  "name": "Desktop window",
+  "behavior": "window",
+  "bounds": {"center": [0, 0, 0], "radius": 0.3},  // the real radius follows from the settings
+  "window": "",
+  "width": 0.5,
+  "shape": "16:9",
+  "fps": 15
+}

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "interact/cockpit.h"
+#include "platform/screens.h"
 #include "render/glove.h"
 #include "render/model.h"
 #include "render/text.h"
@@ -26,6 +27,7 @@ public:
     float backlight = 0;  // Profile::backlight
     bool reveal = true;  // faded controls show up near a free hand
     Wrist watch = Wrist::None;
+    Screens* screens = nullptr;
     std::string time, flown;  // shown on it
     void wear(const std::string& glove, const Paint& paint = {});  // an unknown one: the default
     void cover_with(const Cover& all, std::vector<Look> each);  // the menu and the hands, and every control of the profile
@@ -80,6 +82,8 @@ private:
     std::string worn_;
     Paint glove_paint_;
     bool painted_ = false;  // the glove has colours of its own
+    void add_screen(std::vector<Item>& items, const Pose& world, const Screen& screen, const Pose& head);
+    int sheet_ = 0;  // flat, for the pictures of windows
     int block_ = 0;  // shape for blocks of controls that bring none
     std::vector<float> glow_, shown_;  // by instance: light and opacity
     std::chrono::steady_clock::time_point last_;

@@ -495,7 +495,8 @@ def keyboard():
 
 def grid():
     # Everything is drawn from this one shape, because the number of cells is a setting.
-    write("grid_panel", {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
+    for name in ("grid_panel", "window_panel"):
+        write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
 stick()

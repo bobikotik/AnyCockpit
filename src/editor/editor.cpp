@@ -419,6 +419,7 @@ void Editor::go(Page page) {
     named_ = 0;
     typing_ = naming_profile_ = false;
     if (page == Page::Profiles) library_.refresh();
+    if (page == Page::Window) windows_ = open_windows_ ? open_windows_() : std::vector<WindowName>{};
     menu_.scroll_to(page == Page::Controls ? controls_top_ : 0);
     filling_.clear();
 }
@@ -426,7 +427,7 @@ void Editor::go(Page page) {
 Editor::Tab Editor::tab() const {
     if (page_ == Page::Confirm) return question_.back == Page::Profiles ? Tab::Profile : Tab::Control;
     if (page_ == Page::Name) return naming_profile_ ? Tab::Profile : Tab::Control;
-    if (page_ == Page::When || page_ == Page::Dress || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
+    if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Window || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
     return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
 }
@@ -435,6 +436,7 @@ void Editor::build() {
     if (((page_ > Page::Control && page_ <= Page::Xbox) || (page_ == Page::Name && !naming_profile_) || page_ == Page::When) && !selected()) go(Page::Control);
     if (page_ == Page::Colors && colors_from_ == Page::Dress && !(selected() && selected()->cover)) go(Page::Dress);  // another one was selected, or it is undone
     if (page_ == Page::Dress && !selected()) go(Page::Control);
+    if (page_ == Page::Window && !(selected() && cockpit_.instances()[cockpit_.selected()].control->screen())) go(Page::Control);
     menu_.clear();
     title_.clear();
     back_ = nullptr;
@@ -466,6 +468,7 @@ void Editor::build() {
         case Page::When: when_page(); break;
         case Page::Confirm: confirm_page(); break;
         case Page::Dress: dress_page(); break;
+        case Page::Window: window_page(); break;
     }
     menu_.text(kTitleRow, 0.2f, 11.8f, status_left_ > 0 ? status_ : title_);
     menu_.button(kLastRow, 1.3f, 4.4f, tr("← Back"), back_);

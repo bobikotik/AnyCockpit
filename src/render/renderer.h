@@ -32,6 +32,8 @@ struct Item {
     bool text = false;  // drawn through the glyph atlas; put it after whatever is behind it
     bool veil = false;  // drawn over the finished rest, which shows through
     float opacity = kReadable;  // hologram: down to 0.5 only the dark backing fades, then the light too; metal: opaque from here up
+    int picture = 0;  // shows this one, see update_picture(); needs a mesh with u and v
+    unsigned revision = 0;  // of the picture: another one has to be drawn
     Surface surface = Surface::Plain;  // only seen in metal
     // Only in metal. `night` 0..1 dims the item; what is backlit shines instead, letters always do.
     float night = 0;
@@ -52,6 +54,9 @@ public:
     void update_mesh(int mesh, const std::vector<Vertex>& vertices);  // only without outline; same number of vertices
     bool make_text_atlas(unsigned side);
     void update_text_atlas(unsigned top, unsigned bottom, const std::vector<uint8_t>& coverage);  // whole rows of pixels
+    // Copies the left upper part of `from` and makes it ready to be drawn. `picture` 0: a new one, whose number is put there.
+    bool update_picture(int& picture, ID3D11Texture2D* from, unsigned width, unsigned height);
+    void drop_picture(int picture);
     int add_target(unsigned size = 0);  // pixels per eye, 0: as given to init; -1 on failure
     bool resize_target(int target, unsigned size);  // does nothing if it has this size
 
@@ -94,6 +99,14 @@ private:
         int surface = -1;
     };
     int surface(unsigned size);  // -1 on failure
+
+    struct Picture {
+        unsigned width = 0, height = 0;
+        Ptr<ID3D11Texture2D> texture;
+        Ptr<ID3D11ShaderResourceView> view;
+        bool used = false;
+    };
+    std::vector<Picture> shown_;  // number 1 is the first
 
     std::vector<Canvas> surfaces_;
     std::vector<Target> targets_;

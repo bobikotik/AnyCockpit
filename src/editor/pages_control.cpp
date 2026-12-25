@@ -24,6 +24,8 @@ void Editor::control_page() {
     const bool tuned = !cockpit_.instances()[n].control->tunables().empty();
     const float third = tuned ? 4.0f : 6.0f;
     if (panel) menu_.button(2, 0, third, tr("Add to the panel"), [this, id = p.id] { go(Page::Add); filling_ = id; });
+    else if (const auto screen = cockpit_.instances()[n].control->screen())
+        menu_.button(2, 0, third, tr("Window: {}", screen->source.empty() ? tr("choose") : screen_name(screen->source)), [this] { go(Page::Window); });
     else menu_.button(2, 0, third, tr("Bindings"), [this] { go(Page::Bindings); });
     if (tuned)
         menu_.button(2, 8, 12, tr("Sensitivity"), [this] {
@@ -82,6 +84,20 @@ void Editor::control_page() {
     };
     nudge(5, tr("Tilt towards me"), 0);
     nudge(6, tr("Height from the eyes"), 1);
+}
+
+void Editor::window_page() {
+    header(tr("Which window to show"), Page::Control);
+    const int n = cockpit_.selected();
+    const WindowName now = cockpit_.instances()[n].control->screen()->source;
+    std::vector<Entry> entries;
+    const auto add = [&](const WindowName& w) {
+        entries.push_back({screen_name(w), [this, n, w] { change([&](Profile& q) { q.controls[n].params["window"] = w; }); }, w == now});
+    };
+    if (!now.empty() && std::find(windows_.begin(), windows_.end(), now) == windows_.end()) add(now);  // it is not open
+    for (const WindowName& w : windows_) add(w);
+    add_list(menu_, entries, 2, kFirstRow, kRows - 1);
+    menu_.text(kFirstRow + kRows - 1, 0, 12, tr("Only to look at: a minimised window stands still"));
 }
 
 void Editor::delete_control() {

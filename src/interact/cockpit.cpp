@@ -151,6 +151,7 @@ bool Cockpit::occupied(int panel, Slot slot, Cells size, int except) const {
 
 std::vector<Cockpit::Spot> Cockpit::spots(int n) const {
     const Instance& i = instances_[n];
+    if (const GripPoint bar = i.control->carry_bar(); bar.radius > 0) return {{bar.center, bar.radius}};
     if (!is_grid(i.type)) return {{i.type.center, i.type.radius * 0.6f}};
     const Grid g = grid_of(i.params);
     std::vector<Spot> all;
@@ -193,7 +194,7 @@ int Cockpit::aimed_at(const Pose& aim) const {
 void Cockpit::drop_into_cell(int n, const Pose& wanted) {
     Instance& i = instances_[n];
     i.panel = -1;
-    if (is_grid(i.type)) return;
+    if (is_grid(i.type) || !behavior(i.type.behavior).on_panels) return;
     const Cells size = i.type.cells;
     float nearest = kCellReach;
     for (int k = 0; k < static_cast<int>(instances_.size()); ++k) {

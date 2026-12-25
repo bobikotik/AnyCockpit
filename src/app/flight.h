@@ -56,6 +56,7 @@ private:
     IVrBackend& vr_;
     Renderer& renderer_;
     OpenVrBackend* const steamvr_;
+    Screens screens_;
     CockpitView view_;
     Pilot pilot_;
     Sound sound_;

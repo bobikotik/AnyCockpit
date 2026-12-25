@@ -3,6 +3,7 @@
 #include <d3dcompiler.h>
 #include <dxgi.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -20,6 +21,7 @@ const char kShader[] = R"(
 cbuffer C : register(b0) { row_major float4x4 mvp; row_major float4x4 model; float4 color; float4 eye; float4 tint; float4 look; float4 surface; };
 struct V { float4 pos : SV_Position; float3 normal : NORMAL; float3 world : POSITION; float2 uv : TEXCOORD0; float3 edge : TEXCOORD1; float4 paint : COLOR; float3 at : TEXCOORD2; float3 facet : TEXCOORD3; };
 Texture2D atlas : register(t0);
+Texture2D picture : register(t1);
 SamplerState smooth_sampler : register(s0);
 V vs(float3 p : POSITION, float3 n : NORMAL, float2 uv : TEXCOORD0, float3 edge : TEXCOORD1, float4 paint : COLOR) {
     V o; o.paint = paint; o.uv = uv; o.edge = edge; o.pos = mul(mvp, float4(p, 1)); o.normal = mul((float3x3)model, n);
@@ -82,6 +84,7 @@ float3 material(V i, float3 n, float3 to_eye, float3 key) {
     return base * ambient * (1 + 0.9 * wrinkles * clear) + (0.035 + 0.25 * fresnel) * hangar(up, 1) + 0.05 * pow(nh, 10) * (1 + 1.6 * wrinkles * clear);
 }
 float4 ps(V i) : SV_Target {
+    if (eye.w > 1.5) return float4(picture.Sample(smooth_sampler, i.uv).rgb, 1) * saturate(look.z / 0.86);
     if (eye.w > 0 && look.x > 0) return float4(color.r < 0.1 ? tint.rgb * 0.08 : lerp(tint.rgb, 1, 0.55), 1) * atlas.Sample(smooth_sampler, i.uv).r * look.w;
     if (eye.w > 0 && surface.y > 0) {
         // Dark letters on a light body turn bright once the body is dark enough.
@@ -354,6 +357,37 @@ void Renderer::update_text_atlas(unsigned top, unsigned bottom, const std::vecto
     context_->GenerateMips(atlas_.Get());
 }
 
+bool Renderer::update_picture(int& number, ID3D11Texture2D* from, unsigned width, unsigned height) {
+    if (!number) {
+        const auto free = std::find_if(shown_.begin(), shown_.end(), [](const Picture& p) { return !p.used; });
+        number = static_cast<int>(free - shown_.begin()) + 1;
+        if (free == shown_.end()) shown_.emplace_back();
+        shown_[static_cast<size_t>(number - 1)].used = true;
+    }
+    Picture& p = shown_[static_cast<size_t>(number - 1)];
+    if (p.width != width || p.height != height) {
+        D3D11_TEXTURE2D_DESC t{};
+        t.Width = width, t.Height = height;
+        t.ArraySize = 1;
+        t.Format = DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+        t.SampleDesc.Count = 1;
+        t.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+        t.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;  // it is seen much smaller than it is
+        Picture made{width, height, nullptr, nullptr, true};
+        if (FAILED(device_->CreateTexture2D(&t, nullptr, &made.texture)) || FAILED(device_->CreateShaderResourceView(made.texture.Get(), nullptr, &made.view))) {
+            if (!p.view) drop_picture(std::exchange(number, 0));
+            return false;
+        }
+        p = made;
+    }
+    const D3D11_BOX part{0, 0, 0, width, height, 1};
+    context_->CopySubresourceRegion(p.texture.Get(), 0, 0, 0, 0, from, 0, &part);
+    context_->GenerateMips(p.view.Get());
+    return true;
+}
+
+void Renderer::drop_picture(int number) { shown_[static_cast<size_t>(number - 1)] = {}; }
+
 void Renderer::update_mesh(int mesh, const std::vector<Vertex>& vertices) {
     context_->UpdateSubresource(meshes_[mesh].vertices.Get(), 0, nullptr, vertices.data(), 0, 0);
 }
@@ -464,7 +498,8 @@ void Renderer::draw_eye(int eye, const PanelView& panel_view, const std::vector<
         multiply(view_proj, model, c.mvp);
         to_matrix(item.pose, item.scale, c.model);
         const Vec3 eye_position = panel_view.camera.p;
-        c.eye[0] = eye_position.x, c.eye[1] = eye_position.y, c.eye[2] = eye_position.z, c.eye[3] = item.text ? 1.0f : 0.0f;
+        c.eye[0] = eye_position.x, c.eye[1] = eye_position.y, c.eye[2] = eye_position.z, c.eye[3] = item.picture ? 2.0f : item.text ? 1.0f : 0.0f;
+        if (item.picture) context_->PSSetShaderResources(1, 1, shown_[static_cast<size_t>(item.picture - 1)].view.GetAddressOf());
         c.color = item.color;
         c.tint = light;
         c.look[0] = item.style == Style::Hologram ? 1.0f : 0.0f;

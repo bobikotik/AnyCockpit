@@ -79,6 +79,15 @@ struct Decoration {
     std::vector<Label> labels;
 };
 
+// Where a control shows a window of the desktop; it lies like a pad.
+struct Screen {
+    WindowName source;  // "": none has been chosen
+    float fps = 15;
+    Vec3 center;
+    float half_x = 0, half_z = 0;  // the picture is fitted into this
+};
+std::string screen_name(const WindowName& source);  // for people
+
 // A node named "..._left" or "..._right" is shown only for that hand. Returns the name without the ending.
 std::string without_side(const std::string& node);
 
@@ -117,6 +126,9 @@ public:
     virtual GripPoint pinch() const { return {}; }  // moves with the lever
     virtual void pinched(Vec3 /*by*/) {}  // every frame: how far the hand has moved since, in the space of the control
     virtual void unpinch() {}
+
+    virtual std::optional<Screen> screen() const { return std::nullopt; }
+    virtual GripPoint carry_bar() const { return {}; }  // where it is taken while arranging; radius 0: anywhere
 
     virtual void tick(float /*dt*/) {}
     virtual std::vector<Tunable> tunables() const { return {}; }
@@ -191,6 +203,7 @@ struct Behavior {
     std::string label = "BTN";  // on a new one, with a number, if the model has a label
     std::vector<Setting> settings = {};
     std::vector<std::string> more = {};  // other names in "params" that it reads
+    bool on_panels = true;  // may stand in the cells of a panel
     // Whether a channel stays at rest with these settings. The buttons of a held control are seen to by themselves.
     bool (*unused)(const std::string& channel, const nlohmann::json& params) = nullptr;
     // Whether a channel shows how the control stands, so that bindings of others may depend on it.

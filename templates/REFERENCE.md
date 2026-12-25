@@ -420,6 +420,17 @@ Settings in `params`:
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0, 1, 1, 0)
 
+## `window_panel` — Desktop window
+
+Shows a window of the desktop, only to look at. Lies within a sphere with a radius of 0.309 m.
+
+Settings in `params`:
+
+- `width` — Width, m: 0.2..1.6; normally `0.5`
+- `shape` — Shape: `"16:9"` (16:9), `"21:9"` (21:9), `"4:3"` (4:3), `"1:1"` (1:1), `"9:16"` (9:16); normally `"16:9"`
+- `fps` — Pictures a second: `5` (5), `15` (15), `30` (30); normally `15`
+- `window` — what is shown: the program that the window belongs to, `"Discord.exe"`, or a whole screen, `"screen:1"`. Another shape than that of the window leaves dark bars.
+
 ## Targets (`target`)
 
 | Kind | Example | Allowed |

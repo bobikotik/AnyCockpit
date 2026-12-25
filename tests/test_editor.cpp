@@ -1663,3 +1663,30 @@ TEST_CASE("templates of a new version reach the player once") {
     CHECK(add_new_templates(root, memory) == std::vector<std::string>{"helicopter"});
     std::filesystem::remove_all(root);
 }
+
+TEST_CASE("a window of the desktop is added, chosen and kept") {
+    Rig r;
+    r.editor->offer_windows([] { return std::vector<WindowName>{"screen:1", "Discord.exe", "notepad.exe"}; });
+    const size_t bindings = r.editor->profile().bindings.size();
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    r.scroll_down();
+    r.tap("Desktop window");
+    CHECK(r.editor->profile().bindings.size() == bindings);  // it sends nothing
+    const std::string id = r.editor->profile().controls.back().id;
+    r.tap("Window: choose");
+    CHECK(r.shows("Screen 1"));
+    r.tap("Discord");
+    CHECK(r.control(id).params.at("window") == "Discord.exe");
+    r.tap("← Back");
+    CHECK(r.shows("Window: Discord"));
+    const auto& control = *r.cockpit->instances().back().control;
+    REQUIRE(control.screen());
+    CHECK(control.screen()->source == "Discord.exe");
+    CHECK(control.screen()->half_x == Approx(0.25f));
+    CHECK(control.pads().empty());  // the ray and the finger go through it
+
+    CHECK_THROWS(make_control("window", {{"width", 9}}));
+    CHECK_THROWS(make_control("window", {{"shape", "round"}}));
+    CHECK_THROWS(make_control("window", {{"fps", 0}}));
+}
