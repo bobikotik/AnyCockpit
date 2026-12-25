@@ -1,11 +1,11 @@
 """Generates the SteamVR Input manifest and default bindings in assets/input/.
 
-Run after changing actions or adding a controller: python tools/make_input_manifest.py
+Run after changing actions or adding a controller: python tools/assets/make_input_manifest.py
 """
 import json
 import pathlib
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "input"
+OUT = pathlib.Path(__file__).resolve().parents[2] / "assets" / "input"
 SET = "/actions/main"
 HANDS = ("left", "right")
 INPUTS = {"pose": "pose", "aim": "pose", "grip": "vector1", "trigger": "vector1", "stick": "vector2",

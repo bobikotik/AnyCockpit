@@ -18,7 +18,7 @@ bool is_hat(const nlohmann::json& params) {
 }
 
 // The Quest 3 controller in its own space (metres, handle along +Z), measured on the model that comes with SteamVR.
-// The left one is its mirror image. tools/make_models.py builds the head from the same numbers.
+// The left one is its mirror image. tools/assets/make_models.py builds the head from the same numbers.
 constexpr float kFaceSlope = 35.4f;  // the face with the buttons, from +Y towards -Z
 const Vec3 kPalm{0, 0.003f, 0.097f}, kTriggerPivot{0, -0.0287f, 0.0406f};
 const Vec3 kStickPivot{0.0052f, -0.0077f, 0.0450f};  // right hand

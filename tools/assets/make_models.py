@@ -10,7 +10,7 @@ import struct
 
 import numpy as np
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "controls"
+OUT = pathlib.Path(__file__).resolve().parents[2] / "assets" / "controls"
 SIDES = 40
 BODY, RUBBER, METAL = (0.055, 0.06, 0.07), (0.022, 0.023, 0.026), (0.33, 0.35, 0.38)
 RED = (0.62, 0.04, 0.02)

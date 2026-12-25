@@ -264,8 +264,7 @@ You need Visual Studio 2022 or its Build Tools with "Desktop development with C+
 - `AnyCockpit-cli.exe --desktop` is a window without a headset, the mouse moves the hand. `--script FOLDER` runs a scripted sequence with pictures, `--language CODE` in another language.
 - `AnyCockpit-cli.exe --describe templates\REFERENCE.md` updates the reference after changes to controls; the tests will remind you.
 - `AnyCockpit-cli.exe --mirror FILE` saves what SteamVR shows to each eye.
-- `tools\vjoy_probe.py`, `tools\xbox_probe.py` read vJoy and the gamepad as a game does.
-- `tools\make_models.py`, `tools\make_input_manifest.py`, `tools\make_icon.py` make the models, the controller bindings and the icon.
+- `tools\assets` has the Python scripts that make the models and the controller bindings. They are needed only to change those: the results are already in `assets`.
 - `tools\headless_vr.ps1` takes a picture through a separate SteamVR without a headset.
 
 ## Licence

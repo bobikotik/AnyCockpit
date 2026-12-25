@@ -264,8 +264,7 @@
 - `AnyCockpit-cli.exe --desktop` — окно без шлема, рукой управляет мышь. `--script ПАПКА` — готовый сценарий со снимками, `--language КОД` — на другом языке.
 - `AnyCockpit-cli.exe --describe templates\REFERENCE.md` — обновить справочник после изменения элементов; тесты напомнят.
 - `AnyCockpit-cli.exe --mirror ФАЙЛ` — снимок того, что показывает SteamVR в каждом глазу.
-- `tools\vjoy_probe.py`, `tools\xbox_probe.py` — читают vJoy и геймпад так же, как игра.
-- `tools\make_models.py`, `tools\make_input_manifest.py`, `tools\make_icon.py` — создают модели, привязки контроллеров и иконку.
+- `tools\assets` — скрипты на Python, которые создают модели и привязки контроллеров. Нужны, только если вы их меняете: готовые файлы уже лежат в `assets`.
 - `tools\headless_vr.ps1` — снимок через отдельный SteamVR без шлема.
 
 ## Лицензия
