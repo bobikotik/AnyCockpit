@@ -42,7 +42,7 @@ public:
           step_(p.value("step_deg", 25.0f)),
           dial_(p.value("dial_radius", 0.0f)),
           names_(p.value("marks", std::vector<std::string>{})),
-          label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f} {
+          label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f, p.value("dial_radius", 0.0f) > 0 ? 2 * kLabelFit : kLabelFit} {
         const std::string turn = p.value("turn", "endless");
         if (turn != "endless" && turn != "marks") throw std::runtime_error("rotary: turn must be \"endless\" or \"marks\"");
         endless_ = turn == "endless";
@@ -154,7 +154,7 @@ public:
                 d.blocks.push_back({top + out * 0.0185f, {0.0012f, 0.0005f, 0.0012f}, {0.5f, 0.5f, 0.5f}, -1, on});
                 continue;
             }
-            const std::string name = n < static_cast<int>(names_.size()) ? names_[n] : std::to_string(n + 1);
+            const std::string name = n < static_cast<int>(names_.size()) && !names_[n].empty() ? names_[n] : std::to_string(n + 1);
             const Vec3 at = top + Vec3{out.x * dial_, 0, out.z * dial_ * 0.86f};
             d.blocks.push_back({at, {half, 0.0004f, 0.0055f}, {0.05f, 0.05f, 0.055f}, -1, on});
             d.labels.push_back({name, at + Vec3{0, 0.0008f, 0}, 0.0085f, half * 1.85f, on});
@@ -209,6 +209,7 @@ Behavior rotary_behavior() {
                 if (channel.find(".pos_") == std::string::npos && channel.find(".press_") == std::string::npos) return false;
                 return params.value("turn", "") != "marks" || std::stoi(channel.substr(channel.find_last_of('_') + 1)) > params.value("positions", 0);
             },
+            .marks = [](const nlohmann::json& params) { return params.contains("dial_radius") && params.value("turn", "") == "marks" ? params.value("positions", 0) : 0; },
             .reference = "- `marks` — names of the marks, only for `selector_dial`: `[\"BOMB\", \"CARGO\"]`; up to 6 capitals (4 with 9 or 10 marks, longer names get small), set `positions` to their number\n"
                          "- `initial` — the mark it stands at first: 1..10; normally `1`\n"};
 }

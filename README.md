@@ -129,6 +129,7 @@ Four tabs are always at the top: **Cockpit** (arranging, new controls, the list 
 
 - **Arrange controls**: the grip moves controls, the trigger selects them. They do not control the game meanwhile; the whole hand is busy with arranging.
 - **Add a control**: a new one gets free vJoy axes and buttons at once.
+- **Rename** a control: letters appear in the menu, and the name changes on the control at once. On a rotary switch the arrows go on to the names of its marks. Up to 5–6 letters are read best, longer names get smaller. A stick or a throttle has no name plate, its name is seen only in the menu.
 - **Bindings** of a control: an axis, a button, a key with Ctrl/Shift/Alt or a gamepad button. "Send a signal in 3 s" presses only this channel: in the meantime click the binding field in the menu of the game.
 - **Undo** takes changes back, **Save** writes the profile. Comments in the file are lost then; the former file stays next to it as `.json.bak`.
 
@@ -167,14 +168,14 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 - **Rotary switch**: 2 to 10 marks with names. Turn it to a mark, then press: each mark can have an action of its own (`press_1`, `press_2`…), so one switch replaces a row of buttons. `pos_1`, `pos_2`… are on for as long as it stands there, for games that know such switches.
 - **Knob**: turns without end and takes one cell of a panel. Clockwise is `next`, back is `previous`: targets, menus, more and less.
 
-"Properties" sets the number of marks, the turn per click, and which of the two it is. The names of the marks are written in the profile: `"params": {"positions": 2, "marks": ["BOMB", "CARGO"]}`.
+"Properties" sets the number of marks, the turn per click, and which of the two it is. "Rename" gives the marks their names; in the profile: `"params": {"positions": 2, "marks": ["BOMB", "CARGO"]}`.
 
 ### Button panels
 
 "Add a control" → "Button panel": a field that carries any other control, 4×2 cells for example. The number of columns (up to 12) and rows (up to 8) is in its "Properties".
 
 - **Fill it**: "Add to the panel" puts new controls into free cells. A button, a switch or a knob takes one cell, larger ones take several: a rotary switch and a number pad 2×2, a joystick 3×3, a throttle 3×5, a keyboard 8×3. The menu shows the size; what has no room is greyed out, then add columns or rows. Bring an existing control to the panel with the grip and it settles in the nearest free place.
-- **Move everything together**: take the bar at the near edge, or an empty cell. The bar can carry the name of the group: `"params": {"label": "RADIO"}` in the profile.
+- **Move everything together**: take the bar at the near edge, or an empty cell. The bar can carry the name of the group: "Rename", or `"params": {"label": "RADIO"}` in the profile.
 - **Take a control off**: carry it away with the grip, or "Take off the panel".
 - "Copy with its buttons" repeats the whole group with bindings of its own. When a panel is deleted, its controls stay where they are.
 
@@ -236,7 +237,7 @@ Everything needed is in [templates/README.md](templates/README.md): a guide, tem
 
 ### Adding a language
 
-Copy `assets\lang\ru.json` under the code of the language, `de.json` for example, fill in `name` and translate the right side of every line; `{}` is the place of a value, and their number must stay the same. After a restart the language is in the list. The headset draws the letters of the Windows fonts, up to about 800 different ones at a time; languages written from right to left or in joined letters, such as Arabic or Hindi, do not come out right. The texts in the code are English and go through `tr("…")` from `src\core\language.h`; a test finds the ones without a translation.
+Copy `assets\lang\ru.json` under the code of the language, `de.json` for example, fill in `name` and translate the right side of every line; `{}` is the place of a value, and their number must stay the same. `letters`, optional, are the keys for typing names: up to three rows of up to 12. After a restart the language is in the list. The headset draws the letters of the Windows fonts, up to about 800 different ones at a time; languages written from right to left or in joined letters, such as Arabic or Hindi, do not come out right. The texts in the code are English and go through `tr("…")` from `src\core\language.h`; a test finds the ones without a translation.
 
 ### Adding your own joystick
 

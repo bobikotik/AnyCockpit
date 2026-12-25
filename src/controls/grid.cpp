@@ -1,6 +1,7 @@
 // Panel with cells for buttons and switches. Does nothing itself: see core/grid.h.
 #include "controls/behaviors.h"
 #include "core/grid.h"
+#include "core/language.h"
 
 #include <algorithm>
 
@@ -23,7 +24,7 @@ public:
                                     {Grid::kCellX / 2 - 0.002f, 0.0004f, Grid::kCellZ / 2 - 0.002f}, {0.09f, 0.09f, 0.10f}});
         // The name of the group stands in a gap of the bar.
         const Vec3 at = grid_.handle();
-        const float half = grid_.handle_half(), gap = label_.empty() ? 0 : std::min(half * 0.7f, 0.0045f * static_cast<float>(label_.size()) + 0.004f);
+        const float half = grid_.handle_half(), gap = label_.empty() ? 0 : std::min(half * 0.7f, 0.0045f * static_cast<float>(characters(label_).size()) + 0.004f);
         if (label_.empty()) {
             d.blocks.push_back({at, {half, 0.004f, 0.005f}, {0.5f, 0.5f, 0.5f}});
             return;

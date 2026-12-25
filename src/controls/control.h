@@ -65,6 +65,7 @@ struct Label {
     float fit = 0;  // shrunk to this width; 0: any
     bool on_light = false;  // dark, to be read on an active block
 };
+constexpr float kLabelFit = 0.047f;  // of a control that takes one cell of a panel
 struct Block {
     Vec3 center, half;
     Vec3 color;
@@ -190,6 +191,7 @@ struct Behavior {
     std::vector<std::string> more = {};  // other names in "params" that it reads
     // Whether a channel stays at rest with these settings. The buttons of a held control are seen to by themselves.
     bool (*unused)(const std::string& channel, const nlohmann::json& params) = nullptr;
+    int (*marks)(const nlohmann::json& params) = nullptr;  // how many names in "marks" are seen with these settings
     std::string reference = {};  // lines about `more` for REFERENCE.md
     nlohmann::json all_channels = nlohmann::json::object();  // settings with which it has all of its channels
 };

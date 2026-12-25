@@ -26,7 +26,7 @@ class Switch final : public IControl {
 public:
     explicit Switch(const nlohmann::json& p)
         : node_(p.value("moving_node", "bat")), pivot_(vec3(p.at("pivot"))), angle_(p.value("angle_deg", 24.0f)),
-          spring_(p.value("spring", false)), three_(spring_ || p.value("positions", 2) == 3), pulse_(p.value("pulse", false)), position_(three_ ? 0 : -1), label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f} {
+          spring_(p.value("spring", false)), three_(spring_ || p.value("positions", 2) == 3), pulse_(p.value("pulse", false)), position_(three_ ? 0 : -1), label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f, kLabelFit} {
         const int positions = p.value("positions", 2);
         if (positions != 2 && positions != 3) throw std::runtime_error("switch: positions must be 2 or 3");
         Pad pad = pad_from_json(p.at("pad"));

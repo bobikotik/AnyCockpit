@@ -11,7 +11,7 @@ class Button final : public IControl {
 public:
     explicit Button(const nlohmann::json& p)
         : node_(p.value("moving_node", "cap")), travel_(p.value("travel", 0.005f)), color_(vec3(p.at("color"))),
-          latching_(p.value("latching", false)), label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f} {
+          latching_(p.value("latching", false)), label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f, kLabelFit} {
         pads_.push_back(pad_from_json(p.at("pad")));
     }
     const std::vector<Pad>& pads() const override { return pads_; }

@@ -290,18 +290,21 @@ void Editor::go(Page page) {
     }
     if (page_ == Page::Controls) controls_top_ = menu_.top();
     page_ = page;
+    named_ = 0;
+    typing_ = false;
     if (page == Page::Profiles) library_.refresh();
     menu_.scroll_to(page == Page::Controls ? controls_top_ : 0);
     filling_.clear();
 }
 
 Editor::Tab Editor::tab() const {
+    if (page_ == Page::Name) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
     return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
 }
 
 void Editor::build() {
-    if (page_ > Page::Control && page_ <= Page::Xbox && !selected()) go(Page::Control);
+    if (((page_ > Page::Control && page_ <= Page::Xbox) || page_ == Page::Name) && !selected()) go(Page::Control);
     menu_.clear();
     title_.clear();
     back_ = nullptr;
@@ -329,12 +332,14 @@ void Editor::build() {
         case Page::Gloves: gloves_page(); break;
         case Page::Profiles: profiles_page(); break;
         case Page::Materials: materials_page(); break;
+        case Page::Name: name_page(); break;
     }
     menu_.text(kTitleRow, 0.2f, 11.8f, status_left_ > 0 ? status_ : title_);
     menu_.button(kLastRow, 1.3f, 4.4f, tr("← Back"), back_);
     menu_.button(kLastRow, 4.4f, 7.6f, tr("Undo"), undo_.empty() ? nullptr : Menu::Action([this] {
         Profile last = std::move(undo_.back());
         undo_.pop_back();
+        typing_ = false;
         change([&](Profile& p) { p = last; }, false);
     }));
     menu_.button(kLastRow, 7.6f, 10.7f, unsaved_ ? tr("Save") : tr("Saved"), unsaved_ ? Menu::Action([this] { save(file_); }) : nullptr);

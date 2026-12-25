@@ -28,8 +28,16 @@ void Editor::control_page() {
     menu_.button(7, 6, 12, tr("Delete"), [this] { remove_control(); });
     const bool editing = cockpit_.editing();
     menu_.button(8, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
-    if (!cockpit_.instances()[n].control->tunables().empty())
-        menu_.button(3, 0, 12, tr("Sensitivity and dead zones"), [this] {
+    const bool tuned = !cockpit_.instances()[n].control->tunables().empty();
+    menu_.button(3, tuned ? 7.5f : 0, 12, tr("Rename"), [this, p] {
+        go(Page::Name);
+        // The letters the name is written with; otherwise those that were used last.
+        for (const std::string& c : characters(typed_name()))
+            for (const Language& l : languages())
+                if (c.size() > 1 && std::any_of(l.letters.begin(), l.letters.end(), [&](const std::string& row) { return row.find(c) != std::string::npos; })) letters_ = l.code;
+    });
+    if (tuned)
+        menu_.button(3, 0, 7.5f, tr("Sensitivity and dead zones"), [this] {
             go(Page::Curves);
             cockpit_.set_editing(false);  // to try it
         });
@@ -114,6 +122,74 @@ void Editor::settings_page() {
         }
         ++row;
     }
+}
+
+std::string Editor::typed_name() const {
+    const Placement& p = *selected();
+    if (named_ == 0) return p.params.value("label", "");
+    const auto marks = p.params.value("marks", std::vector<std::string>{});
+    return named_ <= static_cast<int>(marks.size()) ? marks[named_ - 1] : "";
+}
+
+void Editor::type_name(const std::string& text) {
+    change([&](Profile& q) {
+        nlohmann::json& params = q.controls[cockpit_.selected()].params;
+        if (named_ > 0) {
+            auto marks = params.value("marks", std::vector<std::string>{});
+            marks.resize(std::max(marks.size(), static_cast<size_t>(named_)));
+            marks[named_ - 1] = text;
+            params["marks"] = marks;
+        } else if (text.empty()) {
+            params.erase("label");
+        } else {
+            params["label"] = text;
+        }
+    }, !typing_);
+    typing_ = true;
+}
+
+void Editor::name_page() {
+    constexpr size_t kLongest = 16;
+    const Placement p = *selected();
+    const ControlType& type = cockpit_.types().at(p.type);
+    header(tr("{}: name", display_name(p)), Page::Control);
+    nlohmann::json params = type.params;
+    params.merge_patch(p.params);
+    const Behavior& b = behavior(type.behavior);
+    const int marks = b.marks ? b.marks(params) : 0;
+    named_ = std::min(named_, marks);
+    const std::string now = typed_name();
+    const std::vector<std::string> typed = characters(now);
+    menu_.text(2, 1.5f, 10.5f, (named_ > 0 ? tr("Mark {}", std::to_string(named_)) : tr("Name")) + ": " + now + "_");
+    if (marks > 0) {
+        const auto to = [this, marks](int by) { return [this, marks, by] { named_ = (named_ + by + marks + 1) % (marks + 1), typing_ = false; }; };
+        menu_.button(2, 0, 1.5f, "←", to(-1));
+        menu_.button(2, 10.5f, 12, "→", to(1));
+    }
+    std::vector<Language> alphabets;
+    for (const Language& l : languages())
+        if (l.code == "en" || !l.letters.empty()) alphabets.push_back(l);
+    size_t shown = 0;
+    for (size_t i = 0; i < alphabets.size(); ++i)
+        if (alphabets[i].code == letters_) shown = i;
+    std::vector<std::string> rows{"1234567890-/"};
+    if (shown == 0) rows.insert(rows.end(), {"QWERTYUIOP", "ASDFGHJKL+", "ZXCVBNM.!?"});
+    else rows.insert(rows.end(), alphabets[shown].letters.begin(), alphabets[shown].letters.end());
+    const bool room = typed.size() < kLongest;
+    for (size_t row = 0; row < std::min<size_t>(rows.size(), 4); ++row) {
+        const std::vector<std::string> keys = characters(rows[row]);
+        const float from = std::max(0.0f, (12 - static_cast<float>(keys.size())) / 2);
+        for (size_t i = 0; i < std::min<size_t>(keys.size(), 12); ++i) {
+            const float x = from + static_cast<float>(i);
+            menu_.button(3 + static_cast<int>(row), x, x + 1, keys[i], room ? Menu::Action([this, text = now + keys[i]] { type_name(text); }) : nullptr);
+        }
+    }
+    const std::string shorter = now.substr(0, now.size() - (typed.empty() ? 0 : typed.back().size()));
+    if (alphabets.size() > 1) menu_.button(7, 0, 3, alphabets[(shown + 1) % alphabets.size()].name, [this, code = alphabets[(shown + 1) % alphabets.size()].code] { letters_ = code; });
+    menu_.button(7, 3, 8, tr("Space"), room && !typed.empty() ? Menu::Action([this, now] { type_name(now + " "); }) : nullptr);
+    menu_.button(7, 8, 12, tr("Erase"), typed.empty() ? nullptr : Menu::Action([this, shorter] { type_name(shorter); }));
+    menu_.button(8, 8, 12, tr("Erase all"), typed.empty() ? nullptr : Menu::Action([this] { type_name(""); }));
+    if (named_ == 0 && !type.params.contains("label")) menu_.text(8, 0, 8, tr("Seen only in the menu"));
 }
 
 void Editor::curves_page() {

@@ -67,7 +67,7 @@ public:
     void show(int page);         // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name };
     enum class Tab { Cockpit, Control, Look, Profile };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -85,6 +85,9 @@ private:
     void control_page();
     void settings_page();
     void curves_page();
+    void name_page();
+    void type_name(const std::string& text);
+    std::string typed_name() const;
     void bindings_page();
     void channel_page();
     void axis_page();
@@ -128,6 +131,9 @@ private:
     std::string filling_;  // the panel that the Add page puts new controls on
     std::string channel_;  // being bound
     std::string tuned_;    // Tunable::key on the page with the curves
+    int named_ = 0;         // on the page with the letters: 0 the control itself, or a mark of it, from 1
+    bool typing_ = false;   // a name is undone as a whole, not by letters
+    std::string letters_;   // code of the language whose letters are shown
     std::string title_, status_;
     Menu::Action back_;
     float status_left_ = 0;

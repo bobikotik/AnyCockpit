@@ -22,7 +22,8 @@ void init_languages(const std::filesystem::path& folder, const std::string& syst
     for (const auto& e : std::filesystem::directory_iterator(folder, ignored)) {
         if (e.path().extension() != ".json") continue;
         try {
-            found.push_back({e.path().stem().string(), read_json(e.path()).at("name").get<std::string>()});
+            const nlohmann::json file = read_json(e.path());
+            found.push_back({e.path().stem().string(), file.at("name").get<std::string>(), file.value("letters", std::vector<std::string>{})});
         } catch (const std::exception&) {  // a damaged file is not offered
         }
     }
@@ -65,6 +66,15 @@ std::string fill(std::string text, std::initializer_list<std::string> values) {
         from = at + v.size();
     }
     return text;
+}
+
+std::vector<std::string> characters(const std::string& utf8) {
+    std::vector<std::string> all;
+    for (const char c : utf8) {
+        if (all.empty() || (static_cast<unsigned char>(c) & 0xC0) != 0x80) all.emplace_back();
+        all.back() += c;
+    }
+    return all;
 }
 
 }  // namespace anycockpit

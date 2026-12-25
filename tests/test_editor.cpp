@@ -3,6 +3,7 @@
 #include <fstream>
 
 #include "core/grid.h"
+#include "core/language.h"
 #include "editor/assign.h"
 #include "editor/changes.h"
 #include "controls/control.h"
@@ -358,12 +359,65 @@ TEST_CASE("one throttle is put for the other and keeps its place, settings and b
 TEST_CASE("a new profile looks like the one before it") {
     Rig r;
     r.editor->adjust([](Profile& p) { p.style = Style::Metal, p.material = "carbon", p.gloves = "tactical", p.watch = Wrist::Left; });
+    r.step();
     r.tap("Save");
     r.tap("Profile");
     r.tap("New, empty");
     const Profile& p = r.editor->profile();
     CHECK(p.controls.empty());
     CHECK((p.style == Style::Metal && p.material == "carbon" && p.gloves == "tactical" && p.watch == Wrist::Left));
+}
+
+TEST_CASE("names are typed in the menu") {
+    init_languages(kRoot / "assets/lang", "en");
+    Rig r;
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    r.tap("Button");
+    const std::string button = r.editor->profile().controls.back().id, before = r.control(button).params.at("label");
+    r.tap("Rename");
+    r.tap("Erase all");
+    CHECK_FALSE(r.control(button).params.contains("label"));
+    for (const char* key : {"G", "E", "Space", "2"}) r.tap(key);
+    CHECK(r.control(button).params.at("label") == "GE 2");
+    r.tap("Erase");
+    r.tap("Erase");
+    r.tap("Русский");
+    r.tap("Ж");
+    CHECK(r.control(button).params.at("label") == "GEЖ");
+    r.tap("Erase");  // a whole letter, not half of it
+    CHECK(r.control(button).params.at("label") == "GE");
+    r.tap("Undo");  // all that was typed
+    CHECK(r.control(button).params.at("label") == before);
+    r.tap("English");
+    for (int i = 0; i < 20; ++i)
+        if (r.editor->menu().pad_of("W") >= 0) r.tap("W");
+    CHECK(r.control(button).params.at("label").get<std::string>().size() == 16);
+
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    r.tap("Rotary switch");
+    const std::string dial = r.editor->profile().controls.back().id;
+    r.tap("Rename");
+    r.tap("→");
+    r.tap("→");
+    CHECK(r.shows("Mark 2: _"));
+    r.tap("A");
+    CHECK(r.control(dial).params.at("marks") == nlohmann::json{"", "A"});  // the first one shows its number
+    r.tap("←");
+    r.tap("←");
+    r.tap("←");
+    CHECK(r.shows("Mark 4: _"));
+
+    // A stick has no name plate, but it is called so in the menu.
+    r.tap("Control");
+    r.cockpit->select(0);
+    r.step();
+    r.tap("Rename");
+    CHECK(r.shows("Seen only in the menu"));
+    r.tap("Q");
+    r.tap("Save");
+    CHECK(parse_profile(read_json(r.editor->file())).controls[0].params.at("label") == "Q");
 }
 
 TEST_CASE("the mode of the throttle") {

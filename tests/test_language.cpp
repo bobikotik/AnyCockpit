@@ -96,6 +96,18 @@ TEST_CASE("language: chosen by the player or taken from Windows") {
     CHECK(fill("{} axis {}", {"vJoy {}", "X"}) == "vJoy {} axis X");
 }
 
+TEST_CASE("language: the letters for typing names fit into the menu") {
+    init_languages(kRoot / "assets/lang", "en");
+    CHECK(characters("AЖ-") == std::vector<std::string>{"A", "Ж", "-"});
+    CHECK(characters("").empty());
+    for (const Language& l : languages()) {
+        CAPTURE(l.code);
+        CHECK(l.letters.size() <= 3);
+        for (const std::string& row : l.letters) CHECK(characters(row).size() <= 12);
+        if (l.code == "ru") CHECK(l.letters.size() == 3);
+    }
+}
+
 TEST_CASE("language: a damaged file is not offered") {
     const auto folder = std::filesystem::temp_directory_path() / "anycockpit_test_lang";
     std::filesystem::create_directories(folder);

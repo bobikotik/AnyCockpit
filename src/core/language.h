@@ -8,7 +8,10 @@
 
 namespace anycockpit {
 
-struct Language { std::string code, name; };
+struct Language {
+    std::string code, name;
+    std::vector<std::string> letters = {};  // rows of keys for typing names, at most 3 of 12; empty: Latin ones do
+};
 
 // `system` is the code of the language of Windows. Without this call everything stays English.
 void init_languages(const std::filesystem::path& folder, const std::string& system);
@@ -19,5 +22,7 @@ std::string tr(const std::string& english);  // the text itself if it is not tra
 // Every "{}" is replaced with the next argument.
 std::string fill(std::string text, std::initializer_list<std::string> values);
 template <typename... Args> std::string tr(const std::string& english, const std::string& first, const Args&... more) { return fill(tr(english), {first, more...}); }
+
+std::vector<std::string> characters(const std::string& utf8);  // one by one
 
 }  // namespace anycockpit
