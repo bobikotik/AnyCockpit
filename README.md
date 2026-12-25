@@ -121,7 +121,7 @@ Take the knob with the grip. The pattern is chosen in "Properties": 5, 6 or 7 ge
 
 <img src="docs/menu.png" alt="The AnyCockpit menu" width="400">
 
-Turn the palm of your left hand to your face: a MENU button appears on the wrist. Press it with a finger of the right hand (the ray does not work on it), and the menu opens above the wrist. It stays in place, and either hand can press it: with a finger, or with the ray and the trigger. Close it with the cross, or just take hold of a control; next time it opens on the same page.
+Turn the palm of your left hand to your face: a MENU button appears on the wrist. Press it with a finger of the right hand (the ray does not work on it), and the menu opens above the wrist. It stays in place, by the bar under it either hand carries it elsewhere with the grip, and either hand can press it: with a finger, or with the ray and the trigger. Close it with the cross, or just take hold of a control; next time it opens on the same page.
 
 Four tabs are always at the top: **Cockpit** (arranging, new controls, the list of all of them), **Control** (everything about the selected one), **Look** (style, material, gloves, watch, colour, transparency, vibration, sound) and **Profile** (choosing, copies, the game, language). "Back", "Undo" and "Save" are always at the bottom.
 

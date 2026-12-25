@@ -72,6 +72,12 @@ public:
     const IControl* menu() const { return menu_; }
     bool menu_open() const { return menu_ && menu_open_; }
     const Pose& menu_pose() const { return menu_pose_; }
+    // An open menu is moved by a bar from `from` to `to`, in its own space. While a hand has it, the middle of the bar belongs
+    // at carried_to(); whoever calls set_menu() puts it there and turns it to the eyes.
+    void set_menu_bar(Vec3 from, Vec3 to) { bar_from_ = from, bar_to_ = to; }
+    bool menu_carried() const { return carrying_ >= 0; }
+    bool menu_bar_near() const { return bar_near_; }  // a hand can take it
+    Vec3 carried_to() const { return carried_to_; }
 
     void seat(const Pose& head);  // puts the whole set around this head position, level
     void update(const std::array<HandFrame, 2>& hands, float dt);
@@ -123,6 +129,7 @@ private:
     void drag(int hand, const HandFrame& frame);
     bool pinch(int hand, const HandFrame& frame);  // true: the hand has a lever
     void edit(int hand, const HandFrame& frame, bool squeezed);
+    bool carry_menu(int hand, const HandFrame& frame, bool squeezed);  // true: the hand is busy with it
     // Where a control can be taken in editing mode, in its own space. A panel offers its handle and its empty cells, so
     // that what stands on it can be taken too.
     struct Spot { Vec3 at; float radius; };
@@ -139,6 +146,9 @@ private:
     Pose menu_pose_;
     int menu_carrier_ = -1;
     bool menu_open_ = false;
+    Vec3 bar_from_, bar_to_, carried_to_, bar_from_palm_;
+    int carrying_ = -1;  // hand
+    bool bar_near_ = false;
     bool editing_ = false, snap_ = true;
     int selected_ = -1, moved_ = -1;
     std::vector<Instance> instances_;

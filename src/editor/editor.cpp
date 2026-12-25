@@ -38,6 +38,7 @@ Pose facing(Vec3 at, Vec3 eyes) {
 
 Editor::Editor(Cockpit& cockpit, Profile profile, std::filesystem::path file, Memory memory, std::filesystem::path memory_file)
     : cockpit_(cockpit), profile_(std::move(profile)), file_(std::move(file)), library_(file_.parent_path(), std::move(memory), std::move(memory_file)) {
+    cockpit_.set_menu_bar(Menu::kCarry - Vec3{Menu::kCarryHalf, 0, 0}, Menu::kCarry + Vec3{Menu::kCarryHalf, 0, 0});
     refresh();
 }
 
@@ -209,13 +210,18 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
             shown_ = true;
             wrist_shown_ = false;
             pose_ = wrist_pose_;
-            pose_.p = wrist_pose_.apply({0, 0, -(Menu::kHeight / 2 + 0.03f)});
+            pose_.p = wrist_pose_.apply({0, 0, -(Menu::kHeight / 2 + 0.045f)});
         } else if (shown_ && (((cockpit_.held_by(0) >= 0 || cockpit_.held_by(1) >= 0) && page_ != Page::Curves) ||  // there it can be tried
                               length(head.p - pose_.p) > kLeftBehind)) {
             shown_ = false;  // the player flies, or has walked away
         }
     }
 
+    if (shown_ && cockpit_.menu_carried()) {  // it goes with the hand, turned to the eyes
+        pose_ = facing(cockpit_.carried_to() - pose_.rotate(Menu::kCarry), head.p);
+        pose_.p = cockpit_.carried_to() - pose_.rotate(Menu::kCarry);
+    }
+    menu_.light_bar(cockpit_.menu_carried() || cockpit_.menu_bar_near());
     if (shown_) build();
     if (shown_) cockpit_.set_menu(&menu_, pose_, -1, true);
     else cockpit_.set_menu(wrist_shown_ ? &wrist_button_ : nullptr, wrist_pose_, 0, false);

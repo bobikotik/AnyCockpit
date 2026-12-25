@@ -16,6 +16,11 @@ public:
     static constexpr int kRows = 10;
     static constexpr float kHeight = kRow * kRows + 0.012f;
 
+    // The bar below the sheet, by which it is carried.
+    static constexpr float kCarryHalf = 0.05f, kCarryOut = 0.013f;
+    static constexpr Vec3 kCarry{0, -0.002f, kHeight / 2 + kCarryOut};
+    void light_bar(bool on) { bar_lit_ = on; }
+
     using Action = std::function<void()>;
 
     void clear();
@@ -51,6 +56,7 @@ private:
     Decoration shown_;
     Action pressed_;
     int top_ = 0, lines_ = 0, visible_ = 0;  // of the list
+    bool bar_lit_ = false;
     int bar_ = -1;                           // pad
     float push_[2] = {};                     // of the thumbsticks: lines still to go
     Haptic felt_[2];

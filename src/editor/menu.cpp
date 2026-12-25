@@ -47,6 +47,7 @@ void Menu::clear() {
     sheet.inert = true;
     pads_.push_back(sheet);
     shown_.blocks.push_back({{0, -0.004f, 0}, {kWidth / 2, 0.0006f, kHeight / 2}, {0.03f, 0.03f, 0.035f}});
+    shown_.blocks.push_back({kCarry, {kCarryHalf, 0.003f, 0.004f}, {0.5f, 0.5f, 0.5f}, -1, bar_lit_});
 }
 
 void Menu::button(int row, float from, float to, const std::string& text, Action action, bool active, std::optional<Vec3> color) {

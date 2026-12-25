@@ -11,6 +11,7 @@ namespace anycockpit {
 namespace {
 // Short dropouts (tracking glitches, SteamVR switching input priority) must not drop the stick.
 constexpr float kLostTolerance = 0.25f;
+constexpr float kBarReach = 0.06f;   // metres from the palm to the bar of the menu
 constexpr float kHideAfter = 0.3f;  // buttons still down when a control is let go must not reach the game
 constexpr float kPedalFree = 0.05f;
 constexpr float kFullSink = 1;  // metres, i.e. to the end of any travel
@@ -95,6 +96,40 @@ void Cockpit::set_menu(IControl* menu, const Pose& world, int carrier, bool open
     menu_pose_ = world;
     menu_carrier_ = carrier;
     menu_open_ = open;
+    if (!menu_open()) carrying_ = -1;
+}
+
+bool Cockpit::carry_menu(int hand, const HandFrame& f, bool squeezed) {
+    Hand& h = hands_[hand];
+    if (carrying_ == hand) {
+        h.near_control = true;
+        if (h.latch.held()) {
+            carried_to_ = f.state.palm.p + bar_from_palm_;
+            return true;
+        }
+        carrying_ = -1;
+        h.haptic = strongest(h.haptic, haptic::kLetGo);
+        return false;
+    }
+    if (!menu_open() || carrying_ >= 0 || h.holding >= 0 || h.moving >= 0 || h.pinching >= 0 || h.pointer.pressed) return false;
+    const Vec3 palm = inverse(menu_pose_).apply(f.state.palm.p), along = bar_to_ - bar_from_;
+    const float whole = dot(along, along);
+    if (whole <= 0) return false;
+    const float gap = length(palm - (bar_from_ + along * std::clamp(dot(palm - bar_from_, along) / whole, 0.0f, 1.0f)));
+    if (gap > kBarReach) return false;
+    if (const int other = editing_ ? -1 : nearest(f.state.palm.p, hand); other >= 0) {  // a control that is closer goes first
+        const Vec3 at = inverse(world(instances_[other])).apply(f.state.palm.p);
+        if (length(instances_[other].control->grip_near(at, hand).center - at) < gap) return false;
+    }
+    bar_near_ = h.near_control = true;
+    if (!squeezed) return false;
+    unpress(hand);
+    h.had_tip = false;
+    carrying_ = hand;
+    carried_to_ = menu_pose_.apply((bar_from_ + bar_to_) * 0.5f);
+    bar_from_palm_ = carried_to_ - f.state.palm.p;
+    h.haptic = strongest(h.haptic, haptic::kGrab);
+    return true;
 }
 
 bool Cockpit::occupied(int panel, Slot slot, Cells size, int except) const {
@@ -420,6 +455,7 @@ void Cockpit::release_all() {
 }
 
 void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
+    bar_near_ = false;
     for (Instance& i : instances_) {
         i.reachable = false;
         i.control->tick(dt);
@@ -436,9 +472,11 @@ void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
         if (!f.valid) {
             unpress(n);
             h.had_tip = false;
+            if (carrying_ == n) carrying_ = -1;
             if (h.moving >= 0) moved_ = std::exchange(h.moving, -1);
             continue;
         }
+        if (carry_menu(n, f, held && !was)) continue;
         if (editing_) {
             edit(n, f, held && !was);
             continue;

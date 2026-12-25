@@ -476,6 +476,41 @@ TEST_CASE("profiles: save, save as, switch") {
     CHECK(std::filesystem::exists(r.folder / "xbox.json.bak"));
 }
 
+TEST_CASE("the menu is carried by its bar and stays where it is let go") {
+    for (const bool editing : {false, true}) {
+        CAPTURE(editing);
+        Rig r;
+        r.cockpit->set_editing(editing);
+        r.head.p = {0, 2.1f, 0};
+        const auto bar = [&] { return r.cockpit->menu_pose().apply(Menu::kCarry); };
+        const Vec3 start = bar();
+        const auto count = r.editor->profile().controls.size();
+        r.hands[1].state.palm.p = start + Vec3{0.02f, 0, 0.03f};
+        r.step(3);
+        CHECK(r.cockpit->menu_bar_near());
+        CHECK_FALSE(r.cockpit->menu_carried());
+        CHECK(length(bar() - start) < 1e-4f);
+        r.hands[1].grip = 1;
+        r.step(3);
+        REQUIRE(r.cockpit->menu_carried());
+        CHECK(length(bar() - start) < 1e-3f);  // does not jump
+        r.hands[1].state.palm.p = r.hands[1].state.palm.p + Vec3{0.3f, -0.1f, 0.05f};
+        r.step(20);
+        const Pose now = r.cockpit->menu_pose();
+        CHECK(length(bar() - start - Vec3{0.3f, -0.1f, 0.05f}) < 1e-3f);
+        const Vec3 to_eyes = r.head.p - now.p;
+        CHECK(dot(now.rotate({0, 1, 0}), to_eyes) / length(to_eyes) > 0.999f);
+        r.hands[1] = idle();
+        r.step(5);
+        CHECK_FALSE(r.cockpit->menu_carried());
+        CHECK(length(r.cockpit->menu_pose().p - now.p) < 1e-4f);
+        CHECK(r.editor->profile().controls.size() == count);
+        CHECK_FALSE(r.editor->unsaved());
+        r.tap("Look");  // still works there
+        CHECK(r.shows("Gloves"));
+    }
+}
+
 TEST_CASE("the menu opens by the button on the wrist") {
     Rig r;
     Editor e(*r.cockpit, r.start, r.folder / "hotas.json", {}, r.folder / "user.memory");
