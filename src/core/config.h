@@ -70,6 +70,7 @@ struct Profile {
     Paint glove_paint;
     Wrist watch = Wrist::None;
     Vec3 color{1.0f, 0.36f, 0.05f};  // of the light: linear RGB, 0..1
+    float backlight = 0;  // only in metal: 0 by day .. 1 dark controls whose letters and marks shine
     float opacity = 0.86f;  // of the controls: down to 0.5 only the dark backing fades, then the lines too; metal fades evenly; 0: invisible
     bool reveal = true;  // faded controls show up while a free hand is near
     std::vector<Placement> controls;

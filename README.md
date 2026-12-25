@@ -197,6 +197,8 @@ There are two styles, switched on the fly on the tab "Look" → "Controls": **ho
 
 "Main colour" and "Colour of the handles" on the same page paint the material in twelve ready colours or any other, by hue and brightness; the finish stays. "Original colour" takes the paint off. In the profile: `"material_colors": {"main": [0.6, 0.6, 0.6], "second": [0.45, 0.02, 0.015]}`. Another material comes in its own colours. A hologram has only the colour of the light.
 
+"Backlight" on the same page is for the night: the higher it is, the darker the controls and the gloves, while letters, marks and edges shine in the colour of the light and warning buttons in their own (`backlight` in the profile, 0 to 1). A hologram shines by itself and has no such setting.
+
 A material of your own is one file, without building anything: copy `assets\materials\steel.json` and change it. The name of the file is the value of `material` in the profile. It gives a `color` and a `finish` (`metal`, `brushed`, `paint`, `rubber`, `carbon`, `wood`, `leather`) to the `body`, the `grip`, the mechanical `parts`, the `trim` and the dark `inset`.
 
 "Colour of the light" has eight ready colours of the light and a smooth hue. Coloured buttons keep their own colour. Style, material and colour are kept in the profile (`style`, `material`, `color`), so every game can have its own.

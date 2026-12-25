@@ -83,7 +83,14 @@ float3 material(V i, float3 n, float3 to_eye, float3 key) {
 }
 float4 ps(V i) : SV_Target {
     if (eye.w > 0 && look.x > 0) return float4(color.r < 0.1 ? tint.rgb * 0.08 : lerp(tint.rgb, 1, 0.55), 1) * atlas.Sample(smooth_sampler, i.uv).r * look.w;
+    if (eye.w > 0 && surface.y > 0) {
+        // Dark letters on a light body turn bright once the body is dark enough.
+        float3 lamp = lerp(tint.rgb, 1, 0.3), day = color.r < 0.1 ? color.rgb : 1;
+        float share = color.r < 0.1 ? step(0.45, surface.y) : saturate(surface.y * 2);
+        return float4(lerp(day, lamp, share), 1) * atlas.Sample(smooth_sampler, i.uv).r * color.a * saturate(look.z / 0.86);
+    }
     if (eye.w > 0) return float4(color.r < 0.1 ? color.rgb : 1, 1) * atlas.Sample(smooth_sampler, i.uv).r * color.a * saturate(look.z / 0.86);
+    float day = 1 - 0.72 * surface.y;  // how much of the light around is left
     float3 n = normalize(i.normal), to_eye = normalize(eye.xyz - i.world), key = normalize(float3(0.3, 0.8, 0.5));
     if (i.paint.a > 0.5) {  // a glove
         bool light = i.paint.a > 3.5, hard = i.paint.a > 2.5, leather = i.paint.a > 1.5 && !hard;
@@ -100,7 +107,7 @@ float4 ps(V i) : SV_Target {
                     : leather ? 0.045 * pow(saturate(dot(n, h)), 12) : 0;
         // The rim keeps a dark glove visible against a dark cockpit.
         lit = lit * lerp(1, hard ? 1.5 : 0.45, seam) + shine + rim * (0.035 + 0.25 * i.paint.rgb) + 0.02 * rim * tint.rgb;
-        return float4(lit, 1) * color.a;
+        return float4(lit * day, 1) * color.a;
     }
     if (look.x > 0) {
         // Saturated parts keep their colour; grey ones take the tint, and the lighter the grey, the more they shine.
@@ -137,9 +144,10 @@ float4 ps(V i) : SV_Target {
     float3 lines = (1 - smoothstep(0.5, 1.8, px)) * wide, halos = exp(-px * 0.25) * wide;
     float edge = max(lines.x, max(lines.y, lines.z)), halo = max(halos.x, max(halos.y, halos.z));
     float3 shine = tint.rgb * look.y * (0.6 * edge + 0.12 * halo + 0.03);
+    shine += surface.y * (surface.z > 1.5 ? color.rgb * (0.55 + 0.35 * edge) : tint.rgb * (surface.z > 0.5 ? 0.75 : 0.10 * edge + 0.02 * halo));
     float alpha = saturate(look.z / 0.86) * color.a;
-    if (surface.x > 1.5) return float4(material(i, n, to_eye, key) * (1 + 0.5 * edge) + (surface.x < 3.5 || surface.x > 4.5 ? 0.03 : 0.01) * edge + shine, 1) * alpha;
-    return float4((diffuse + mirror * room + gloss * (0.3 + strongest) + 0.10 * edge + shine), 1) * alpha;
+    if (surface.x > 1.5) return float4((material(i, n, to_eye, key) * (1 + 0.5 * edge) + (surface.x < 3.5 || surface.x > 4.5 ? 0.03 : 0.01) * edge) * day + shine, 1) * alpha;
+    return float4((diffuse + mirror * room + gloss * (0.3 + strongest) + 0.10 * edge) * day + shine, 1) * alpha;
 }
 )";
 
@@ -464,6 +472,8 @@ void Renderer::draw_eye(int eye, const PanelView& panel_view, const std::vector<
         c.look[2] = item.opacity;
         c.look[3] = std::min(item.opacity * 2, 1.0f);
         c.surface[0] = static_cast<float>(item.surface);
+        c.surface[1] = style == Style::Metal ? item.night : 0.0f;
+        c.surface[2] = static_cast<float>(item.backlit);
         context_->UpdateSubresource(constants_.Get(), 0, nullptr, &c, 0, 0);
         const Mesh& mesh = meshes_[item.mesh];
         const UINT stride = sizeof(Vertex), offset = 0;

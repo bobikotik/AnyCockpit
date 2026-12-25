@@ -33,6 +33,9 @@ struct Item {
     bool veil = false;  // hologram: drawn over the finished rest, which shows through
     float opacity = kReadable;  // hologram: down to 0.5 only the dark backing fades, then the light too; metal: opaque from here up
     Surface surface = Surface::Plain;  // only seen in metal
+    // Only in metal. `night` 0..1 dims the item; what is backlit shines instead, letters always do.
+    float night = 0;
+    enum class Backlit { No, Light, Own } backlit = Backlit::No;  // Light: in the colour of the light, Own: in that of the item
     static constexpr float kReadable = 0.86f;
     bool operator==(const Item&) const = default;
 };

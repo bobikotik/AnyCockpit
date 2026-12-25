@@ -1283,6 +1283,9 @@ TEST_CASE("own colours for controls and gloves") {
     r.tap("Controls: Hologram");
     CHECK_FALSE(r.shows("Main colour"));  // a hologram only has its light
     r.tap("Wood and brass");
+    r.tap("+");  // the first one: the backlight
+    CHECK(r.editor->profile().backlight == Approx(0.1f));
+    CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).backlight == Approx(0.1f));
     r.tap("Colour of the handles");
     CHECK(r.shows("17°"));  // of the wood
     r.tap("Deep blue");

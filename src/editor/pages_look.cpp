@@ -131,12 +131,16 @@ void Editor::materials_page() {
     std::vector<Entry> entries{{tr("Hologram"), [this] { change([](Profile& p) { p.style = Style::Hologram; }); }, !metal}};
     for (const Material& m : materials_)
         entries.push_back({tr(m.name), [this, id = m.id] { change([&](Profile& p) { p.use_material(id); }); }, metal && m.id == profile_.material});
-    add_list(menu_, entries, 3, 2, 4);
+    add_list(menu_, entries, 3, 2, 3);
     if (metal) {
-        menu_.button(6, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Controls); }, profile_.material_paint.main.has_value());
-        menu_.button(6, 6, 12, tr("Colour of the handles"), [this] { open_colors(Tint::Grips); }, profile_.material_paint.second.has_value());
+        menu_.button(5, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Controls); }, profile_.material_paint.main.has_value());
+        menu_.button(5, 6, 12, tr("Colour of the handles"), [this] { open_colors(Tint::Grips); }, profile_.material_paint.second.has_value());
+        const auto lamp = [this](float by) {
+            return [this, by] { change([&](Profile& p) { p.backlight = std::clamp(std::round((p.backlight + by) * 10) / 10, 0.0f, 1.0f); }); };
+        };
+        add_stepper(menu_, 6, tr("Backlight"), number(std::round(profile_.backlight * 100)) + "%", lamp(-0.1f), lamp(0.1f));
     } else {
-        menu_.button(6, 0, 12, tr("Colour of the light"), [this] { open_colors(Tint::Light); });
+        menu_.button(5, 0, 12, tr("Colour of the light"), [this] { open_colors(Tint::Light); });
     }
     const auto fade = [this](float by) {
         return [this, by] { change([&](Profile& p) { p.opacity = 1 - std::clamp(std::round((1 - p.opacity + by) * 10) / 10, 0.0f, 1.0f); }); };

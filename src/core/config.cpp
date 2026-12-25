@@ -174,6 +174,8 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
     if (j.contains("color")) p.color = vec3(j["color"]);
     const auto [low, high] = std::minmax({p.color.x, p.color.y, p.color.z});
     if (!(low >= 0 && high >= 0.3f && high <= 1)) throw std::runtime_error("color must be three numbers 0..1, the largest at least 0.3");
+    p.backlight = j.value("backlight", 0.0f);
+    if (!(p.backlight >= 0 && p.backlight <= 1)) throw std::runtime_error("backlight must be 0..1");
     p.opacity = j.value("opacity", 0.86f);
     p.reveal = j.value("reveal", true);
     if (!(p.opacity >= 0 && p.opacity <= 1)) throw std::runtime_error("opacity must be 0..1");
@@ -223,6 +225,7 @@ std::string to_text(const Profile& p) {
     s += "  \"gloves\": " + json(p.gloves).dump() + ",  // the hands: a file of assets/gloves, or plain: like the controls\n" + paint("glove_colors", p.glove_paint);
     s += std::string("  \"watch\": ") + (p.watch == Wrist::Left ? "\"left\"" : p.watch == Wrist::Right ? "\"right\"" : "\"off\"") + ",  // on the wrist: off, left or right\n";
     s += "  \"color\": " + list({p.color.x, p.color.y, p.color.z}, 1e2) + ",  // of the light: red, green, blue, 0 .. 1\n";
+    s += "  \"backlight\": " + number(p.backlight).dump() + ",  // of the controls in metal: 0 by day .. 1 at night\n";
     s += "  \"opacity\": " + number(p.opacity).dump() + ",  // of the controls: 0 invisible .. 1\n";
     s += std::string("  \"reveal\": ") + (p.reveal ? "true" : "false") + ",  // show faded controls while a free hand is near\n";
     s += std::string("  \"hide_both_controllers\": ") + (p.hide_both_controllers ? "true" : "false") +

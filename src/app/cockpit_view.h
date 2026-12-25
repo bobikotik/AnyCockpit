@@ -23,6 +23,7 @@ public:
                 const std::vector<Material>& materials);
 
     float opacity = Item::kReadable;  // of the controls
+    float backlight = 0;  // Profile::backlight
     bool reveal = true;  // faded controls show up near a free hand
     Wrist watch = Wrist::None;
     std::string time, flown;  // shown on it

@@ -16,6 +16,12 @@ constexpr float kNearGlow = 0.45f, kPointedGlow = 0.7f, kGlowSeconds = 0.08f, kP
 constexpr float kRevealed = 0.7f, kInvisible = 0.02f;
 constexpr const char* kBlockNode = "block";  // half extents 1
 const Color kHandColor{0.16f, 0.17f, 0.19f, 1};
+
+// By the colour in the model: marks and light rings shine in the colour of the light, warning buttons in their own.
+Item::Backlit backlit(Vec3 c) {
+    const float high = std::max({c.x, c.y, c.z}), low = std::min({c.x, c.y, c.z});
+    return high - low >= 0.1f ? Item::Backlit::Own : high >= 0.45f ? Item::Backlit::Light : Item::Backlit::No;
+}
 }  // namespace
 
 CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, ControlType>& types, const std::filesystem::path& hands_folder,
@@ -181,6 +187,7 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
         Color color{b.color.x, b.color.y, b.color.z, 1};
         if (b.active && renderer_.style == Style::Hologram) color = {0.6f, 0.6f, 0.6f, 1};  // shines in the tint
         items.push_back({world * translation(b.center), b.half, color, cap, lit ? 1.0f : glow});
+        items.back().backlit = b.active ? Item::Backlit::Light : backlit(b.color);
         if (!menu && !b.active && material_) paint(items.back(), coat_of(*material_, kBlockNode, b.color));
     }
     for (int hand = 0; hand < 2; ++hand) {
@@ -233,9 +240,10 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             if (p.node == kBlockNode || p.node.ends_with(i.side() ? "_left" : "_right")) continue;
             Item item{world * i.control->part(p.node), {1, 1, 1}, p.color, p.mesh, glow_[n]};
             paint(item, p.coat);
+            item.backlit = backlit({p.color.r, p.color.g, p.color.b});
             Color& c = item.color;
-            if (i.control->lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a};
-            if (const auto tint = i.control->tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a};
+            if (i.control->lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a}, item.backlit = Item::Backlit::Own;
+            if (const auto tint = i.control->tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a}, item.backlit = backlit(*tint);
             panel.items.push_back(item);
         }
         if (visible) add_decoration(panel.items, cockpit, n);
@@ -248,6 +256,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device,
                      h, i.control->seats_hand() ? 0.4f : 0.8f);  // the buttons under the fingers show through
         }
+        for (Item& item : panel.items) item.night = backlight;
         if (const int onto = i.panel >= 0 ? picture[i.panel] : -1; onto >= 0) {
             auto& items = panels[onto].items;
             items.insert(items.end(), panel.items.begin(), panel.items.end());
@@ -286,6 +295,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
                     paint(panel.items.back(), p.coat);
                 }
         }
+        for (Item& item : panel.items) item.night = backlight;
         if (n == 0 && cockpit.menu_open())  // the plates of the tool the menu comes from, along the forearm
             for (int k = 0; k < 3; ++k)
                 panel.items.push_back({h.device * translation({0.042f, 0, 0.125f + 0.032f * static_cast<float>(k)}) * rotation({0, 0, 1}, -90),

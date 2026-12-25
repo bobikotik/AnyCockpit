@@ -112,6 +112,7 @@ void Flight::dress() {
     else view_.make_of(options_.material);
     view_.watch = options_.watch.empty() ? profile.watch : parse_wrist(options_.watch);
     view_.opacity = options_.picture.empty() ? profile.opacity : 1.0f;  // there it has to be seen
+    view_.backlight = profile.backlight;
     view_.reveal = profile.reveal;
 }
 

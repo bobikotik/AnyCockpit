@@ -61,6 +61,7 @@ void Editor::profiles_page() {
             empty.glove_paint = profile_.glove_paint;
             empty.watch = profile_.watch;
             empty.color = profile_.color;
+            empty.backlight = profile_.backlight;
             empty.opacity = profile_.opacity;
             empty.reveal = profile_.reveal;
             write_file(file, to_text(empty));
