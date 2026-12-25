@@ -311,7 +311,7 @@ private:
                      tr("4. The menu: turn your left palm to your face and press MENU on the wrist. There you add, move and bind controls.") + "\n\n" +
                      tr("5. Press both thumbsticks for a second to put the cockpit in front of you.") + "\n\n" +
                      tr("6. In the control settings of the game bind the axes and buttons of the vJoy joystick."),
-                 {{tr("Close"), nullptr}, {tr("Manual"), [this] { open((root_ / (tr("README.md"))).wstring()); }}});
+                 {{tr("Close"), nullptr}, {tr("Manual"), [this] { open(wide("https://github.com/bobikotik/AnyCockpit/blob/main/docs/" + tr("MANUAL.md"))); }}});
     }
 
     // ---- messages
