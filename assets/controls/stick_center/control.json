@@ -1,5 +1,7 @@
 {
   "name": "Floor joystick",
+  "variant": "from the floor",
+  "variant_of": "stick_basic",
   "behavior": "stick",
   "place": [0, -0.88, -0.43],
   "bounds": {"center": [0, 0.27, 0], "radius": 0.33},

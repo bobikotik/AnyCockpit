@@ -34,6 +34,8 @@ struct Cells {
 struct ControlType {
     std::string type;       // folder name
     std::string name;       // for people
+    std::string variant;     // what sets it apart from others of its family, "" if there are none
+    std::string variant_of;  // the type that stands for the family in the menu; "": itself
     std::string behavior;   // key in the control factory: "stick", "lever"...
     std::filesystem::path model;
     Vec3 center;            // sphere that encloses the model in every position

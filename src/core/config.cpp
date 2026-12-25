@@ -76,6 +76,8 @@ ControlType parse_control_type(const std::string& type, const json& j, const std
         ControlType t;
         t.type = type;
         t.name = j.at("name").get<std::string>();
+        t.variant = j.value("variant", "");
+        t.variant_of = j.value("variant_of", "");
         t.behavior = j.at("behavior").get<std::string>();
         t.model = folder / j.value("model", "model.glb");
         t.center = vec3(j.at("bounds").at("center"));

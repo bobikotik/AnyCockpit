@@ -40,6 +40,7 @@ std::set<std::string> all_texts() {
     }
     for (const auto& [id, type] : load_control_types(kRoot / "assets/controls")) {
         found.insert(type.name);
+        if (!type.variant.empty()) found.insert(type.variant);
         for (const Setting& s : behavior(type.behavior).settings) {
             found.insert(s.name);
             for (const auto& [name, value] : s.choices)

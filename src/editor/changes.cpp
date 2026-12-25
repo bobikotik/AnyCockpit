@@ -1,10 +1,15 @@
 #include "editor/changes.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "editor/assign.h"
 
 namespace anycockpit {
+
+namespace {
+Pose usual_place(const ControlType& t) { return t.place ? translation(*t.place) : behavior(t.behavior).place; }
+}  // namespace
 
 int free_cells(const Profile& profile, const std::string& panel, const ControlTypes& types) {
     int n = 0;
@@ -30,7 +35,7 @@ bool add_control(Profile& profile, const std::string& type, const std::string& p
     c.type = type;
     c.id = unique_id(profile, type);
     const Behavior& b = behavior(t.behavior);
-    c.pose = t.place ? translation(*t.place) : b.place;
+    c.pose = usual_place(t);
     const auto occupied = [&] {
         return std::any_of(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return length(o.pose.p - c.pose.p) < 0.06f; });
     };
@@ -74,12 +79,29 @@ void copy_control(Profile& profile, int which, const Cockpit& cockpit) {
             if (profile.controls[n].panel == source.id) copy(n, id, profile.controls[n].slot, {});
 }
 
+const std::string& family_of(const std::string& type, const ControlTypes& types) {
+    const std::string& of = types.at(type).variant_of;
+    return types.count(of) && types.at(of).behavior == types.at(type).behavior ? of : type;
+}
+
 std::vector<std::string> models_of(const std::string& type, const ControlTypes& types) {
     const ControlType& own = types.at(type);
     std::vector<std::string> all;
-    for (const auto& [id, t] : types)
-        if (id == type || (t.behavior == own.behavior && t.cells.columns == own.cells.columns && t.cells.rows == own.cells.rows && !t.place && !own.place)) all.push_back(id);
+    for (const auto& [id, t] : types) {
+        const bool alike = t.behavior == own.behavior && t.cells.columns == own.cells.columns && t.cells.rows == own.cells.rows && !t.place && !own.place;
+        if (alike || family_of(id, types) == family_of(type, types)) all.push_back(id);
+    }
     return all;
+}
+
+void put_model(Placement& c, const std::string& type, const ControlTypes& types) {
+    const auto grip = [&](const std::string& id) { return make_control(types.at(id).behavior, types.at(id).params)->grip().center; };
+    const Pose was = usual_place(types.at(c.type));
+    Pose fresh = usual_place(types.at(type));
+    fresh.p.x = c.pose.p.x;
+    const bool untouched = std::fabs(c.pose.p.y - was.p.y) < 1e-4f && std::fabs(c.pose.p.z - was.p.z) < 1e-4f;
+    c.pose = untouched ? fresh : c.pose * translation(grip(c.type) - grip(type));
+    c.type = type;
 }
 
 void remove_control(Profile& profile, int which) {

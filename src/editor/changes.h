@@ -17,9 +17,13 @@ bool has_room(const Profile& profile, const std::string& panel, const ControlTyp
 bool add_control(Profile& profile, const std::string& type, const std::string& panel, const ControlTypes& types);
 // Beside the original or into the next cell; a panel with everything on it. The copy is the first of the new controls.
 void copy_control(Profile& profile, int which, const Cockpit& cockpit);
-// Other looks of the same thing, itself included: they take the same room and stand in the same place, so one can be put
-// for another and keeps its bindings and settings. One entry: there are no others.
+// The type that stands for its family in the menu "Add a control".
+const std::string& family_of(const std::string& type, const ControlTypes& types);
+// What can be put for this one, itself included: its family, and models of the same kind and size. One entry: there are no others.
 std::vector<std::string> models_of(const std::string& type, const ControlTypes& types);
+// Keeps the bindings, the settings and, unless a panel gives its place, where the hand takes it. One that
+// still stands where it was added goes to the usual place of the new model.
+void put_model(Placement& control, const std::string& type, const ControlTypes& types);
 void remove_control(Profile& profile, int which);  // with its bindings and those of others that depend on it
 int dependents(const Profile& profile, const std::string& id);  // bindings of other controls that depend on this one
 // Instead of what the channel had under the same condition; "": none.

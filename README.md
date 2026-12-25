@@ -78,7 +78,7 @@ This is what the input capture from "Installation" is for.
 
 ### Floor joystick
 
-"Add a control" → "Floor joystick": a long stick between the knees, as in an F/A-18. It leans with the movement of the whole hand, not the wrist: the grip stays under your palm, the stop is about 11 cm to the side. Yaw is the twist of the wrist, with a wide dead zone, because a hand turns a little by itself when it moves sideways. If you do not want it, leave `twist` unbound.
+"Add a control" → "Joystick", then "Properties" → "Model" → "from the floor": a long stick between the knees, as in an F/A-18. It leans with the movement of the whole hand, not the wrist: the grip stays under your palm, the stop is about 11 cm to the side. Yaw is the twist of the wrist, with a wide dead zone, because a hand turns a little by itself when it moves sideways. If you do not want it, leave `twist` unbound.
 
 "Properties" → "Lean with" changes this for both joysticks: wrist or whole hand (`"lean": "wrist"` or `"hand"`). Set the height for your chair with "Height from the eyes" on the page of the control.
 
@@ -148,7 +148,7 @@ In the profile: `"params": {"response": {"x": {"deadzone": 0.06, "curve": 1.5, "
 
 ### Detents
 
-There are two **throttles**: one with an upright grip and "Throttle, hand on top", on which the hand lies with the palm down. They work alike. "Properties" of a throttle puts one for the other; its place, settings and bindings stay.
+The **throttle** comes in two models, "Properties" → "Model": with an upright grip, or with the hand on top, palm down. They work alike; its place, settings and bindings stay.
 
 A **throttle** has two modes, "Properties" → "Mode":
 
@@ -257,6 +257,7 @@ Copy `assets\lang\ru.json` under the code of the language, `de.json` for example
 2. Replace `model.glb` with a model from Blender: metres, +Y up, -Z away from the pilot, origin at the centre of the base. Name the moving part `handle`; the rest as you like.
 3. In `control.json` adjust:
    - `name`: the name in the menu, in English; translations are in `assets\lang`;
+   - `variant`: with `"variant_of": "stick_basic"` it is offered as one more model in the "Properties" of the joystick, under this short name; delete both lines for an entry of its own in "Add a control";
    - `bounds`: a sphere that the model fits into in any position, otherwise it is cut off;
    - `pivot`: the point around which the handle swings; for a throttle `travel` is the vector of its travel;
    - `grip`: where a hand takes hold and from how far;

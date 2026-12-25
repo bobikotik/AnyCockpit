@@ -102,11 +102,19 @@ void Editor::settings_page() {
     int row = kFirstRow;
     if (const auto models = models_of(p.type, cockpit_.types()); models.size() > 1) {
         std::vector<Entry> entries;
-        for (const std::string& id : models)
-            entries.push_back({tr(cockpit_.types().at(id).name), [this, n, id] { change([&](Profile& q) { q.controls[n].type = id; }); }, id == p.type});
-        const int rows = static_cast<int>(models.size() + 1) / 2;
-        add_list(menu_, entries, 2, row, rows);
-        row += rows;
+        for (const std::string& id : models) {
+            const ControlType& t = cockpit_.types().at(id);
+            entries.push_back({tr(t.variant.empty() ? t.name : t.variant), [this, n, id] { change([&](Profile& q) { put_model(q.controls[n], id, cockpit_.types()); }); }, id == p.type});
+        }
+        if (entries.size() == 2) {
+            menu_.text(row, 0, 4, tr("Model"));
+            for (size_t i = 0; i < 2; ++i) menu_.button(row, 4 + 4 * static_cast<float>(i), 8 + 4 * static_cast<float>(i), entries[i].text, entries[i].action, entries[i].active);
+            ++row;
+        } else {
+            const int rows = static_cast<int>(models.size() + 1) / 2;
+            add_list(menu_, entries, 2, row, rows);
+            row += rows;
+        }
     }
     for (const Setting& s : behavior(type.behavior).settings) {
         if (!s.needs_key.empty() && params.value(s.needs_key, "") != s.needs_value) continue;

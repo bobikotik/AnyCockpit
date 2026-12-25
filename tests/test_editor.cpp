@@ -348,7 +348,7 @@ TEST_CASE("one throttle is put for the other and keeps its place, settings and b
     r.tap("one-sided");
     const Placement before = r.control("throttle");
     const size_t bindings = r.editor->profile().bindings.size();
-    r.tap("Throttle, hand on top");
+    r.tap("hand on top");
     CHECK(r.control("throttle").type == "throttle_flat");
     CHECK(r.control("throttle").pose == before.pose);
     CHECK(r.control("throttle").params == before.params);
@@ -358,8 +358,38 @@ TEST_CASE("one throttle is put for the other and keeps its place, settings and b
     CHECK(r.control("throttle").type == "throttle_basic");
 
     const auto types = load_control_types(kRoot / "assets/controls");
-    CHECK(models_of("stick_basic", types).size() == 1);  // the other one stands on the floor
+    CHECK(models_of("stick_basic", types) == std::vector<std::string>{"stick_basic", "stick_center"});
+    CHECK(models_of("stick_center", types).size() == 2);
+    CHECK(family_of("stick_center", types) == "stick_basic");
     CHECK(models_of("keyboard_basic", types).size() == 1);
+}
+
+TEST_CASE("a joystick becomes one from the floor and the hand finds it in the same place") {
+    Rig r;
+    r.tap("Control");
+    r.tap("Joystick stick");
+    r.tap("Properties");
+    const auto grip = [&] {
+        for (const auto& i : r.cockpit->instances())
+            if (i.id == "stick") return i.pose.apply(i.control->grip().center);
+        return Vec3{};
+    };
+    const Vec3 before = grip();
+    r.tap("from the floor");
+    CHECK(r.control("stick").type == "stick_center");
+    CHECK(length(grip() - before) < 0.001f);
+    r.tap("on the desk");
+    CHECK(r.control("stick").type == "stick_basic");
+    CHECK(length(grip() - before) < 0.001f);
+
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    CHECK(r.shows("Joystick"));
+    CHECK(r.shows("Throttle"));
+    CHECK_FALSE(r.shows("Floor joystick"));  // one entry for both
+    CHECK_FALSE(r.shows("Throttle, hand on top"));
+    CHECK(r.shows("Slider"));
+    CHECK(r.shows("Keyboard"));
 }
 
 TEST_CASE("a new profile looks like the one before it") {
@@ -819,7 +849,12 @@ TEST_CASE("a floor stick is put on the floor") {
     Rig r;
     r.tap("Profile");
     r.tap("New, empty");
-    r.tap("Floor joystick");
+    r.tap("Joystick");
+    const Pose desk = r.control("stick").pose;
+    r.tap("Properties");
+    r.tap("on the desk");
+    CHECK(r.control("stick").pose == desk);
+    r.tap("from the floor");
     const Placement& p = r.editor->profile().controls.at(0);
     CHECK(p.id == "stick");
     CHECK(p.pose.p.y < -0.8f);

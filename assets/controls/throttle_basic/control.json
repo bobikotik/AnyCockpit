@@ -1,5 +1,6 @@
 {
   "name": "Throttle",
+  "variant": "upright grip",
   "behavior": "lever",
   "bounds": {"center": [0, 0.08, 0], "radius": 0.22},
   "cells": [3, 5],

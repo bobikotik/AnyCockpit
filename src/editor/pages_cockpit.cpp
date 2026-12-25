@@ -72,15 +72,13 @@ void Editor::add_page() {
     std::vector<Group> all{{tr("Sticks and wheels"), {}}, {tr("For panels"), {}}, {tr("Panels and keys"), {}}};  // Behavior::Shelf
     for (const Behavior& b : behaviors())
         for (const auto& [id, type] : cockpit_.types()) {
-            if (type.behavior != b.name || (!filling_.empty() && is_grid(type))) continue;
+            if (type.behavior != b.name || (!filling_.empty() && is_grid(type)) || family_of(id, cockpit_.types()) != id) continue;
             const Cells size = type.cells;
             const std::string cells = filling_.empty() || size.columns * size.rows == 1 ? "" : " " + std::to_string(size.columns) + "×" + std::to_string(size.rows);
             all[static_cast<size_t>(b.shelf)].entries.push_back({tr(type.name) + cells,
                 filling_.empty() || has_room(profile_, filling_, type, cockpit_.types()) ? Menu::Action([this, id = id] { add_control(id, filling_); }) : nullptr});
         }
-    // What does not fit at once comes last: on a panel the sticks, otherwise what goes on one.
-    if (filling_.empty()) std::swap(all[1], all[2]);
-    else std::rotate(all.begin(), all.begin() + 1, all.end());
+    if (!filling_.empty()) std::rotate(all.begin(), all.begin() + 1, all.end());  // the sticks last
     add_groups(menu_, all, kFirstRow, kRows);
 }
 
