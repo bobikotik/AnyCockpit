@@ -1,0 +1,26 @@
+name: Build and tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the tests
+        shell: cmd
+        run: build.bat
+      - name: Check the profiles
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force profiles | Out-Null
+          Copy-Item templates/*.json, examples/*/*.json profiles
+          foreach ($p in Get-ChildItem profiles/*.json) {
+            $p.BaseName
+            build/bin/AnyCockpit-cli.exe --check $p.BaseName
+            if ($LASTEXITCODE) { exit 1 }
+          }

@@ -25,10 +25,12 @@ New-Item -ItemType Directory "$out\licenses" | Out-Null
 foreach ($library in Get-ChildItem "$root\third_party" -Directory) {
     Copy-Item (Get-ChildItem $library.FullName -Filter 'LICENSE*')[0].FullName "$out\licenses\$($library.Name).txt"
 }
-foreach ($needed in 'assets\controls', 'assets\input\actions.json', 'templates\hotas.json', 'LICENSE', 'assets\lang\ru.json', 'README.ru.md', 'tools\setup_vjoy.ps1', 'README.md', 'docs\window.png') {
+foreach ($needed in 'assets\controls', 'assets\input\actions.json', 'templates\hotas.json', 'LICENSE', 'assets\lang\ru.json', 'README.ru.md', 'tools\setup_vjoy.ps1', 'README.md', 'docs\MANUAL.md', 'docs\MANUAL.ru.md', 'docs\window.png') {
     if (-not (Test-Path "$out\$needed")) { throw "$needed is missing" }
 }
 # To read the crash dumps of this very build with. Not for players: keep it.
 Compress-Archive "$bin\AnyCockpit.pdb", "$bin\AnyCockpit-cli.pdb", "$bin\AnyCockpit.exe", "$bin\AnyCockpit-cli.exe" "$release\$name-symbols.zip"
-Compress-Archive $out "$release\$name.zip"
+# Not Compress-Archive: it writes paths with backslashes, which some programs unpack wrongly.
+& "$env:SystemRoot\System32\tar.exe" -a -c -f "$release\$name.zip" -C $release $name
+if ($LASTEXITCODE) { throw 'tar failed' }
 Get-Item "$release\$name.zip" | Select-Object FullName, Length | Format-List
