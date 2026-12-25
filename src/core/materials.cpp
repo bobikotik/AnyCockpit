@@ -29,6 +29,19 @@ bool Material::light() const {
     return body != parts.end() && 0.21f * body->second.color.x + 0.72f * body->second.color.y + 0.07f * body->second.color.z > 0.2f;
 }
 
+Material painted(Material m, const Paint& paint) {
+    const Coat body = m.parts.count("body") ? m.parts.at("body") : Coat{{0.055f, 0.06f, 0.07f}, Surface::Metal};
+    if (paint.main) m.parts["body"] = {*paint.main, body.surface};
+    if (paint.second) m.parts["grip"] = {*paint.second, m.parts.count("grip") ? m.parts.at("grip").surface : body.surface};
+    return m;
+}
+
+Vec3 color_of(const Material& m, bool second) {
+    if (const auto grip = m.parts.find("grip"); second && grip != m.parts.end()) return grip->second.color;
+    const auto body = m.parts.find("body");
+    return body != m.parts.end() ? body->second.color : Vec3{0.055f, 0.06f, 0.07f};
+}
+
 Coat coat_of(const Material& material, const std::string& node, Vec3 color) {
     const float high = strongest(color), low = std::min({color.x, color.y, color.z});
     if (high - low >= 0.1f) return {color};

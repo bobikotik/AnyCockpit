@@ -205,6 +205,7 @@ void Editor::pin(const Pose& pose) {
 void Editor::show(int page) {
     if (cockpit_.selected() < 0) cockpit_.select(1);
     if (page_ != static_cast<Page>(page)) go(static_cast<Page>(page));
+    if (page_ == Page::Colors && profile_.style == Style::Metal) open_colors(Tint::Controls);
     if (((page_ >= Page::Channel && page_ <= Page::Xbox) || page_ == Page::When) && channel_.empty() && selected()) channel_ = selected()->id + ".trigger";
 }
 

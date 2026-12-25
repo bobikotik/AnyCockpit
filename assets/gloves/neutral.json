@@ -1,6 +1,8 @@
 {
   "name": "Neutral",
   // Zones: back (everything else), palm, fingertips, cuff, strap, hand_plate, knuckles, finger_plates, lines.
+  // dye: which of the two colours of the profile a zone can take: main, second or none. Normally main for back and cuff,
+  // second for strap, knuckles and plates.
   // color: red, green, blue, 0..1, linear. finish: fabric, leather, hard, or light (the colour of the profile). raise_mm: 0..5.
   "zones": {
     "back": {"color": [0.075, 0.08, 0.088]},

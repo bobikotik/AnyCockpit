@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -25,8 +26,8 @@ public:
     bool reveal = true;  // faded controls show up near a free hand
     Wrist watch = Wrist::None;
     std::string time, flown;  // shown on it
-    void wear(const std::string& glove);  // an unknown one: the default
-    void make_of(const std::string& material);  // likewise; seen only in metal
+    void wear(const std::string& glove, const Paint& paint = {});  // an unknown one: the default
+    void make_of(const std::string& material, const Paint& paint = {});  // likewise; seen only in metal
     std::vector<ScenePanel> build(const Cockpit& cockpit, const IVrBackend& vr);
 
 private:
@@ -41,6 +42,7 @@ private:
     struct Dressed {
         HandMesh mesh;
         int id = -1, watch = -1;
+        Paint paint;
         Pose face;  // of the watch, relative to the wrist
     };
     struct HandModel {
@@ -64,8 +66,9 @@ private:
     HandModel hands_[2];
     std::vector<Glove> gloves_;
     std::vector<Material> materials_;
-    const Material* material_ = nullptr;
-    std::string worn_;
+    std::optional<Material> material_;  // with the colours of the player
+    std::string worn_, wanted_;
+    Paint glove_paint_, material_paint_;
     bool painted_ = false;  // the glove has colours of its own
     int block_ = 0;  // shape for blocks of controls that bring none
     std::vector<float> glow_, shown_;  // by instance: light and opacity

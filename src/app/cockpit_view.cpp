@@ -48,12 +48,12 @@ CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, Control
     make_of(kDefaultMaterial);
 }
 
-void CockpitView::make_of(const std::string& id) {
-    if (materials_.empty() || (material_ && material_->id == id)) return;
+void CockpitView::make_of(const std::string& id, const Paint& paint) {
+    if (materials_.empty() || (material_ && wanted_ == id && material_paint_ == paint)) return;
+    wanted_ = id;
+    material_paint_ = paint;
     const auto found = std::find_if(materials_.begin(), materials_.end(), [&](const Material& m) { return m.id == id; });
-    const Material* wanted = found == materials_.end() ? &materials_.front() : &*found;
-    if (wanted == material_) return;
-    material_ = wanted;
+    material_ = painted(found == materials_.end() ? materials_.front() : *found, paint);
     for (auto& [type, pieces] : models_)
         for (Piece& p : pieces) p.coat = coat_of(*material_, p.node, {p.color.r, p.color.g, p.color.b});
 }
@@ -64,20 +64,23 @@ void CockpitView::paint(Item& item, const Coat& coat) const {
     item.surface = coat.surface;
 }
 
-void CockpitView::wear(const std::string& name) {
-    if (name == worn_ || gloves_.empty()) return;
+void CockpitView::wear(const std::string& name, const Paint& paint) {
+    if ((name == worn_ && paint == glove_paint_) || gloves_.empty()) return;
+    const bool other = name != worn_;
     worn_ = name;
+    glove_paint_ = paint;
     auto glove = std::find_if(gloves_.begin(), gloves_.end(), [&](const Glove& g) { return g.id == name; });
     if (glove == gloves_.end()) {
-        logf("There are no gloves '%s'", name.c_str());
+        if (other) logf("There are no gloves '%s'", name.c_str());
         glove = gloves_.begin();
     }
     painted_ = !glove->zones.empty();
     for (HandModel& h : hands_) {
         if (h.bare.points.empty()) continue;
         const auto [it, fresh] = h.gloves.try_emplace(glove->id);
+        // The same zones in other colours have the same vertices, so the mesh on the GPU stays: it is filled again every frame.
+        if (fresh || it->second.paint != paint) it->second.mesh = dress(h.bare, painted(*glove, paint)), it->second.paint = paint;
         if (fresh) {
-            it->second.mesh = dress(h.bare, *glove);
             it->second.id = renderer_.add_mesh(it->second.mesh.pose({}), it->second.mesh.indices, false);
             const Wristwatch w = make_wristwatch(it->second.mesh, &h == &hands_[1], painted_);
             if (!w.indices.empty()) it->second.watch = renderer_.add_mesh(w.vertices, w.indices, !painted_);
@@ -192,7 +195,7 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
     for (const Label& l : d.labels) {
         const int mesh = text_.mesh(l.text);
         const float wide = l.fit > 0 ? text_.width(l.text) * l.height : 0, height = wide > l.fit ? l.height * l.fit / wide : l.height;
-        if (mesh > 0) items.push_back({world * translation(l.at), {height, 1, height}, (l.on_light ? renderer_.style == Style::Hologram : dark_letters) ? Color{0.02f, 0.02f, 0.02f, 1} : Color{0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
+        if (mesh > 0) items.push_back({world * translation(l.at), {height, 1, height}, (l.on_bright || (l.on_light ? renderer_.style == Style::Hologram : dark_letters && !l.in_air)) ? Color{0.02f, 0.02f, 0.02f, 1} : Color{0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
     }
 }
 

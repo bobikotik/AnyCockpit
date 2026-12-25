@@ -134,6 +134,22 @@ Wrist parse_wrist(const std::string& s) {
     return s == "left" ? Wrist::Left : s == "right" ? Wrist::Right : Wrist::None;
 }
 
+namespace {
+Paint parse_paint(const json& j, const char* field) {
+    Paint p;
+    const auto given = j.find(field);
+    if (given == j.end()) return p;
+    for (const auto& [name, to] : {std::pair{"main", &p.main}, std::pair{"second", &p.second}}) {
+        if (!given->contains(name)) continue;
+        const Vec3 c = vec3(given->at(name));
+        const auto [low, high] = std::minmax({c.x, c.y, c.z});
+        if (!(low >= 0 && high <= 1)) throw std::runtime_error(std::string(field) + ": a colour is three numbers 0..1");
+        *to = c;
+    }
+    return p;
+}
+}  // namespace
+
 Profile parse_profile(const json& j, const std::map<std::string, ControlType>& types) {
     const int version = j.at("version").get<int>();
     if (version != Profile::kVersion) throw std::runtime_error("profile version " + std::to_string(version) + " is not supported");
@@ -149,7 +165,9 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
     if (style != "hologram" && style != "metal") throw std::runtime_error("style must be \"hologram\" or \"metal\"");
     p.style = style == "metal" ? Style::Metal : Style::Hologram;
     p.material = j.value("material", p.material);
+    p.material_paint = parse_paint(j, "material_colors");
     p.gloves = j.value("gloves", p.gloves);
+    p.glove_paint = parse_paint(j, "glove_colors");
     p.watch = parse_wrist(j.value("watch", "off"));
     if (j.contains("color")) p.color = vec3(j["color"]);
     const auto [low, high] = std::minmax({p.color.x, p.color.y, p.color.z});
@@ -187,13 +205,20 @@ std::string to_text(const Profile& p) {
         for (const float v : values) s += (s.size() > 1 ? ", " : "") + json(std::round(v * digits) / digits + 0.0).dump();
         return s + "]";
     };
+    const auto paint = [&](const char* field, const Paint& given) {
+        if (given == Paint{}) return std::string();
+        std::string t;
+        for (const auto& [name, c] : {std::pair{"main", given.main}, std::pair{"second", given.second}})
+            if (c) t += (t.empty() ? "\"" : ", \"") + std::string(name) + "\": " + list({c->x, c->y, c->z}, 1e4);
+        return std::string("  \"") + field + "\": {" + t + "},\n";
+    };
     std::string s = "{\n  \"version\": " + std::to_string(Profile::kVersion) + ",\n  \"name\": " + json(p.name).dump() + ",\n";
     if (!p.games.empty()) s += "  \"games\": " + json(p.games).dump() + ",  // loaded when one of these runs\n";
     s += "  \"haptics\": " + number(p.haptics).dump() + ",  // strength of the vibration: 0 off .. 2\n";
     s += "  \"sound\": " + number(p.sound).dump() + ",  // volume of the clicks: 0 off .. 1\n";
     s += std::string("  \"style\": ") + (p.style == Style::Metal ? "\"metal\"" : "\"hologram\"") + ",  // hologram or metal\n";
-    s += "  \"material\": " + json(p.material).dump() + ",  // of the controls in metal: a file of assets/materials\n";
-    s += "  \"gloves\": " + json(p.gloves).dump() + ",  // the hands: a file of assets/gloves, or plain: like the controls\n";
+    s += "  \"material\": " + json(p.material).dump() + ",  // of the controls in metal: a file of assets/materials\n" + paint("material_colors", p.material_paint);
+    s += "  \"gloves\": " + json(p.gloves).dump() + ",  // the hands: a file of assets/gloves, or plain: like the controls\n" + paint("glove_colors", p.glove_paint);
     s += std::string("  \"watch\": ") + (p.watch == Wrist::Left ? "\"left\"" : p.watch == Wrist::Right ? "\"right\"" : "\"off\"") + ",  // on the wrist: off, left or right\n";
     s += "  \"color\": " + list({p.color.x, p.color.y, p.color.z}, 1e2) + ",  // of the light: red, green, blue, 0 .. 1\n";
     s += "  \"opacity\": " + number(p.opacity).dump() + ",  // of the controls: 0 invisible .. 1\n";

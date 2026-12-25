@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "core/style.h"
 
 namespace anycockpit {
 
@@ -28,6 +29,11 @@ struct Material {
 
 constexpr const char* kDefaultMaterial = "steel";
 extern const std::vector<std::string> kMaterialParts;
+
+// In other colours: the main one is that of the body, the second that of the grips.
+Material painted(Material material, const Paint& paint);
+// What it looks like now, whether the file says so or not.
+Vec3 color_of(const Material& material, bool second);
 
 // The coat of a piece of a model: `node` and `color` are those in the file.
 Coat coat_of(const Material& material, const std::string& node, Vec3 color);

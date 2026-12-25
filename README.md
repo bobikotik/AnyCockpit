@@ -191,9 +191,11 @@ In the profile these are the fields `"panel": "grid", "slot": [column, row]` of 
 
 ### Look
 
-There are two styles, switched on the fly on the tab "Look": **hologram**, a dark base with glowing edges, and **solid**, whose edges light up near a hand. A solid cockpit has a material, chosen in the same place: steel, aluminium, carbon, olive, desert, wood and brass, white, racing.
+There are two styles, switched on the fly on the tab "Look" → "Controls": **hologram**, a dark base with glowing edges, and **solid**, whose edges light up near a hand. A solid cockpit has a material, chosen in the same place: steel, aluminium, carbon, olive, desert, wood and brass, white, racing.
 
 ![Materials](docs/materials.png)
+
+"Main colour" and "Colour of the handles" on the same page paint the material in twelve ready colours or any other, by hue and brightness; the finish stays. "Original colour" takes the paint off. In the profile: `"material_colors": {"main": [0.6, 0.6, 0.6], "second": [0.45, 0.02, 0.015]}`. Another material comes in its own colours. A hologram has only the colour of the light.
 
 A material of your own is one file, without building anything: copy `assets\materials\steel.json` and change it. The name of the file is the value of `material` in the profile. It gives a `color` and a `finish` (`metal`, `brushed`, `paint`, `rubber`, `carbon`, `wood`, `leather`) to the `body`, the `grip`, the mechanical `parts`, the `trim` and the dark `inset`.
 
@@ -203,11 +205,13 @@ A material of your own is one file, without building anything: copy `assets\mate
 
 "Gloves" on the tab "Look" dresses the hands, whatever the style: neutral ones for any cockpit, a pilot's, tactical ones with hard knuckles, a spacesuit whose lines shine in the colour of the profile, or bare hands that look like the controls. They are kept in the profile too (`gloves`).
 
-A glove of your own is one file, without building anything: copy `assets\gloves\neutral.json` and change it. The name of the file is the value of `gloves`. Every zone of the hand has a `color`, a `finish` (`fabric`, `leather`, `hard`, `light`) and may stand out as a plate (`raise_mm`); the zones are listed in the file, and those you leave out are not there. The shape of the hand comes from SteamVR.
+They have a main and a second colour as well (`glove_colors`): the fabric, and what stands out on it.
 
-In the same place you can put a watch on the left or the right wrist (`watch` in the profile: `off`, `left`, `right`). It shows the time and, below, how long the cockpit has been running. Turn the back of the hand to you to read it.
+A glove of your own is one file, without building anything: copy `assets\gloves\neutral.json` and change it. The name of the file is the value of `gloves`. Every zone of the hand has a `color`, a `finish` (`fabric`, `leather`, `hard`, `light`) and may stand out as a plate (`raise_mm`); `dye` says which of the two colours it takes (`main`, `second`, `none`); the zones are listed in the file, and those you leave out are not there. The shape of the hand comes from SteamVR.
 
-Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 50 % only the dark base of the hologram fades, beyond that the glowing lines do too; metal fades as a whole. Invisible controls still work and do not cover the cockpit of the game: you can put them right on the levers drawn in it. When a free hand reaches for them they show up (`reveal`, turned off in the same place). With the menu open and while arranging, everything is visible.
+On the tab "Look" you can put a watch on the left or the right wrist (`watch` in the profile: `off`, `left`, `right`). It shows the time and, below, how long the cockpit has been running. Turn the back of the hand to you to read it.
+
+Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 50 % only the dark base of the hologram fades, beyond that the glowing lines do too; metal fades as a whole. Invisible controls still work and do not cover the cockpit of the game: you can put them right on the levers drawn in it. When a free hand reaches for them they show up (`reveal`, turned off on the same page). With the menu open and while arranging, everything is visible.
 
 ### Profiles and games
 

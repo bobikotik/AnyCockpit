@@ -198,7 +198,7 @@ private:
         for (const Material& m : engine_.looks().materials) {
             const bool chosen = metal && m.id == now_.look.material;
             if (chosen) style = tr(m.name);
-            styles.push_back({tr(m.name), [this, id = m.id] { adjust([id](Profile& p) { p.style = Style::Metal, p.material = id; }); }, chosen});
+            styles.push_back({tr(m.name), [this, id = m.id] { adjust([id](Profile& p) { p.use_material(id); }); }, chosen});
         }
         const float field = x + 144, w = kColumn - 160;
         ui.text({x + 16, y, 126, 30}, tr("Style"));
@@ -209,7 +209,7 @@ private:
         for (const Glove& g : engine_.looks().gloves) {
             const bool chosen = g.id == now_.look.gloves;
             if (chosen) worn = tr(g.name);
-            gloves.push_back({tr(g.name), [this, id = g.id] { adjust([id](Profile& p) { p.gloves = id; }); }, chosen});
+            gloves.push_back({tr(g.name), [this, id = g.id] { adjust([id](Profile& p) { p.use_gloves(id); }); }, chosen});
         }
         ui.text({x + 16, y, 126, 30}, tr("Gloves"));
         ui.choice("gloves", {field, y, w, 30}, worn, std::move(gloves));

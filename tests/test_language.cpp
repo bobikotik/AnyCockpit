@@ -50,6 +50,7 @@ std::set<std::string> all_texts() {
     std::vector<std::string> problems;
     for (const Material& m : load_materials(kRoot / "assets/materials", problems)) found.insert(m.name);
     for (const NamedColor& c : kColors) found.insert(c.name);
+    for (const NamedColor& c : kCovers) found.insert(c.name);
     return found;
 }
 

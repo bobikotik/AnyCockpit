@@ -56,7 +56,9 @@ void Editor::profiles_page() {
             empty.sound = profile_.sound;
             empty.style = profile_.style;
             empty.material = profile_.material;
+            empty.material_paint = profile_.material_paint;
             empty.gloves = profile_.gloves;
+            empty.glove_paint = profile_.glove_paint;
             empty.watch = profile_.watch;
             empty.color = profile_.color;
             empty.opacity = profile_.opacity;

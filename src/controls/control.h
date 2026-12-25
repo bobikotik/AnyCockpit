@@ -64,6 +64,8 @@ struct Label {
     float height = 0.01f;
     float fit = 0;  // shrunk to this width; 0: any
     bool on_light = false;  // dark, to be read on an active block
+    bool on_bright = false;  // dark, whatever the style
+    bool in_air = false;    // nothing is behind it: always bright
 };
 constexpr float kLabelFit = 0.047f;  // of a control that takes one cell of a panel
 struct Block {

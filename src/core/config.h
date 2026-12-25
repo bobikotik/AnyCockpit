@@ -7,6 +7,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/channels.h"
@@ -62,13 +63,24 @@ struct Profile {
     float sound = 0.3f;  // volume of the clicks, 0 turns them off
     Style style = Style::Hologram;
     std::string material = "steel";  // id of a Material: what the controls are made of in metal
+    Paint material_paint;
     std::string gloves = "neutral";  // id of a Glove
+    Paint glove_paint;
     Wrist watch = Wrist::None;
     Vec3 color{1.0f, 0.36f, 0.05f};  // of the light: linear RGB, 0..1
     float opacity = 0.86f;  // of the controls: down to 0.5 only the dark backing fades, then the lines too; metal fades evenly; 0: invisible
     bool reveal = true;  // faded controls show up while a free hand is near
     std::vector<Placement> controls;
     std::vector<Binding> bindings;
+
+    // Another material or glove comes in its own colours.
+    void use_material(const std::string& id) {
+        style = Style::Metal;
+        if (std::exchange(material, id) != id) material_paint = {};
+    }
+    void use_gloves(const std::string& id) {
+        if (std::exchange(gloves, id) != id) glove_paint = {};
+    }
 };
 
 // All throw std::runtime_error with a message naming the file or the field.

@@ -59,7 +59,7 @@ void Menu::button(int row, float from, float to, const std::string& text, Action
         names_.push_back(text);
         shown_.blocks.push_back({{p.center.x, -0.001f, p.center.z}, {p.half_x, 0.001f, p.half_z}, color.value_or(Vec3{0.06f, 0.065f, 0.075f}), index, active});
     }
-    shown_.labels.push_back({text, {p.center.x, 0.0006f, p.center.z}, kText, p.half_x * 2 - 0.003f, active || (color && dot(*color, {0.21f, 0.72f, 0.07f}) > 0.6f)});
+    shown_.labels.push_back({text, {p.center.x, 0.0006f, p.center.z}, kText, p.half_x * 2 - 0.003f, active, color && dot(*color, {0.21f, 0.72f, 0.07f}) > 0.6f});
 }
 
 int Menu::scrollbar(int row, int rows, int total) {

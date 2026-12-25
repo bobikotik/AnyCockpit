@@ -5,6 +5,7 @@
 #include <array>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,7 +20,8 @@
 namespace anycockpit {
 
 struct NamedColor { const char* name; Vec3 color; };
-extern const std::array<NamedColor, 8> kColors;  // offered for the light
+extern const std::array<NamedColor, 8> kColors;    // offered for the light
+extern const std::array<NamedColor, 12> kCovers;  // for controls and gloves
 
 class Editor {
 public:
@@ -106,6 +108,12 @@ private:
     void colors_page();
     void gloves_page();
     void materials_page();
+    // One of the colours that can be chosen on the page with the colours.
+    enum class Tint { Light, Controls, Grips, Glove, GloveSecond };
+    void open_colors(Tint tint);
+    void cover_page();  // for all but the light
+    std::optional<Vec3>& chosen(Profile& p) const;
+    Vec3 cover_color() const;  // now
 
     void add_control(const std::string& type, const std::string& panel = "");  // or into a cell of the panel
     void copy_control();
@@ -154,6 +162,8 @@ private:
     Menu::Action back_;
     float status_left_ = 0;
     bool unsaved_ = false, recentre_ = false, snap_ = true;
+    Tint tint_ = Tint::Light;
+    Page colors_from_ = Page::Look;
     int button_device_ = 1, button_number_ = 1;
     bool modifiers_[3] = {};  // Ctrl, Shift, Alt
     bool only_this_ = false;

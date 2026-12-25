@@ -106,8 +106,10 @@ void Flight::dress() {
     sound_.set_volume(profile.sound);
     renderer_.style = options_.style.empty() ? profile.style : options_.style == "metal" ? Style::Metal : Style::Hologram;
     renderer_.light = {profile.color.x, profile.color.y, profile.color.z, 1};
-    view_.wear(options_.gloves.empty() ? profile.gloves : options_.gloves);
-    view_.make_of(options_.material.empty() ? profile.material : options_.material);
+    if (options_.gloves.empty()) view_.wear(profile.gloves, profile.glove_paint);
+    else view_.wear(options_.gloves);
+    if (options_.material.empty()) view_.make_of(profile.material, profile.material_paint);
+    else view_.make_of(options_.material);
     view_.watch = options_.watch.empty() ? profile.watch : parse_wrist(options_.watch);
     view_.opacity = options_.picture.empty() ? profile.opacity : 1.0f;  // there it has to be seen
     view_.reveal = profile.reveal;

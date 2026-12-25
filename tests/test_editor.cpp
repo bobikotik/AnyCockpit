@@ -904,6 +904,7 @@ TEST_CASE("the colour of the hologram") {
 TEST_CASE("transparency") {
     Rig r;
     r.tap("Look");
+    r.tap("Controls: Hologram");
     CHECK(r.shows("14%"));
     r.tap("+");  // the first one on the page
     CHECK(r.editor->profile().opacity == Approx(0.8f));
@@ -1205,7 +1206,7 @@ TEST_CASE("the style changes at once, is kept with the profile and can be undone
     r.editor->offer({}, materials());
     CHECK(r.editor->profile().style == Style::Hologram);
     r.tap("Look");
-    r.tap("Material");
+    r.tap("Controls: Hologram");
     CHECK(r.editor->profile().style == Style::Hologram);  // until one is chosen
     r.tap("Olive");
     CHECK(r.editor->profile().style == Style::Metal);
@@ -1224,18 +1225,88 @@ TEST_CASE("gloves are chosen in the menu and kept with the profile") {
     r.editor->offer(load_gloves(kRoot / "assets/gloves"), materials());
     CHECK(r.editor->profile().gloves == kDefaultGlove);
     r.tap("Look");
-    r.tap("Gloves and watch");
+    r.tap("Gloves: Neutral");
     CHECK(r.editor->menu().pad_of("Neutral") >= 0);
     r.tap("Pilot");
     CHECK(r.editor->profile().gloves == "flight");
     CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).gloves == "flight");
     r.tap("Like the controls");
     CHECK(r.editor->profile().gloves == "plain");
+    CHECK_FALSE(r.shows("Main colour"));
+    r.tap("← Back");
     CHECK(r.editor->profile().watch == Wrist::None);
     r.tap("On the left");
     CHECK(r.editor->profile().watch == Wrist::Left);
     CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).watch == Wrist::Left);
     CHECK_THROWS(parse_wrist("nose"));
+}
+
+TEST_CASE("own colours for controls and gloves") {
+    Rig r;
+    r.editor->offer(load_gloves(kRoot / "assets/gloves"), materials());
+    r.tap("Look");
+    r.tap("Controls: Hologram");
+    CHECK_FALSE(r.shows("Main colour"));  // a hologram only has its light
+    r.tap("Wood and brass");
+    r.tap("Colour of the handles");
+    CHECK(r.shows("17°"));  // of the wood
+    r.tap("Deep blue");
+    const Profile& p = r.editor->profile();
+    REQUIRE(p.material_paint.second);
+    CHECK_FALSE(p.material_paint.main);
+    CHECK(p.material_paint.second->z == Approx(0.42f));
+    r.tap("← Back");
+    r.tap("Main colour");
+    r.tap("Red");
+    r.tap("Original colour");
+    CHECK_FALSE(p.material_paint.main);
+    r.tap("Red");
+
+    const Profile again = parse_profile(nlohmann::json::parse(to_text(p), nullptr, true, true));
+    CHECK(length(*again.material_paint.main - *p.material_paint.main) < 0.001f);
+    CHECK(length(*again.material_paint.second - *p.material_paint.second) < 0.001f);
+    CHECK(again.glove_paint == Paint{});
+
+    r.tap("← Back");
+    r.tap("Olive");  // another material comes in its own colours
+    CHECK(p.material_paint == Paint{});
+    r.tap("Undo");
+    CHECK(p.material_paint.main);
+    r.tap("Hologram");
+    r.tap("Wood and brass");  // the same one keeps them
+    CHECK(p.material_paint.main);
+
+    r.tap("← Back");
+    r.tap("Gloves: Neutral");
+    r.tap("Second colour");
+    r.tap("Yellow");
+    CHECK(p.glove_paint.second);
+    r.tap("← Back");
+    r.tap("Spacesuit");
+    CHECK(p.glove_paint == Paint{});
+
+    auto j = read_json(kRoot / "tests/profiles/hotas.json");
+    j["glove_colors"] = {{"main", {0, 0, 2}}};
+    CHECK_THROWS(parse_profile(j));
+}
+
+TEST_CASE("paint reaches the right parts") {
+    const Material steel = materials().front();
+    const Material m = painted(steel, {Vec3{0.6f, 0.6f, 0.6f}, Vec3{0.4f, 0, 0}});
+    const Vec3 dark{0.055f, 0.06f, 0.07f};
+    CHECK(coat_of(m, "base", dark).color == Vec3{0.6f, 0.6f, 0.6f});
+    CHECK(coat_of(m, "handle", dark).color == Vec3{0.4f, 0, 0});
+    CHECK(coat_of(m, "handle", dark).surface == Surface::Metal);
+    CHECK(m.light());  // gets dark letters
+    CHECK_FALSE(steel.light());
+    for (const Glove& g : load_gloves(kRoot / "assets/gloves")) {
+        if (g.zones.empty()) continue;
+        CAPTURE(g.id);
+        const Glove now = painted(g, {Vec3{0, 0, 1}, Vec3{1, 0, 0}});
+        CHECK(color_of(now, false) == Vec3{0, 0, 1});
+        CHECK(color_of(now, true) == Vec3{1, 0, 0});
+        CHECK(painted(g, {}).zones.at("back").color == g.zones.at("back").color);
+    }
 }
 
 TEST_CASE("materials: files are read, those with mistakes are left out and named") {

@@ -30,7 +30,7 @@ public:
             return;
         }
         for (const float side : {-1.0f, 1.0f}) d.blocks.push_back({at + Vec3{side * (half + gap) / 2, 0, 0}, {(half - gap) / 2, 0.004f, 0.005f}, {0.5f, 0.5f, 0.5f}});
-        d.labels.push_back({label_, at + Vec3{0, 0.004f, 0}, 0.013f, gap * 2 - 0.004f});
+        d.labels.push_back({label_, at + Vec3{0, 0.004f, 0}, 0.013f, gap * 2 - 0.004f, false, false, true});
     }
 
 private:
