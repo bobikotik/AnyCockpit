@@ -160,6 +160,8 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
     p.games = j.value("games", std::vector<std::string>{});
     p.haptics = j.value("haptics", 1.0f);
     if (!(p.haptics >= 0 && p.haptics <= 2)) throw std::runtime_error("haptics must be 0..2");
+    p.game_vibration = j.value("game_vibration", 0.5f);
+    if (!(p.game_vibration >= 0 && p.game_vibration <= 1)) throw std::runtime_error("game_vibration must be 0..1");
     p.hide_both_controllers = j.value("hide_both_controllers", true);
     p.sound = j.value("sound", 0.3f);
     if (!(p.sound >= 0 && p.sound <= 1)) throw std::runtime_error("sound must be 0..1");
@@ -219,6 +221,7 @@ std::string to_text(const Profile& p) {
     std::string s = "{\n  \"version\": " + std::to_string(Profile::kVersion) + ",\n  \"name\": " + json(p.name).dump() + ",\n";
     if (!p.games.empty()) s += "  \"games\": " + json(p.games).dump() + ",  // loaded when one of these runs\n";
     s += "  \"haptics\": " + number(p.haptics).dump() + ",  // strength of the vibration: 0 off .. 2\n";
+    s += "  \"game_vibration\": " + number(p.game_vibration).dump() + ",  // of the game, only with the Xbox gamepad: 0 off .. 1\n";
     s += "  \"sound\": " + number(p.sound).dump() + ",  // volume of the clicks: 0 off .. 1\n";
     s += std::string("  \"style\": ") + (p.style == Style::Metal ? "\"metal\"" : "\"hologram\"") + ",  // hologram or metal\n";
     s += "  \"material\": " + json(p.material).dump() + ",  // of the controls in metal: a file of assets/materials\n" + paint("material_colors", p.material_paint);

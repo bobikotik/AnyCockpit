@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "core/haptics.h"
+
 namespace anycockpit {
 
 class IOutput {
@@ -15,6 +17,7 @@ public:
     // Address -> value, see core/channels.h. Called every frame with all bound addresses.
     virtual void apply(const std::map<std::string, float>& state) = 0;
     virtual void release_all() = 0;
+    virtual Rumble rumble() const { return {}; }  // what the game sends back now
 };
 
 std::vector<std::unique_ptr<IOutput>> make_outputs();

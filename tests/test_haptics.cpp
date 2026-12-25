@@ -238,6 +238,33 @@ TEST_CASE("a weak pulse does not cut a strong one") {
     CHECK(p.next(haptic::step(0.2f), 0.05f).strength > 0);
 }
 
+TEST_CASE("the vibration of the game goes on behind the pulses of the cockpit") {
+    HapticPlayer p;
+    const Haptic game = feel_of({0.8f, 0}, 0.5f);
+    CHECK(game.strength == doctest::Approx(0.4f));
+    CHECK(feel_of({0, 1}, 1).hz > feel_of({1, 0}, 1).hz);
+    CHECK(feel_of({}, 1).strength == 0);
+    // Without gaps, and not a new pulse every frame.
+    float left = 0;
+    int started = 0;
+    for (int i = 0; i < 90; ++i) {
+        left -= 0.011f;
+        const Haptic h = p.next({}, 0.011f, game);
+        if (h.strength > 0) left = h.seconds, ++started;
+        CHECK(left > 0);
+    }
+    CHECK(started < 45);
+    // Even a weak pulse of ours is felt at once, and to its end.
+    CHECK(p.next(haptic::step(0.2f), 0.011f, game).strength == 0.2f);
+    CHECK(p.next(haptic::kStop, 0.005f, game).strength == 1);
+    CHECK(p.next({}, 0.011f, game).strength == 0);
+    CHECK(p.next({}, 0.011f, game).strength == 0);
+    CHECK(p.next({}, 0.03f, game).strength == game.strength);
+    // A shot is not late.
+    CHECK(p.next({}, 0.005f, feel_of({1, 1}, 1)).strength == 1);
+    CHECK(p.next({}, 0.011f).strength == 0);
+}
+
 TEST_CASE("clicks are short and start and end in silence") {
     for (const Haptic& h : {haptic::kPress, haptic::kRelease, haptic::kStop, haptic::kGrab}) {
         const auto s = click_samples(h.tone);

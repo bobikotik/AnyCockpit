@@ -44,10 +44,18 @@ PilotOutput Pilot::frame(const PilotInput& in, float dt, const Outputs& outputs)
         bindings_version_ = editor_.bindings_version();
         for (const auto& output : outputs) output->release_all();
     }
+    Rumble game;
+    for (const auto& output : outputs) {
+        const Rumble r = output->rumble();
+        game = {std::max(game.heavy, r.heavy), std::max(game.light, r.light)};
+    }
     for (int i = 0; i < 2; ++i) {
         out.events[i] = cockpit_.take_haptic(i);
-        Haptic& v = out.vibration[i] = players_[i].next(out.events[i], dt);
-        v.strength = std::min(v.strength * editor_.profile().haptics, 1.0f);
+        Haptic own = out.events[i];
+        own.strength *= editor_.profile().haptics;
+        // Only through a control: an empty hand holds no gamepad.
+        Haptic& v = out.vibration[i] = players_[i].next(own, dt, cockpit_.held_by(i) >= 0 ? feel_of(game, editor_.profile().game_vibration) : Haptic{});
+        v.strength = std::min(v.strength, 1.0f);
         if (by_hand && v.strength < kRecentred.strength) v = kRecentred;
         out.hide[i] = cockpit_.hidden_from_game(i);
     }

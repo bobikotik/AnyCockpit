@@ -12,6 +12,7 @@
 #include <ViGEm/km/BusShared.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 
@@ -21,6 +22,16 @@
 namespace anycockpit {
 
 namespace {
+
+// The motors as the game set them last. Not in XboxOutput: the library calls from a thread of its own that may outlive it.
+std::atomic<unsigned> g_motors{0};  // heavy << 8 | light
+std::atomic<ULONGLONG> g_motors_at{0};
+constexpr ULONGLONG kForgetMs = 10000;  // a game that was closed or crashed never turns them off
+
+void CALLBACK on_vibration(PVIGEM_CLIENT, PVIGEM_TARGET, UCHAR heavy, UCHAR light, UCHAR, LPVOID) {
+    g_motors_at = GetTickCount64();
+    g_motors = static_cast<unsigned>(heavy) << 8 | light;
+}
 
 class XboxOutput final : public IOutput {
 public:
@@ -34,6 +45,7 @@ public:
             vigem_disconnect(client_);
             vigem_free(client_);
         }
+        g_motors = 0;
     }
     std::string scheme() const override { return "xbox"; }
 
@@ -50,6 +62,12 @@ public:
 
     void release_all() override {
         for (const auto& [id, pad] : pads_) send(id, {});
+    }
+
+    Rumble rumble() const override {
+        const unsigned motors = g_motors;
+        if (motors == 0 || GetTickCount64() - g_motors_at > kForgetMs) return {};
+        return {static_cast<float>(motors >> 8) / 255, static_cast<float>(motors & 0xFF) / 255};
     }
 
 private:
@@ -113,6 +131,7 @@ private:
             return nullptr;
         }
         logf("Xbox controller %d connected", id);
+        if (const auto n = vigem_target_x360_register_notification(client_, target, on_vibration, nullptr); !VIGEM_SUCCESS(n)) logf("Xbox: no vibration from the game (0x%08X)", n);
         return target;
     }
 

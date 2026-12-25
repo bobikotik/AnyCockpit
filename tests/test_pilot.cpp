@@ -14,10 +14,12 @@ constexpr float kDt = 1 / 72.0f;
 struct Recorder final : IOutput {  // what a game would get
     std::map<std::string, float>& state;
     int& released;
+    Rumble motors;
     Recorder(std::map<std::string, float>& s, int& r) : state(s), released(r) {}
     std::string scheme() const override { return "vjoy"; }
     void apply(const std::map<std::string, float>& s) override { state = s; }
     void release_all() override { state.clear(), ++released; }
+    Rumble rumble() const override { return motors; }
 };
 
 struct Rig {
@@ -90,6 +92,22 @@ TEST_CASE("pilot: vibration can be turned off, the sound stays") {
     const PilotOutput out = r.step();
     CHECK(out.events[1].strength > 0);
     CHECK(out.vibration[1].strength == 0);
+}
+
+TEST_CASE("pilot: the game shakes only the hand that holds a control") {
+    Rig r;
+    r.editor->adjust([](Profile& p) { p.haptics = 0; });  // its own strength
+    static_cast<Recorder&>(*r.outputs[0]).motors = {1, 0};
+    r.take(1, "stick");
+    float left = 0, right = 0;
+    for (int i = 0; i < 20; ++i) {
+        const PilotOutput out = r.step();
+        left = std::max(left, out.vibration[0].strength), right = std::max(right, out.vibration[1].strength);
+    }
+    CHECK(left == 0);
+    CHECK(right == Approx(0.5f));
+    r.editor->adjust([](Profile& p) { p.game_vibration = 0; });
+    for (int i = 0; i < 20; ++i) CHECK(r.step().vibration[1].strength == 0);
 }
 
 TEST_CASE("pilot: both thumbsticks held for a second recentre once") {

@@ -53,6 +53,7 @@ void Editor::profiles_page() {
             empty.name = name_of(file);
             if (!game_.empty()) empty.games = {game_};
             empty.haptics = profile_.haptics;
+            empty.game_vibration = profile_.game_vibration;
             empty.sound = profile_.sound;
             empty.style = profile_.style;
             empty.material = profile_.material;

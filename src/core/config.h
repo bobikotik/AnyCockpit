@@ -60,7 +60,8 @@ struct Profile {
     static constexpr int kVersion = 1;
     std::string name;
     std::vector<std::string> games;  // executables it is made for, e.g. "AceCombat8.exe": it is loaded when one of them runs
-    float haptics = 1;  // strength of all vibration, 0 turns it off
+    float haptics = 1;  // strength of the vibration of the controls, 0 turns it off
+    float game_vibration = 0.5f;  // of what the game sends to the Xbox gamepad, 0 turns it off
     bool hide_both_controllers = true;  // from the game while a control is held; false: only the hand that holds it
     float sound = 0.3f;  // volume of the clicks, 0 turns them off
     Style style = Style::Hologram;

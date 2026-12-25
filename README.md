@@ -200,6 +200,8 @@ There are two styles, switched on the fly on the tab "Look" → "Controls": **ho
 
 "Backlight" on the same page is for the night: the higher it is, the darker the controls and the gloves, while letters, marks and edges shine in the colour of the light and warning buttons in their own (`backlight` in the profile, 0 to 1). A hologram shines by itself and has no such setting.
 
+**Vibration of the game**, on the first page of Look when the profile has an Xbox gamepad: what the game sends to the gamepad is felt by the hand that holds a control. Clicks and stops of the cockpit break through it, so they stay clear. 0 turns it off. Games send nothing to a vJoy joystick this way.
+
 A material of your own is one file, without building anything: copy `assets\materials\steel.json` and change it. The name of the file is the value of `material` in the profile. It gives a `color` and a `finish` (`metal`, `brushed`, `paint`, `rubber`, `carbon`, `wood`, `leather`) to the `body`, the `grip`, the mechanical `parts`, the `trim` and the dark `inset`.
 
 "Colour of the light" has eight ready colours of the light and a smooth hue. Coloured buttons keep their own colour. Style, material and colour are kept in the profile (`style`, `material`, `color`), so every game can have its own.
@@ -232,7 +234,7 @@ Which profile belongs to which game, and the last profile, are kept in `user.jso
 
 ## Profile files
 
-- `profiles\hotas.json`: which controls there are, where (metres from the head: right, up, back) and what they are bound to. Another profile: `AnyCockpit.exe --profile name`. `"haptics"` is the strength of the vibration, from 0 (off) to 2, `"sound"` the volume of the clicks, from 0 to 1.
+- `profiles\hotas.json`: which controls there are, where (metres from the head: right, up, back) and what they are bound to. Another profile: `AnyCockpit.exe --profile name`. `"haptics"` is the strength of the vibration, from 0 (off) to 2, `"game_vibration"` that of the game (see Look), from 0 to 1, `"sound"` the volume of the clicks, from 0 to 1.
 - Look: `"style": "hologram"` or `"metal"`, with it `"material": "steel"` or another file of `assets\materials`. Controls light up as a hand comes near and are brightest while in use. `"gloves": "neutral"`, `"flight"`, `"tactical"`, `"suit"` or `"plain"` (like the controls). `"watch": "left"`, `"right"` or `"off"`.
 - Targets: `vjoy:1:axis:X` (X Y Z RX RY RZ SL0 SL1), `vjoy:1:button:5`, `key:LCtrl+G`, `key:Home, PageUp, PageUp` (one after the other), `xbox:1:axis:LX` (LX LY RX RY LT RT), `xbox:1:button:A`. `"invert": true` turns an axis round, `"part": "+"` or `"-"` takes only one half of it. `"when": "kind.pos_2"` lets it work only while that channel is on, so one switch can choose what another one does.
 

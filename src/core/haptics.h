@@ -73,19 +73,38 @@ private:
     bool caught_ = true;
 };
 
-// A new pulse replaces the running one, so a weak one must not cut a strong one short.
+// What a game asks of the two motors of a gamepad, 0..1.
+struct Rumble {
+    float heavy = 0, light = 0;
+};
+
+// The motors differ by how they feel: the heavy one growls, the light one buzzes.
+inline Haptic feel_of(Rumble r, float strength) {
+    const float both = r.heavy + r.light;
+    if (both <= 0) return {};
+    return {0.05f, 80 + 120 * r.light / both, std::min(std::max(r.heavy, 0.7f * r.light) * strength, 1.0f)};
+}
+
+// A new pulse replaces the running one, so a weak one must not cut a strong one short. What the game wants goes on behind:
+// a pulse of the cockpit always interrupts it, however weak, and it continues after that.
 class HapticPlayer {
 public:
-    Haptic next(Haptic wanted, float dt) {  // what to start now; strength 0: nothing
-        left_ -= dt;
-        if (wanted.strength <= 0 || (left_ > 0 && wanted.strength < playing_)) return {};
-        left_ = wanted.seconds;
-        playing_ = wanted.strength;
-        return wanted;
+    Haptic next(Haptic wanted, float dt, Haptic game = {}) {  // what to start now; strength 0: nothing
+        left_ -= dt, game_left_ -= dt;
+        if (wanted.strength > 0 && (left_ <= 0 || wanted.strength >= playing_)) {
+            left_ = wanted.seconds, playing_ = wanted.strength;
+            game_left_ = 0;
+            return wanted;
+        }
+        if (left_ > 0 || game.strength <= 0) return {};
+        // Renewed a little before it ends, or there would be gaps, and at once when it changes.
+        if (game_left_ > 1.5f * dt && std::fabs(game.strength - game_playing_) < 0.08f) return {};
+        game_left_ = game.seconds, game_playing_ = game.strength;
+        return game;
     }
 
 private:
-    float left_ = 0, playing_ = 0;
+    float left_ = 0, playing_ = 0, game_left_ = 0, game_playing_ = 0;
 };
 
 }  // namespace anycockpit
