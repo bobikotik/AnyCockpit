@@ -495,6 +495,7 @@ TEST_CASE("the size of a control and of a panel is changed in the menu") {
     Rig r;
     r.tap("Control");
     r.tap("Joystick stick");
+    r.tap("Look and size: as all");
     CHECK(r.shows("100%"));
     r.tap("-");  // the first one on the page
     r.tap("-");
@@ -511,14 +512,14 @@ TEST_CASE("the size of a control and of a panel is changed in the menu") {
 
 TEST_CASE("a new profile looks like the one before it") {
     Rig r;
-    r.editor->adjust([](Profile& p) { p.style = Style::Metal, p.material = "carbon", p.gloves = "tactical", p.watch = Wrist::Left; });
+    r.editor->adjust([](Profile& p) { p.cover.style = Style::Metal, p.cover.material = "carbon", p.gloves = "tactical", p.watch = Wrist::Left; });
     r.step();
     r.tap("Save");
     r.tap("Profile");
     r.tap("New, empty");
     const Profile& p = r.editor->profile();
     CHECK(p.controls.empty());
-    CHECK((p.style == Style::Metal && p.material == "carbon" && p.gloves == "tactical" && p.watch == Wrist::Left));
+    CHECK((p.cover.style == Style::Metal && p.cover.material == "carbon" && p.gloves == "tactical" && p.watch == Wrist::Left));
 }
 
 TEST_CASE("names are typed in the menu") {
@@ -1356,19 +1357,107 @@ TEST_CASE("the menu: a long list of controls is scrolled") {
 TEST_CASE("the style changes at once, is kept with the profile and can be undone") {
     Rig r;
     r.editor->offer({}, materials());
-    CHECK(r.editor->profile().style == Style::Hologram);
+    CHECK(r.editor->profile().cover.style == Style::Hologram);
     r.tap("Look");
     r.tap("Controls: Hologram");
-    CHECK(r.editor->profile().style == Style::Hologram);  // until one is chosen
+    CHECK(r.editor->profile().cover.style == Style::Hologram);  // until one is chosen
     r.tap("Olive");
-    CHECK(r.editor->profile().style == Style::Metal);
-    CHECK(r.editor->profile().material == "olive");
-    CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).material == "olive");
+    CHECK(r.editor->profile().cover.style == Style::Metal);
+    CHECK(r.editor->profile().cover.material == "olive");
+    CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).cover.material == "olive");
     r.tap("Undo");
-    CHECK(r.editor->profile().style == Style::Hologram);
+    CHECK(r.editor->profile().cover.style == Style::Hologram);
 
     auto j = read_json(kRoot / "tests/profiles/hotas.json");
     j["style"] = "wood";
+    CHECK_THROWS(parse_profile(j));
+}
+
+TEST_CASE("a control has a look and a transparency of its own, the others follow the profile") {
+    Rig r;
+    r.editor->offer({}, materials());
+    const Profile& p = r.editor->profile();
+    const auto look = [&](const std::string& id) { return look_of(r.control(id), p); };
+    const auto again = [&] { return parse_profile(nlohmann::json::parse(to_text(p), nullptr, true, true), r.cockpit->types()); };
+    r.tap("Control");
+    r.tap("Joystick stick");
+    r.tap("Look and size: as all");
+    CHECK_FALSE(r.shows("Main colour"));
+    r.tap("Carbon");
+    CHECK(look("stick").cover.style == Style::Metal);
+    CHECK(look("stick").cover.material == "carbon");
+    CHECK(look("throttle").cover == p.cover);
+    CHECK(p.cover.style == Style::Hologram);
+    r.tap("Main colour");
+    r.tap("Red");
+    CHECK(r.control("stick").cover->paint.main);
+    CHECK_FALSE(p.cover.paint.main);
+    r.tap("← Back");  // to the look of this control, not to the general one
+    CHECK(r.shows("As all"));
+    const size_t n = static_cast<size_t>(&r.control("stick") - p.controls.data());
+    Profile read = again();
+    CHECK(look_of(read.controls[n], read).cover.material == "carbon");
+    CHECK(read.controls[n].cover->paint.main->x == Approx(0.45f));
+
+    // Transparency on its own.
+    r.editor->adjust([n](Profile& q) { q.controls[n].opacity = 0.3f; });
+    CHECK(look("stick").opacity == Approx(0.3f));
+    CHECK(look("throttle").opacity == p.opacity);
+    read = again();
+    CHECK(*read.controls[n].opacity == Approx(0.3f));
+    r.tap("← Back");
+    CHECK(r.shows("Look and size: Carbon, 70%"));
+    r.tap("Look and size: Carbon, 70%");
+    r.tap("As all");
+    CHECK_FALSE(r.control("stick").cover);
+    CHECK(r.control("stick").opacity);
+    r.tap("Undo");
+    CHECK(r.control("stick").cover);
+    r.tap("Main colour");
+    r.tap("Undo");  // the paint
+    r.tap("Undo");
+}
+
+TEST_CASE("the page with the colours of a control closes when its look is undone") {
+    Rig r;
+    r.editor->offer({}, materials());
+    r.tap("Control");
+    r.tap("Joystick stick");
+    r.tap("Look and size: as all");
+    r.tap("Olive");
+    r.tap("Colour of the handles");
+    r.tap("Undo");
+    CHECK_FALSE(r.control("stick").cover);
+    CHECK(r.shows("As all"));
+}
+
+TEST_CASE("looks: a control on a panel follows it, the file says no more than it has to") {
+    auto j = read_json(kRoot / "tests/profiles/hotas.json");
+    CHECK(to_text(parse_profile(j)).find("material_colors") == std::string::npos);
+    Profile p = parse_profile(j);
+    p.cover.use_material("olive");
+    p.cover.paint.main = Vec3{0.5f, 0, 0};
+    p.controls[0].cover = p.cover;
+    p.controls[0].cover->paint = {};  // the same material without the paint
+    p.controls[1].panel = p.controls[0].id;
+    p.controls[0].opacity = 0.5f;
+    CHECK(look_of(p.controls[1], p).cover == *p.controls[0].cover);
+    CHECK(look_of(p.controls[1], p).opacity == 0.5f);
+    p.controls[1].cover = Cover{};
+    p.controls[1].opacity = 1.0f;
+    CHECK(look_of(p.controls[1], p).cover == Cover{});
+    CHECK(look_of(p.controls[1], p).opacity == 1);
+    p.controls[1].panel.clear();
+    const Profile again = parse_profile(nlohmann::json::parse(to_text(p), nullptr, true, true));
+    CHECK(*again.controls[0].cover == *p.controls[0].cover);
+    CHECK(again.controls[1].cover->style == Style::Hologram);
+
+    j["controls"][0]["material"] = "carbon";  // enough by itself
+    CHECK(parse_profile(j).controls[0].cover->style == Style::Metal);
+    j["controls"][0]["opacity"] = 2;
+    CHECK_THROWS(parse_profile(j));
+    j["controls"][0]["opacity"] = 1;
+    j["controls"][0]["style"] = "wood";
     CHECK_THROWS(parse_profile(j));
 }
 
@@ -1407,29 +1496,29 @@ TEST_CASE("own colours for controls and gloves") {
     CHECK(r.shows("17°"));  // of the wood
     r.tap("Deep blue");
     const Profile& p = r.editor->profile();
-    REQUIRE(p.material_paint.second);
-    CHECK_FALSE(p.material_paint.main);
-    CHECK(p.material_paint.second->z == Approx(0.42f));
+    REQUIRE(p.cover.paint.second);
+    CHECK_FALSE(p.cover.paint.main);
+    CHECK(p.cover.paint.second->z == Approx(0.42f));
     r.tap("← Back");
     r.tap("Main colour");
     r.tap("Red");
     r.tap("Original colour");
-    CHECK_FALSE(p.material_paint.main);
+    CHECK_FALSE(p.cover.paint.main);
     r.tap("Red");
 
     const Profile again = parse_profile(nlohmann::json::parse(to_text(p), nullptr, true, true));
-    CHECK(length(*again.material_paint.main - *p.material_paint.main) < 0.001f);
-    CHECK(length(*again.material_paint.second - *p.material_paint.second) < 0.001f);
+    CHECK(length(*again.cover.paint.main - *p.cover.paint.main) < 0.001f);
+    CHECK(length(*again.cover.paint.second - *p.cover.paint.second) < 0.001f);
     CHECK(again.glove_paint == Paint{});
 
     r.tap("← Back");
     r.tap("Olive");  // another material comes in its own colours
-    CHECK(p.material_paint == Paint{});
+    CHECK(p.cover.paint == Paint{});
     r.tap("Undo");
-    CHECK(p.material_paint.main);
+    CHECK(p.cover.paint.main);
     r.tap("Hologram");
     r.tap("Wood and brass");  // the same one keeps them
-    CHECK(p.material_paint.main);
+    CHECK(p.cover.paint.main);
 
     r.tap("← Back");
     r.tap("Gloves: Neutral");

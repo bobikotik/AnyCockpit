@@ -14,6 +14,7 @@
 #include "core/gloves.h"
 #include "core/materials.h"
 #include "editor/changes.h"
+#include "editor/layout.h"
 #include "editor/library.h"
 #include "editor/menu.h"
 #include "interact/cockpit.h"
@@ -70,7 +71,7 @@ public:
     void show(int page);         // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress };
     enum class Tab { Cockpit, Control, Look, Profile };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -109,6 +110,12 @@ private:
     void colors_page();
     void gloves_page();
     void materials_page();
+    void dress_page();  // of the selected control
+    // The hologram and the materials. `pick` changes the cover that is shown as `now`; nullptr: none of them is.
+    std::vector<Entry> covers(const Cover* now, const std::function<void(const std::function<void(Cover&)>&)>& pick);
+    std::string cover_name(const Cover& cover) const;
+    std::string look_name(const Placement& p) const;  // of its own look
+    Cover& colored(Profile& p) const;  // whose colours the page with the colours changes
     // One of the colours that can be chosen on the page with the colours.
     enum class Tint { Light, Controls, Grips, Glove, GloveSecond };
     void open_colors(Tint tint);

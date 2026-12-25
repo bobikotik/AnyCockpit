@@ -105,14 +105,21 @@ void Flight::note_changes() {
 void Flight::dress() {
     const Profile& profile = editor_.profile();
     sound_.set_volume(profile.sound);
-    renderer_.style = options_.style.empty() ? profile.style : options_.style == "metal" ? Style::Metal : Style::Hologram;
     renderer_.light = {profile.color.x, profile.color.y, profile.color.z, 1};
     if (options_.gloves.empty()) view_.wear(profile.gloves, profile.glove_paint);
     else view_.wear(options_.gloves);
-    if (options_.material.empty()) view_.make_of(profile.material, profile.material_paint);
-    else view_.make_of(options_.material);
+    const auto as_asked = [this](Cover cover) {
+        if (!options_.material.empty()) cover.material = options_.material, cover.paint = {};
+        if (!options_.style.empty()) cover.style = options_.style == "metal" ? Style::Metal : Style::Hologram;
+        return cover;
+    };
+    std::vector<Look> looks;
+    for (const Placement& c : profile.controls) {
+        const Look look = look_of(c, profile);
+        looks.push_back({as_asked(look.cover), options_.picture.empty() ? look.opacity : 1.0f});  // in a picture it has to be seen
+    }
+    view_.cover_with(as_asked(profile.cover), std::move(looks));
     view_.watch = options_.watch.empty() ? profile.watch : parse_wrist(options_.watch);
-    view_.opacity = options_.picture.empty() ? profile.opacity : 1.0f;  // there it has to be seen
     view_.backlight = profile.backlight;
     view_.reveal = profile.reveal;
 }

@@ -467,12 +467,12 @@ void Renderer::draw_eye(int eye, const PanelView& panel_view, const std::vector<
         c.eye[0] = eye_position.x, c.eye[1] = eye_position.y, c.eye[2] = eye_position.z, c.eye[3] = item.text ? 1.0f : 0.0f;
         c.color = item.color;
         c.tint = light;
-        c.look[0] = style == Style::Hologram ? 1.0f : 0.0f;
+        c.look[0] = item.style == Style::Hologram ? 1.0f : 0.0f;
         c.look[1] = item.glow;
         c.look[2] = item.opacity;
         c.look[3] = std::min(item.opacity * 2, 1.0f);
         c.surface[0] = static_cast<float>(item.surface);
-        c.surface[1] = style == Style::Metal ? item.night : 0.0f;
+        c.surface[1] = item.style == Style::Metal ? item.night : 0.0f;
         c.surface[2] = static_cast<float>(item.backlit);
         context_->UpdateSubresource(constants_.Get(), 0, nullptr, &c, 0, 0);
         const Mesh& mesh = meshes_[item.mesh];

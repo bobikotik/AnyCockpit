@@ -23,13 +23,12 @@ public:
     CockpitView(Renderer& renderer, const std::map<std::string, ControlType>& types, const std::filesystem::path& hands_folder, const std::vector<Glove>& gloves,
                 const std::vector<Material>& materials);
 
-    float opacity = Item::kReadable;  // of the controls
     float backlight = 0;  // Profile::backlight
     bool reveal = true;  // faded controls show up near a free hand
     Wrist watch = Wrist::None;
     std::string time, flown;  // shown on it
     void wear(const std::string& glove, const Paint& paint = {});  // an unknown one: the default
-    void make_of(const std::string& material, const Paint& paint = {});  // likewise; seen only in metal
+    void cover_with(const Cover& all, std::vector<Look> each);  // the menu and the hands, and every control of the profile
     std::vector<ScenePanel> build(const Cockpit& cockpit, const IVrBackend& vr);
 
 private:
@@ -37,9 +36,16 @@ private:
         std::string node;
         int mesh = 0;
         Color color;
-        Coat coat;  // over it
     };
-    void paint(Item& item, const Coat& coat) const;
+    // One for every look that is in use.
+    struct Covering {
+        Cover cover;
+        Material material;  // with the colours of the player
+        std::map<std::string, std::vector<Coat>> coats;  // by control type, for its pieces
+        void paint(Item& item, const Coat& coat) const;
+    };
+    const Covering& covering(int instance) const { return coverings_[covered_.at(static_cast<size_t>(instance))]; }
+    float opacity(int instance) const { return looks_.at(static_cast<size_t>(instance)).opacity; }
     void add_decoration(std::vector<Item>& items, const Cockpit& cockpit, int instance);  // or Cockpit::kMenu
     struct Dressed {
         HandMesh mesh;
@@ -68,9 +74,11 @@ private:
     HandModel hands_[2];
     std::vector<Glove> gloves_;
     std::vector<Material> materials_;
-    std::optional<Material> material_;  // with the colours of the player
-    std::string worn_, wanted_;
-    Paint glove_paint_, material_paint_;
+    std::vector<Covering> coverings_;  // the first one for the menu and the hands
+    std::vector<size_t> covered_;      // by instance: which of them
+    std::vector<Look> looks_;          // by instance
+    std::string worn_;
+    Paint glove_paint_;
     bool painted_ = false;  // the glove has colours of its own
     int block_ = 0;  // shape for blocks of controls that bring none
     std::vector<float> glow_, shown_;  // by instance: light and opacity

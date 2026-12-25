@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "controls/size.h"
 #include "core/grid.h"
 #include "core/language.h"
 #include "editor/assign.h"
@@ -46,6 +45,7 @@ void Editor::control_page() {
     });
     const bool editing = cockpit_.editing();
     menu_.button(8, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
+    menu_.button(3, 0, 12, p.panel.empty() ? tr("Look and size: {}", look_name(p)) : tr("Look: {}", look_name(p)), [this] { go(Page::Dress); });
     if (!p.panel.empty()) {  // its place is given by the panel
         menu_.button(4, 0, 6, tr("Whole panel"), [this, id = p.panel] {
             for (size_t k = 0; k < profile_.controls.size(); ++k)
@@ -59,17 +59,6 @@ void Editor::control_page() {
         });
         return;
     }
-    const auto resize = [this, n](float by) {
-        return [this, n, by] {
-            change([&](Profile& q) {
-                nlohmann::json& params = q.controls[n].params;
-                const float size = std::round(std::clamp(params.value("size", 1.0f) + by, kSmallest, kLargest) * 10) / 10;
-                if (size == 1) params.erase("size");
-                else params["size"] = std::round(size * 10.0) / 10.0;
-            });
-        };
-    };
-    add_stepper(menu_, 3, tr("Size"), number(std::round(p.params.value("size", 1.0f) * 100)) + "%", resize(-0.1f), resize(0.1f));
     menu_.button(4, 0, 6, tr("Set level"), [this, n] {
         change([n](Profile& q) { q.controls[n].pose = with_angles(q.controls[n].pose.p, {angles(q.controls[n].pose).yaw, 0, 0}); });
     });

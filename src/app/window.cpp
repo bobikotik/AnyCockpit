@@ -192,13 +192,13 @@ private:
     void draw_look(Ui& ui, float x, float y) {
         ui.card({x, y, kColumn, 280}, tr("Look"));
         y += 42;
-        const bool metal = now_.look.style == Style::Metal;
-        std::vector<Ui::Option> styles{{tr("Hologram"), [this] { adjust([](Profile& p) { p.style = Style::Hologram; }); }, !metal}};
-        std::string style = metal ? now_.look.material : tr("Hologram");
+        const bool metal = now_.look.cover.style == Style::Metal;
+        std::vector<Ui::Option> styles{{tr("Hologram"), [this] { adjust([](Profile& p) { p.cover.style = Style::Hologram; }); }, !metal}};
+        std::string style = metal ? now_.look.cover.material : tr("Hologram");
         for (const Material& m : engine_.looks().materials) {
-            const bool chosen = metal && m.id == now_.look.material;
+            const bool chosen = metal && m.id == now_.look.cover.material;
             if (chosen) style = tr(m.name);
-            styles.push_back({tr(m.name), [this, id = m.id] { adjust([id](Profile& p) { p.use_material(id); }); }, chosen});
+            styles.push_back({tr(m.name), [this, id = m.id] { adjust([id](Profile& p) { p.cover.use_material(id); }); }, chosen});
         }
         const float field = x + 144, w = kColumn - 160;
         ui.text({x + 16, y, 126, 30}, tr("Style"));
@@ -328,7 +328,7 @@ private:
         const std::string error = connection_.error();
         const auto shown = [](const Status& a) {
             return std::tie(a.running, a.fps, a.game, a.file, a.message, a.language, a.profiles, a.unsaved, a.kept_for_game, a.detailed_log, a.uses_xbox, a.xbox_driver, a.vjoy,
-                            a.look.style, a.look.material, a.look.gloves, a.look.watch, a.look.color.x, a.look.color.y, a.look.color.z, a.look.opacity, a.look.reveal, a.look.haptics, a.look.sound, a.look.hide_both_controllers);
+                            a.look.cover.style, a.look.cover.material, a.look.gloves, a.look.watch, a.look.color.x, a.look.color.y, a.look.color.z, a.look.opacity, a.look.reveal, a.look.haptics, a.look.sound, a.look.hide_both_controllers);
         };
         const bool same = shown(s) == shown(now_) && state == state_ && error == error_ && setting_up_ == was_setting_up_;
         now_ = std::move(s), state_ = state, error_ = error, was_setting_up_ = setting_up_;

@@ -9,7 +9,7 @@ bool Picture::create(Renderer& renderer, float radius) {
 
 bool Picture::outdated(const Renderer& renderer, const ScenePanel& scene, const std::array<Vec3, 2>& eyes) const {
     if (!drawn_ || scene.live || scene_.live || scene.radius != scene_.radius || scene.center != scene_.center) return true;
-    if (renderer.style != style_ || renderer.light != tint_ || scene.items != scene_.items) return true;
+    if (renderer.light != tint_ || scene.items != scene_.items) return true;
     for (int eye = 0; eye < 2; ++eye)
         if (parallax_error(scene.center, scene.radius, eyes_[eye], eyes[eye]) > kPixel) return true;
     return false;
@@ -26,7 +26,6 @@ bool Picture::update(Renderer& renderer, const ScenePanel& scene, Vec3 head, con
     scene_ = scene;
     eyes_ = eyes;
     tint_ = renderer.light;
-    style_ = renderer.style;
     return true;
 }
 

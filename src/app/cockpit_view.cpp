@@ -39,7 +39,7 @@ CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, Control
         for (const ModelPiece& p : model) {
             const int mesh = renderer.add_mesh(p.vertices, p.indices);
             if (mesh < 0) throw std::runtime_error("no GPU memory for the model of '" + name + "'");
-            pieces.push_back({p.node, mesh, p.color, {{p.color.r, p.color.g, p.color.b}}});
+            pieces.push_back({p.node, mesh, p.color});
             if (p.node == kBlockNode) block_ = mesh;
         }
     }
@@ -52,21 +52,33 @@ CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, Control
         }
     }
     wear(kDefaultGlove);
-    make_of(kDefaultMaterial);
+    cover_with({}, {});
 }
 
-void CockpitView::make_of(const std::string& id, const Paint& paint) {
-    if (materials_.empty() || (material_ && wanted_ == id && material_paint_ == paint)) return;
-    wanted_ = id;
-    material_paint_ = paint;
-    const auto found = std::find_if(materials_.begin(), materials_.end(), [&](const Material& m) { return m.id == id; });
-    material_ = painted(found == materials_.end() ? materials_.front() : *found, paint);
-    for (auto& [type, pieces] : models_)
-        for (Piece& p : pieces) p.coat = coat_of(*material_, p.node, {p.color.r, p.color.g, p.color.b});
+void CockpitView::cover_with(const Cover& all, std::vector<Look> each) {
+    const bool same = !coverings_.empty() && coverings_.front().cover == all &&
+                      std::equal(each.begin(), each.end(), looks_.begin(), looks_.end(), [](const Look& a, const Look& b) { return a.cover == b.cover; });
+    looks_ = std::move(each);
+    if (same) return;
+    coverings_.clear();
+    covered_.clear();
+    const auto add = [this](const Cover& cover) {
+        const auto known = std::find_if(coverings_.begin(), coverings_.end(), [&](const Covering& c) { return c.cover == cover; });
+        if (known != coverings_.end()) return static_cast<size_t>(known - coverings_.begin());
+        Covering c{cover, {}, {}};
+        const auto found = std::find_if(materials_.begin(), materials_.end(), [&](const Material& m) { return m.id == cover.material; });
+        if (!materials_.empty()) c.material = painted(found == materials_.end() ? materials_.front() : *found, cover.paint);
+        for (const auto& [type, pieces] : models_)
+            for (const Piece& p : pieces) c.coats[type].push_back(coat_of(c.material, p.node, {p.color.r, p.color.g, p.color.b}));
+        coverings_.push_back(std::move(c));
+        return coverings_.size() - 1;
+    };
+    add(all);
+    for (const Look& look : looks_) covered_.push_back(add(look.cover));
 }
 
-void CockpitView::paint(Item& item, const Coat& coat) const {
-    if (renderer_.style != Style::Metal) return;
+void CockpitView::Covering::paint(Item& item, const Coat& coat) const {
+    if (cover.style != Style::Metal) return;
     item.color = {coat.color.x, coat.color.y, coat.color.z, item.color.a};
     item.surface = coat.surface;
 }
@@ -99,8 +111,9 @@ void CockpitView::wear(const std::string& name, const Paint& paint) {
 
 void CockpitView::add_hand(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand, float alpha) {
     Color color = kHandColor;
-    if (painted_) color.a = alpha < 0.5f && renderer_.style == Style::Hologram ? 0.6f : 1;
-    else if (renderer_.style == Style::Hologram) color.a = alpha;
+    const Style style = coverings_.front().cover.style;
+    if (painted_) color.a = alpha < 0.5f && style == Style::Hologram ? 0.6f : 1;
+    else if (style == Style::Hologram) color.a = alpha;
     if (hands_[which].now) items.push_back({device, {1, 1, 1}, color, hands_[which].now->id, 0.3f, false, alpha < 0.5f});
     else items.push_back({device * translation({0, 0, 0.09f}), {0.02f, 0.02f, 0.05f}, {0.6f, 0.6f, 0.6f}});
     add_watch(items, which, device, hand);
@@ -141,6 +154,7 @@ void CockpitView::pinch(int which, const Cockpit& cockpit, const HandInput& hand
 }
 
 float CockpitView::wanted_opacity(const Cockpit& cockpit, int n, const IVrBackend& vr) const {
+    const float opacity = this->opacity(n);
     if (cockpit.editing() || cockpit.menu_open()) return std::max(opacity, Item::kReadable);  // or it could not be found again
     if (!reveal || cockpit.instances()[n].holder >= 0) return opacity;
     const float closeness = std::min(wanted_glow(cockpit, n, vr) / kNearGlow, 1.0f);
@@ -168,6 +182,8 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
     const bool menu = n == Cockpit::kMenu;
     const IControl& control = menu ? *cockpit.menu() : *cockpit.instances()[n].control;
     const Pose world = menu ? cockpit.menu_pose() : cockpit.world(cockpit.instances()[n]);
+    const Covering& made = menu ? coverings_.front() : covering(n);
+    const bool hologram = made.cover.style == Style::Hologram;
     const float glow = menu ? 0.25f : glow_[n];
     const auto pointed = [&](int pad) {
         for (int hand = 0; hand < 2; ++hand) {
@@ -186,10 +202,10 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
     for (const Block& b : d.blocks) {
         const bool lit = b.active || (b.pad >= 0 && pointed(b.pad));
         Color color{b.color.x, b.color.y, b.color.z, 1};
-        if (b.active && renderer_.style == Style::Hologram) color = {0.6f, 0.6f, 0.6f, 1};  // shines in the tint
+        if (b.active && hologram) color = {0.6f, 0.6f, 0.6f, 1};  // shines in the tint
         items.push_back({world * translation(b.center), b.half, color, cap, lit ? 1.0f : glow});
         items.back().backlit = b.active ? Item::Backlit::Light : backlit(b.color);
-        if (!menu && !b.active && material_) paint(items.back(), coat_of(*material_, kBlockNode, b.color));
+        if (!menu && !b.active) made.paint(items.back(), coat_of(made.material, kBlockNode, b.color));
     }
     for (int hand = 0; hand < 2; ++hand) {
         const auto& p = cockpit.pointer(hand);
@@ -199,11 +215,11 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
         const float size = p.pressed ? 0.0016f : 0.0024f;
         items.push_back({spot, {size, 0.0004f, size}, {0.2f, 0.8f, 1.0f, 1}, cap});
     }
-    const bool dark_letters = !menu && renderer_.style == Style::Metal && material_ && material_->light();
+    const bool dark_letters = !menu && !hologram && made.material.light();
     for (const Label& l : d.labels) {
         const int mesh = text_.mesh(l.text);
         const float wide = l.fit > 0 ? text_.width(l.text) * l.height : 0, height = wide > l.fit ? l.height * l.fit / wide : l.height;
-        if (mesh > 0) items.push_back({world * translation(l.at), {height, 1, height}, (l.on_bright || (l.on_light ? renderer_.style == Style::Hologram : dark_letters && !l.in_air)) ? Color{0.02f, 0.02f, 0.02f, 1} : Color{0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
+        if (mesh > 0) items.push_back({world * translation(l.at), {height, 1, height}, (l.on_bright || (l.on_light ? hologram : dark_letters && !l.in_air)) ? Color{0.02f, 0.02f, 0.02f, 1} : Color{0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
     }
 }
 
@@ -215,7 +231,11 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         if (hands_[n].now && vr.hand(n).valid) pinch(n, cockpit, vr.hand(n), 1 - std::exp(-passed / kPinchSeconds));
     last_ = now;
     glow_.resize(cockpit.instances().size());
-    shown_.resize(glow_.size(), opacity);
+    for (size_t n = shown_.size(); n < glow_.size(); ++n) shown_.push_back(opacity(static_cast<int>(n)));
+    shown_.resize(glow_.size());
+    const auto styled = [](std::vector<Item>& items, size_t from, const Covering& as) {
+        for (size_t k = from; k < items.size(); ++k) items[k].style = as.cover.style;
+    };
     for (size_t n = 0; n < glow_.size(); ++n) {
         // It arrives, so that a control at rest looks the same in every frame and need not be drawn again.
         const auto approach = [blend](float& v, float to) { v = std::fabs(to - v) < 0.004f ? to : v + (to - v) * blend; };
@@ -237,12 +257,15 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         panel.radius = i.type.radius;
         const bool visible = shown_[n] > kInvisible;
         if (!visible && i.holder < 0) continue;  // costs nothing
-        if (visible) for (const Piece& p : models_.at(i.type.type)) {
+        const Covering& made = covering(n);
+        const auto& pieces = models_.at(i.type.type);
+        if (visible) for (size_t k = 0; k < pieces.size(); ++k) {
+            const Piece& p = pieces[k];
             if (p.node == kBlockNode || p.node.ends_with(i.side() ? "_left" : "_right")) continue;
             Pose at = world * i.control->part(p.node);
             if (i.whole == 1 && i.base != 1) at = at * (p.node.rfind("base", 0) == 0 ? scaled(i.base) : translation(i.shift));
             Item item{at, {1, 1, 1}, p.color, p.mesh, glow_[n]};
-            paint(item, p.coat);
+            made.paint(item, made.coats.at(i.type.type)[k]);
             item.backlit = backlit({p.color.r, p.color.g, p.color.b});
             Color& c = item.color;
             if (i.control->lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a}, item.backlit = Item::Backlit::Own;
@@ -250,7 +273,11 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             panel.items.push_back(item);
         }
         if (visible) add_decoration(panel.items, cockpit, n);
-        for (Item& item : panel.items) item.opacity = shown_[n];
+        // Fainter than its panel: the panel shows through, not the game behind it.
+        const bool veil = i.panel >= 0 && (opacity(n) < opacity(i.panel) || (made.cover.style == Style::Hologram && covering(i.panel).cover.style == Style::Metal));
+        for (Item& item : panel.items) item.opacity = shown_[n], item.veil = veil;
+        styled(panel.items, 0, made);
+        const size_t hands = panel.items.size();
         // Drawn together with the control, so that fingers and handle cover each other correctly.
         for (int hand = 0; hand < 2; ++hand) {
             if (cockpit.held_by(hand) != n) continue;
@@ -259,6 +286,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device,
                      h, i.control->seats_hand() ? 0.4f : 0.8f);  // the buttons under the fingers show through
         }
+        styled(panel.items, hands, coverings_.front());
         for (Item& item : panel.items) item.night = backlight;
         if (const int onto = i.panel >= 0 ? picture[i.panel] : -1; onto >= 0) {
             auto& items = panels[onto].items;
@@ -274,6 +302,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         panel.center = cockpit.menu_pose().p;
         panel.radius = cockpit.menu_open() ? Menu::kRadius : WristButton::kRadius;
         add_decoration(panel.items, cockpit, Cockpit::kMenu);
+        styled(panel.items, 0, coverings_.front());
         panels.push_back(std::move(panel));
     }
     for (int n = 0; n < 2; ++n) {
@@ -293,20 +322,27 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             const float half = std::min(length(p.at - h.aim.p) - kRayGap, kRayShown) / 2;
             if (half > 0) panel.items.push_back({h.aim * translation({0, 0, -kRayGap - half}), {0.0006f, 0.0006f, half}, {0.2f, 0.8f, 1.0f, 1}, block_, 1.0f});
         }
+        styled(panel.items, 0, coverings_.front());
         if (cockpit.pinched_by(n) >= 0) {  // the lever once more, so that the fingers go round it
             const auto& i = cockpit.instances()[cockpit.pinched_by(n)];
             const std::string moving = i.type.params.value("moving_node", "");
-            for (const Piece& p : models_.at(i.type.type))
-                if (p.node == moving) {
+            const Covering& made = covering(cockpit.pinched_by(n));
+            const auto& pieces = models_.at(i.type.type);
+            const size_t from = panel.items.size();
+            for (size_t k = 0; k < pieces.size(); ++k)
+                if (const Piece& p = pieces[k]; p.node == moving) {
                     panel.items.push_back({cockpit.world(i) * i.control->part(p.node), {1, 1, 1}, p.color, p.mesh, 1.0f});
-                    paint(panel.items.back(), p.coat);
+                    made.paint(panel.items.back(), made.coats.at(i.type.type)[k]);
                 }
+            styled(panel.items, from, made);
         }
         for (Item& item : panel.items) item.night = backlight;
+        const size_t plates = panel.items.size();
         if (n == 0 && cockpit.menu_open())  // the plates of the tool the menu comes from, along the forearm
             for (int k = 0; k < 3; ++k)
                 panel.items.push_back({h.device * translation({0.042f, 0, 0.125f + 0.032f * static_cast<float>(k)}) * rotation({0, 0, 1}, -90),
                                        {0.030f - 0.004f * static_cast<float>(k), 0.0012f, 0.013f}, {0.5f, 0.5f, 0.5f, 1}, block_, 1.0f});
+        styled(panel.items, plates, coverings_.front());
         panels.push_back(std::move(panel));
     }
     return panels;

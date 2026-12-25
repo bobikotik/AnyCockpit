@@ -1,6 +1,8 @@
 #pragma once
 
 #include <optional>
+#include <string>
+#include <utility>
 
 #include "core/math.h"
 
@@ -15,6 +17,19 @@ struct Paint {
 enum class Style {
     Hologram,  // translucent, with luminous edges
     Metal,     // opaque, with reflections
+};
+
+// What controls look like.
+struct Cover {
+    Style style = Style::Hologram;
+    std::string material = "steel";  // id of a Material: what they are made of in metal
+    Paint paint;
+    bool operator==(const Cover&) const = default;
+    // Another material comes in its own colours.
+    void use_material(const std::string& id) {
+        style = Style::Metal;
+        if (std::exchange(material, id) != id) paint = {};
+    }
 };
 
 enum class Wrist { None, Left, Right };  // where the watch is worn

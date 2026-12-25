@@ -54,6 +54,9 @@ struct Placement {
     nlohmann::json params = nlohmann::json::object();  // overrides ControlType::params
     std::string panel = {};  // id of the panel it is fixed to, "" if none; then `pose` follows from the cell, see core/grid.h
     Slot slot = {};
+    // Its own look. What is not set comes from the panel it is fixed to, then from the profile.
+    std::optional<Cover> cover = {};
+    std::optional<float> opacity = {};
 };
 
 struct Profile {
@@ -64,9 +67,7 @@ struct Profile {
     float game_vibration = 0.5f;  // of what the game sends to the Xbox gamepad, 0 turns it off
     bool hide_both_controllers = true;  // from the game while a control is held; false: only the hand that holds it
     float sound = 0.3f;  // volume of the clicks, 0 turns them off
-    Style style = Style::Hologram;
-    std::string material = "steel";  // id of a Material: what the controls are made of in metal
-    Paint material_paint;
+    Cover cover;  // of the menu and of all controls without one of their own
     std::string gloves = "neutral";  // id of a Glove
     Paint glove_paint;
     Wrist watch = Wrist::None;
@@ -77,15 +78,16 @@ struct Profile {
     std::vector<Placement> controls;
     std::vector<Binding> bindings;
 
-    // Another material or glove comes in its own colours.
-    void use_material(const std::string& id) {
-        style = Style::Metal;
-        if (std::exchange(material, id) != id) material_paint = {};
-    }
     void use_gloves(const std::string& id) {
         if (std::exchange(gloves, id) != id) glove_paint = {};
     }
 };
+
+struct Look {
+    Cover cover;
+    float opacity = 1;
+};
+Look look_of(const Placement& control, const Profile& profile);
 
 // All throw std::runtime_error with a message naming the file or the field.
 std::filesystem::path utf8_path(const std::string& name);

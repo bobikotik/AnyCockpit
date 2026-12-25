@@ -55,9 +55,7 @@ void Editor::profiles_page() {
             empty.haptics = profile_.haptics;
             empty.game_vibration = profile_.game_vibration;
             empty.sound = profile_.sound;
-            empty.style = profile_.style;
-            empty.material = profile_.material;
-            empty.material_paint = profile_.material_paint;
+            empty.cover = profile_.cover;
             empty.gloves = profile_.gloves;
             empty.glove_paint = profile_.glove_paint;
             empty.watch = profile_.watch;

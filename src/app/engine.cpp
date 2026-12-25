@@ -122,7 +122,7 @@ void Engine::publish() {
     }
     s.profiles = seen_.profiles, s.vjoy = seen_.vjoy, s.xbox_driver = seen_.xbox_driver;
     const Profile& p = editor_->profile();
-    s.look.style = p.style, s.look.material = p.material, s.look.gloves = p.gloves, s.look.watch = p.watch, s.look.color = p.color, s.look.opacity = p.opacity, s.look.reveal = p.reveal;
+    s.look.cover.style = p.cover.style, s.look.cover.material = p.cover.material, s.look.gloves = p.gloves, s.look.watch = p.watch, s.look.color = p.color, s.look.opacity = p.opacity, s.look.reveal = p.reveal;
     s.look.haptics = p.haptics, s.look.sound = p.sound, s.look.hide_both_controllers = p.hide_both_controllers;
     s.unsaved = editor_->unsaved(), s.kept_for_game = editor_->kept_for_game(), s.detailed_log = editor_->detailed_log();
     s.uses_xbox = std::any_of(p.bindings.begin(), p.bindings.end(), [](const Binding& b) { return b.target.rfind("xbox:", 0) == 0; });

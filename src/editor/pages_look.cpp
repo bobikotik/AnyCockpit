@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "controls/size.h"
 #include "core/language.h"
 #include "editor/layout.h"
 
@@ -49,10 +50,8 @@ void Editor::look_page() {
             change([&](Profile& p) { p.*field = std::round(std::clamp(p.*field + by, 0.0f, high) * 100) / 100; });
         };
     };
-    const auto made = std::find_if(materials_.begin(), materials_.end(), [&](const Material& m) { return m.id == profile_.material; });
     const auto worn = std::find_if(gloves_.begin(), gloves_.end(), [&](const Glove& g) { return g.id == profile_.gloves; });
-    const std::string look = profile_.style == Style::Hologram ? tr("Hologram") : made != materials_.end() ? tr(made->name) : profile_.material;
-    menu_.button(2, 0, 12, tr("Controls: {}", look), [this] { go(Page::Materials); });
+    menu_.button(2, 0, 12, tr("Controls: {}", cover_name(profile_.cover)), [this] { go(Page::Materials); });
     menu_.button(3, 0, 12, tr("Gloves: {}", worn != gloves_.end() ? tr(worn->name) : profile_.gloves), [this] { go(Page::Gloves); });
     menu_.button(4, 0, 12, tr("Colour of the light"), [this] { open_colors(Tint::Light); });
     const std::pair<const char*, Wrist> wrists[] = {{"No watch", Wrist::None}, {"On the left", Wrist::Left}, {"On the right", Wrist::Right}};
@@ -73,14 +72,22 @@ void Editor::open_colors(Tint tint) {
     go(Page::Colors);
 }
 
+Cover& Editor::colored(Profile& p) const {
+    return colors_from_ == Page::Dress ? *p.controls[cockpit_.selected()].cover : p.cover;
+}
+
 std::optional<Vec3>& Editor::chosen(Profile& p) const {
-    Paint& paint = tint_ == Tint::Controls || tint_ == Tint::Grips ? p.material_paint : p.glove_paint;
+    Paint& paint = tint_ == Tint::Controls || tint_ == Tint::Grips ? colored(p).paint : p.glove_paint;
     return tint_ == Tint::Controls || tint_ == Tint::Glove ? paint.main : paint.second;
 }
 
 Vec3 Editor::cover_color() const {
-    for (const Material& m : materials_)
-        if ((tint_ == Tint::Controls || tint_ == Tint::Grips) && m.id == profile_.material) return color_of(painted(m, profile_.material_paint), tint_ == Tint::Grips);
+    if (tint_ == Tint::Controls || tint_ == Tint::Grips) {
+        Profile now = profile_;
+        const Cover& cover = colored(now);
+        for (const Material& m : materials_)
+            if (m.id == cover.material) return color_of(painted(m, cover.paint), tint_ == Tint::Grips);
+    }
     for (const Glove& g : gloves_)
         if ((tint_ == Tint::Glove || tint_ == Tint::GloveSecond) && g.id == profile_.gloves) return color_of(painted(g, profile_.glove_paint), tint_ == Tint::GloveSecond);
     return {};
@@ -89,7 +96,7 @@ Vec3 Editor::cover_color() const {
 void Editor::cover_page() {
     const bool controls = tint_ == Tint::Controls || tint_ == Tint::Grips;
     header(tint_ == Tint::Controls ? tr("Controls: main colour") : tint_ == Tint::Grips ? tr("Controls: colour of the handles")
-           : tint_ == Tint::Glove ? tr("Gloves: main colour") : tr("Gloves: second colour"), controls ? Page::Materials : Page::Gloves);
+           : tint_ == Tint::Glove ? tr("Gloves: main colour") : tr("Gloves: second colour"), !controls ? Page::Gloves : colors_from_ == Page::Dress ? Page::Dress : Page::Materials);
     Profile now = profile_;
     const bool own = chosen(now).has_value();
     const Vec3 color = cover_color();
@@ -128,16 +135,27 @@ void Editor::colors_page() {
     add_stepper(menu_, 6, tr("Hue"), number(std::round(hue(profile_.color))) + "°", turn(-10), turn(10));
 }
 
+std::string Editor::cover_name(const Cover& cover) const {
+    if (cover.style == Style::Hologram) return tr("Hologram");
+    const auto made = std::find_if(materials_.begin(), materials_.end(), [&](const Material& m) { return m.id == cover.material; });
+    return made != materials_.end() ? tr(made->name) : cover.material;
+}
+
+std::vector<Entry> Editor::covers(const Cover* now, const std::function<void(const std::function<void(Cover&)>&)>& pick) {
+    const bool metal = now && now->style == Style::Metal;
+    std::vector<Entry> entries{{tr("Hologram"), [pick] { pick([](Cover& c) { c.style = Style::Hologram; }); }, now && !metal}};
+    for (const Material& m : materials_)
+        entries.push_back({tr(m.name), [pick, id = m.id] { pick([&](Cover& c) { c.use_material(id); }); }, metal && m.id == now->material});
+    return entries;
+}
+
 void Editor::materials_page() {
     header(tr("Look of the controls"), Page::Look);
-    const bool metal = profile_.style == Style::Metal;
-    std::vector<Entry> entries{{tr("Hologram"), [this] { change([](Profile& p) { p.style = Style::Hologram; }); }, !metal}};
-    for (const Material& m : materials_)
-        entries.push_back({tr(m.name), [this, id = m.id] { change([&](Profile& p) { p.use_material(id); }); }, metal && m.id == profile_.material});
-    add_list(menu_, entries, 3, 2, 3);
+    const bool metal = profile_.cover.style == Style::Metal;
+    add_list(menu_, covers(&profile_.cover, [this](const std::function<void(Cover&)>& edit) { change([&](Profile& p) { edit(p.cover); }); }), 3, 2, 3);
     if (metal) {
-        menu_.button(5, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Controls); }, profile_.material_paint.main.has_value());
-        menu_.button(5, 6, 12, tr("Colour of the handles"), [this] { open_colors(Tint::Grips); }, profile_.material_paint.second.has_value());
+        menu_.button(5, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Controls); }, profile_.cover.paint.main.has_value());
+        menu_.button(5, 6, 12, tr("Colour of the handles"), [this] { open_colors(Tint::Grips); }, profile_.cover.paint.second.has_value());
         const auto lamp = [this](float by) {
             return [this, by] { change([&](Profile& p) { p.backlight = std::clamp(std::round((p.backlight + by) * 10) / 10, 0.0f, 1.0f); }); };
         };
@@ -152,6 +170,53 @@ void Editor::materials_page() {
     menu_.button(8, 0, 12, profile_.reveal ? tr("Show near a hand: yes") : tr("Show near a hand: no"), [this] {
         change([](Profile& p) { p.reveal = !p.reveal; });
     }, profile_.reveal);
+}
+
+std::string Editor::look_name(const Placement& p) const {
+    std::string name = p.cover ? cover_name(*p.cover) : p.panel.empty() ? tr("as all") : tr("as the panel");
+    if (p.opacity) name += ", " + number(std::round((1 - *p.opacity) * 100)) + "%";
+    return name;
+}
+
+void Editor::dress_page() {
+    const Placement p = *selected();
+    const int n = cockpit_.selected();
+    header(tr("{}: look", display_name(p)), Page::Control);
+    const Look look = look_of(p, profile_);
+    std::vector<Entry> entries = covers(p.cover ? &*p.cover : nullptr, [this, n, now = look.cover](const std::function<void(Cover&)>& edit) {
+        change([&](Profile& q) {
+            Cover cover = now;
+            edit(cover);
+            q.controls[n].cover = cover;
+        });
+    });
+    const std::string otherwise = p.panel.empty() ? tr("As all") : tr("As the panel");
+    entries.insert(entries.begin(), {otherwise, [this, n] { change([n](Profile& q) { q.controls[n].cover.reset(); }); }, !p.cover});
+    add_list(menu_, entries, 3, 2, 4);
+    if (p.cover && p.cover->style == Style::Metal) {
+        menu_.button(6, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Controls); }, p.cover->paint.main.has_value());
+        menu_.button(6, 6, 12, tr("Colour of the handles"), [this] { open_colors(Tint::Grips); }, p.cover->paint.second.has_value());
+    }
+    constexpr float kStepper = 8.6f;
+    int row = 7;
+    if (p.panel.empty()) {  // or the size is that of the panel
+        const auto resize = [this, n](float by) {
+            return [this, n, by] {
+                change([&](Profile& q) {
+                    nlohmann::json& params = q.controls[n].params;
+                    const float size = std::round(std::clamp(params.value("size", 1.0f) + by, kSmallest, kLargest) * 10) / 10;
+                    if (size == 1) params.erase("size");
+                    else params["size"] = std::round(size * 10.0) / 10.0;
+                });
+            };
+        };
+        add_stepper(menu_, row++, tr("Size"), number(std::round(p.params.value("size", 1.0f) * 100)) + "%", resize(-0.1f), resize(0.1f), kStepper);
+    }
+    const auto fade = [this, n, now = look.opacity](float by) {
+        return [=, this] { change([&](Profile& q) { q.controls[n].opacity = 1 - std::clamp(std::round((1 - now + by) * 10) / 10, 0.0f, 1.0f); }); };
+    };
+    add_stepper(menu_, row, tr("Transparency"), number(std::round((1 - look.opacity) * 100)) + "%", fade(-0.1f), fade(0.1f), kStepper);
+    menu_.button(row, kStepper, 12, otherwise, [this, n] { change([n](Profile& q) { q.controls[n].opacity.reset(); }); }, !p.opacity);
 }
 
 void Editor::gloves_page() {

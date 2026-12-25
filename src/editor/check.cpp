@@ -82,7 +82,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
             if (!known.count(key)) add(Kind::Warning, where + ": unknown field \"" + key + "\", it has no effect");
     };
     fields(file, {"version", "name", "games", "haptics", "game_vibration", "sound", "style", "material", "material_colors", "gloves", "glove_colors", "watch", "color", "backlight", "opacity", "reveal", "hide_both_controllers", "controls", "bindings"}, "profile");
-    for (const json& c : file.at("controls")) fields(c, {"id", "type", "position", "rotation", "params", "panel", "slot"}, c.value("id", ""));
+    for (const json& c : file.at("controls")) fields(c, {"id", "type", "position", "rotation", "params", "panel", "slot", "style", "material", "material_colors", "opacity"}, c.value("id", ""));
     for (const json& b : file.at("bindings")) fields(b, {"channel", "target", "invert", "part", "when"}, b.value("channel", ""));
 
     Channels channels;

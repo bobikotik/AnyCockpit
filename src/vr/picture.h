@@ -25,7 +25,6 @@ private:
     ScenePanel scene_;  // as drawn
     std::array<Vec3, 2> eyes_;
     Color tint_;
-    Style style_{};
 };
 
 }  // namespace anycockpit
