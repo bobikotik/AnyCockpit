@@ -164,7 +164,7 @@ In the profile: `"params": {"mode": "one-sided", "detent_percent": 80, "middle_z
 
 Take the knob with the grip and twist the wrist: every step is a click that is felt and heard. If the wrist has no more room, let go and take it again. **Press** it with the trigger while you hold it, with a tap of the finger, or by pointing at it and pulling the trigger. The trigger does not turn it.
 
-- **Rotary switch**: 2 to 8 marks with names. Turn it to a mark, then press: each mark can have an action of its own (`press_1`, `press_2`…), so one switch replaces a row of buttons. `pos_1`, `pos_2`… are on for as long as it stands there, for games that know such switches.
+- **Rotary switch**: 2 to 10 marks with names. Turn it to a mark, then press: each mark can have an action of its own (`press_1`, `press_2`…), so one switch replaces a row of buttons. `pos_1`, `pos_2`… are on for as long as it stands there, for games that know such switches.
 - **Knob**: turns without end and takes one cell of a panel. Clockwise is `next`, back is `previous`: targets, menus, more and less.
 
 "Properties" sets the number of marks, the turn per click, and which of the two it is. The names of the marks are written in the profile: `"params": {"positions": 2, "marks": ["BOMB", "CARGO"]}`.

@@ -80,10 +80,17 @@ const std::vector<ChannelInfo> kChannels{
     {"flip", "Every flip"},
 };
 
+// At the end of a name: "pos_10" -> 10; 0 if there is none.
+int number_of(const std::string& name) {
+    const size_t digits = name.find_last_not_of("0123456789") + 1;
+    return digits < name.size() ? std::stoi(name.substr(digits)) : 0;
+}
+
 // "pos_3" is "pos_" with a number. The size of the list if it is not there.
 size_t row_of(const std::string& name) {
     const auto row = std::find_if(kChannels.begin(), kChannels.end(), [&](const ChannelInfo& c) {
-        return c.channel == name || (c.channel.back() == '_' && name.size() == c.channel.size() + 1 && name.rfind(c.channel, 0) == 0);
+        return c.channel == name || (c.channel.back() == '_' && name.rfind(c.channel, 0) == 0 && number_of(name) > 0 &&
+                                     name.find_first_not_of("0123456789", c.channel.size()) == std::string::npos);
     });
     return static_cast<size_t>(row - kChannels.begin());
 }
@@ -125,6 +132,11 @@ bool bind_free(Profile& profile, const Channels& channels) {
         if (c.kind != ChannelKind::Button) axes.push_back(name);
         else if (plain(name) != "rest" && plain(name) != "flip") buttons.push_back(name);
     }
+    // By number: 2 before 10.
+    std::stable_sort(buttons.begin(), buttons.end(), [](const std::string& a, const std::string& b) {
+        const auto stem = [](const std::string& s) { return s.substr(0, s.find_last_not_of("0123456789") + 1); };
+        return std::pair(stem(a), number_of(a)) < std::pair(stem(b), number_of(b));
+    });
     // The important axes first, in case they run out.
     std::stable_sort(axes.begin(), axes.end(), [](const auto& a, const auto& b) { return channel_rank(a) < channel_rank(b); });
     const auto free_axes = [&](int device) {
@@ -178,8 +190,8 @@ std::string unique_id(const Profile& profile, const std::string& type) {
 int channel_rank(const std::string& channel) {
     const std::string name = plain(channel);
     const size_t row = row_of(name);
-    const int number = row < kChannels.size() && kChannels[row].channel.back() == '_' ? name.back() - '0' : 0;
-    return hand_of(channel) * 10000 + static_cast<int>(row) * 10 + number;
+    const int number = row < kChannels.size() && kChannels[row].channel.back() == '_' ? number_of(name) : 0;
+    return hand_of(channel) * 10000 + static_cast<int>(row) * 100 + number;
 }
 
 std::string channel_name(const std::string& channel) {
@@ -187,7 +199,7 @@ std::string channel_name(const std::string& channel) {
     const size_t row = row_of(name);
     const std::string hand = hand_of(channel) == 1 ? tr("R: ") : hand_of(channel) == 2 ? tr("L: ") : "";
     if (row == kChannels.size()) return hand + name;
-    return hand + (kChannels[row].channel.back() == '_' ? tr(kChannels[row].name, name.substr(name.size() - 1)) : tr(kChannels[row].name));
+    return hand + (kChannels[row].channel.back() == '_' ? tr(kChannels[row].name, std::to_string(number_of(name))) : tr(kChannels[row].name));
 }
 
 std::string target_name(const std::string& target) {

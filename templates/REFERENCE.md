@@ -121,6 +121,8 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Fi
 | `pos_6` | button | Mark 6 (with another setting) |
 | `pos_7` | button | Mark 7 (with another setting) |
 | `pos_8` | button | Mark 8 (with another setting) |
+| `pos_9` | button | Mark 9 (with another setting) |
+| `pos_10` | button | Mark 10 (with another setting) |
 | `press_1` | button | Press at mark 1 (with another setting) |
 | `press_2` | button | Press at mark 2 (with another setting) |
 | `press_3` | button | Press at mark 3 (with another setting) |
@@ -129,15 +131,17 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Fi
 | `press_6` | button | Press at mark 6 (with another setting) |
 | `press_7` | button | Press at mark 7 (with another setting) |
 | `press_8` | button | Press at mark 8 (with another setting) |
+| `press_9` | button | Press at mark 9 (with another setting) |
+| `press_10` | button | Press at mark 10 (with another setting) |
 
 Settings in `params`:
 
 - `turn` — Turns: `"endless"` (without end), `"marks"` (between marks); normally `"endless"`
-- `positions` — Marks: 2..8; normally `4`; only with `"turn": "marks"`
+- `positions` — Marks: 2..10; normally `4`; only with `"turn": "marks"`
 - `step_deg` — Turn per click, °: 15..45; normally `25`
 - `label` — short and in capitals: `"GEAR"`
-- `marks` — names of the marks, only for `selector_dial`: `["BOMB", "CARGO"]`; up to 6 capitals, set `positions` to their number
-- `initial` — the mark it stands at first: 1..8; normally `1`
+- `marks` — names of the marks, only for `selector_dial`: `["BOMB", "CARGO"]`; up to 6 capitals (4 with 9 or 10 marks, longer names get small), set `positions` to their number
+- `initial` — the mark it stands at first: 1..10; normally `1`
 
 ## `numpad_basic` — Number pad
 
@@ -162,6 +166,8 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Ta
 | `pos_6` | button | Mark 6 (with another setting) |
 | `pos_7` | button | Mark 7 (with another setting) |
 | `pos_8` | button | Mark 8 (with another setting) |
+| `pos_9` | button | Mark 9 (with another setting) |
+| `pos_10` | button | Mark 10 (with another setting) |
 | `press_1` | button | Press at mark 1 |
 | `press_2` | button | Press at mark 2 |
 | `press_3` | button | Press at mark 3 |
@@ -170,15 +176,17 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Ta
 | `press_6` | button | Press at mark 6 (with another setting) |
 | `press_7` | button | Press at mark 7 (with another setting) |
 | `press_8` | button | Press at mark 8 (with another setting) |
+| `press_9` | button | Press at mark 9 (with another setting) |
+| `press_10` | button | Press at mark 10 (with another setting) |
 
 Settings in `params`:
 
 - `turn` — Turns: `"endless"` (without end), `"marks"` (between marks); normally `"marks"`
-- `positions` — Marks: 2..8; normally `4`; only with `"turn": "marks"`
+- `positions` — Marks: 2..10; normally `4`; only with `"turn": "marks"`
 - `step_deg` — Turn per click, °: 15..45; normally `25`
 - `label` — short and in capitals: `"GEAR"`
-- `marks` — names of the marks, only for `selector_dial`: `["BOMB", "CARGO"]`; up to 6 capitals, set `positions` to their number
-- `initial` — the mark it stands at first: 1..8; normally `1`
+- `marks` — names of the marks, only for `selector_dial`: `["BOMB", "CARGO"]`; up to 6 capitals (4 with 9 or 10 marks, longer names get small), set `positions` to their number
+- `initial` — the mark it stands at first: 1..10; normally `1`
 
 ## `shifter_basic` — Gear shifter
 

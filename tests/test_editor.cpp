@@ -5,6 +5,7 @@
 #include "core/grid.h"
 #include "editor/assign.h"
 #include "editor/changes.h"
+#include "controls/control.h"
 #include "editor/editor.h"
 
 using namespace anycockpit;
@@ -806,6 +807,30 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
     CHECK(placed(button).empty());
     CHECK(length(world_of(button).p - stays) < 1e-4f);
     CHECK_THROWS(grid_of({{"columns", 13}}));
+}
+
+TEST_CASE("ten marks of a rotary switch have names, an order and buttons of their own") {
+    CHECK(channel_name("dial.pos_10") == "Mark 10");
+    CHECK(channel_name("dial.press_10") == "Press at mark 10");
+    CHECK(channel_rank("dial.pos_2") < channel_rank("dial.pos_10"));
+    CHECK(channel_rank("dial.pos_10") < channel_rank("dial.press_1"));
+
+    const auto types = load_control_types(kRoot / "assets/controls");
+    nlohmann::json params = types.at("selector_dial").params;
+    params["positions"] = 10;
+    params["initial"] = 10;
+    const auto dial = make_control("rotary", params);
+    Channels all, marks;
+    dial->publish("dial", all);
+    CHECK(all.at("dial.pos_10").value == 1);
+    for (const auto& [name, c] : all)
+        if (name.find(".pos_") != std::string::npos) marks[name] = c;
+    REQUIRE(marks.size() == 10);
+    Profile p;
+    REQUIRE(bind_free(p, marks));
+    for (int n = 1; n <= 10; ++n) CHECK(user_of(p, "vjoy:1:button:" + std::to_string(n)) == "dial.pos_" + std::to_string(n));
+    params["positions"] = 11;
+    CHECK_THROWS(make_control("rotary", params));
 }
 
 TEST_CASE("a rotary switch takes 2 x 2 cells of a panel") {
