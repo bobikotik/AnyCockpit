@@ -38,15 +38,11 @@ void Editor::control_page() {
         letters_of(typed_name());
     });
     menu_.button(7, 8, 12, tr("Delete"), [this, p] {
-        const int others = dependents(profile_, p.id);
-        if (others == 0) return remove_control();
-        std::string who;
-        for (const Placement& c : profile_.controls)
-            if (c.id != p.id && std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& b) {
-                    return b.when.rfind(p.id + ".", 0) == 0 && b.channel.rfind(c.id + ".", 0) == 0;
-                })) who += (who.empty() ? "" : ", ") + display_name(c);
-        ask(tr("Delete {}?", display_name(p)), {tr("Actions that depend on it: {}", std::to_string(others)), who, tr("They will be deleted too")},
-            tr("Delete"), [this] { remove_control(); }, Page::Control);
+        const int heir = heir_of(p);
+        if (heir < 0) return delete_control();
+        ask(tr("Delete {}?", display_name(p)), {tr("You have added {}", display_name(profile_.controls[heir])), tr("It can take the axes and buttons"), tr("that the game already knows")},
+            tr("Hand over, delete"), [this, heir] { remove_control(heir); }, Page::Control);
+        question_.other = tr("Only delete"), question_.other_action = [this] { delete_control(); };
     });
     const bool editing = cockpit_.editing();
     menu_.button(8, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
@@ -97,6 +93,19 @@ void Editor::control_page() {
     };
     nudge(5, tr("Tilt towards me"), 0);
     nudge(6, tr("Height from the eyes"), 1);
+}
+
+void Editor::delete_control() {
+    const Placement p = *selected();
+    const int others = dependents(profile_, p.id);
+    if (others == 0) return remove_control();
+    std::string who;
+    for (const Placement& c : profile_.controls)
+        if (c.id != p.id && std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& b) {
+                return b.when.rfind(p.id + ".", 0) == 0 && b.channel.rfind(c.id + ".", 0) == 0;
+            })) who += (who.empty() ? "" : ", ") + display_name(c);
+    ask(tr("Delete {}?", display_name(p)), {tr("Actions that depend on it: {}", std::to_string(others)), who, tr("They will be deleted too")},
+        tr("Delete"), [this] { remove_control(); }, Page::Control);
 }
 
 void Editor::settings_page() {

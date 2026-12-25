@@ -28,6 +28,7 @@ struct Binding {
     int part = 0;
     // Only while this channel is on, e.g. "kind.pos_2": what a switch does then depends on where another one stands.
     std::string when = {};
+    bool operator==(const Binding&) const = default;
 };
 
 // Per output, address -> value. Addresses containing "axis:" get -1..1, all others 0 or 1.

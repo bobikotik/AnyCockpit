@@ -180,6 +180,105 @@ TEST_CASE("adding, copying and removing") {
     CHECK(r.editor->profile().bindings.size() == bindings);
 }
 
+TEST_CASE("a control put in place of a deleted one takes over its bindings") {
+    const auto of = [](const Rig& r, const std::string& id) {
+        std::map<std::string, std::string> all;
+        for (const Binding& b : r.editor->profile().bindings)
+            if (b.channel.rfind(id + ".", 0) == 0) all[b.channel.substr(id.size())] = b.target;
+        return all;
+    };
+    const auto count = [](const Rig& r) { return r.editor->profile().bindings.size(); };
+    const auto open = [](Rig& r) { r.cockpit->select(0), r.step(), r.tap("Control"); };  // the page of the throttle
+
+    SUBCASE("deleted first") {
+        Rig r;
+        r.editor->adjust([](Profile& p) { p.controls[0].params["mode"] = "one-sided", p.controls[0].params["size"] = 0.8; });
+        const auto before = of(r, "throttle");
+        const size_t all = count(r);
+        open(r);
+        r.tap("Delete");
+        CHECK(of(r, "throttle").empty());
+        r.tap("Cockpit");
+        r.tap("Add a control");
+        r.tap("Throttle");
+        CHECK(of(r, "throttle") == before);
+        CHECK(count(r) == all);
+        CHECK(r.control("throttle").params.value("mode", "") == "one-sided");
+        CHECK_FALSE(r.control("throttle").params.contains("size"));
+        r.tap("Cockpit");
+        r.tap("Add a control");
+        r.tap("Throttle");  // the next one is an ordinary new one
+        CHECK(r.editor->profile().controls.back().id == "throttle2");
+        for (const auto& [channel, target] : of(r, "throttle2"))
+            for (const auto& [c, t] : before) CHECK(t != target);
+    }
+    SUBCASE("deleting that was undone gives nothing away") {
+        Rig r;
+        const auto before = of(r, "throttle");
+        open(r);
+        r.tap("Delete");
+        r.tap("Undo");
+        r.tap("Cockpit");
+        r.tap("Add a control");
+        r.tap("Throttle");
+        CHECK(of(r, "throttle") == before);
+        CHECK(of(r, "throttle2").at(".value") != before.at(".value"));
+    }
+    SUBCASE("added first: asks") {
+        for (const bool hand_over : {true, false}) {
+            CAPTURE(hand_over);
+            Rig r;
+            const auto before = of(r, "throttle");
+            r.tap("Add a control");
+            r.tap("Throttle");
+            r.tap("Properties");
+            r.tap("hand on top");
+            const auto given = of(r, "throttle2");
+            open(r);
+            r.tap("Delete");
+            CHECK(r.editor->profile().controls.size() == r.start.controls.size() + 1);
+            r.tap(hand_over ? "Hand over, delete" : "Only delete");
+            CHECK(r.editor->profile().controls.size() == r.start.controls.size());
+            CHECK(r.control("throttle2").type == "throttle_flat");
+            CHECK(of(r, "throttle2") == (hand_over ? before : given));
+            if (hand_over) CHECK(r.control("throttle2").params.value("ministick", "axis") == r.start.controls[0].params.value("ministick", "axis"));
+            r.tap("Undo");
+            CHECK(of(r, "throttle") == before);
+            CHECK(of(r, "throttle2") == given);
+        }
+    }
+    SUBCASE("added first and already bound by the player: does not ask") {
+        Rig r;
+        r.tap("Add a control");
+        r.tap("Throttle");
+        r.editor->adjust([](Profile& p) { p.bindings.back().target = "key:G"; });
+        open(r);
+        r.tap("Delete");
+        CHECK(r.editor->profile().controls.size() == r.start.controls.size());
+    }
+}
+
+TEST_CASE("what depended on a deleted control comes back with its successor, taken targets do not") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    Profile p;
+    p.controls = {{"kind", "selector_dial", {}, {{"positions", 2}, {"marks", {"A", "B"}}, {"label", "KIND"}}}, {"step", "toggle", {}, {}}, {"other", "button_round", {}, {}}};
+    p.bindings = {{"kind.press_1", "vjoy:1:button:1"}, {"kind.press_2", "vjoy:1:button:2"}, {"step.up", "key:H", false, 0, "kind.pos_1"}, {"step.up", "key:Y", false, 0, "kind.pos_2"}};
+    const Removed gone = remove_control(p, 0);
+    CHECK(p.bindings.empty());
+    p.bindings = {{"other.press", "vjoy:1:button:2"}};  // somebody has it now
+    p.controls.push_back({"dial", "selector_dial", {}, {}});
+    REQUIRE(take_over(p, 2, gone, {{"label", "NEW"}}, types));
+    CHECK(p.bindings.size() == 4);
+    CHECK(user_of(p, "vjoy:1:button:1") == "dial.press_1");
+    CHECK(user_of(p, "vjoy:1:button:2") == "other.press");
+    CHECK(p.bindings.back().when == "dial.pos_2");
+    CHECK(p.controls[2].params.at("positions") == 2);
+    CHECK(p.controls[2].params.at("label") == "NEW");
+    const Profile before = p;
+    CHECK_FALSE(take_over(p, 1, gone, nlohmann::json::object(), types));  // a button is no rotary switch
+    CHECK(p.bindings == before.bindings);
+}
+
 TEST_CASE("binding a button to another target") {
     Rig r;
     r.tap("Control");

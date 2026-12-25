@@ -270,7 +270,25 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
 
 void Editor::add_control(const std::string& type, const std::string& panel) {
     change([&](Profile& p) {
-        if (!anycockpit::add_control(p, type, panel, cockpit_.types())) say(tr("Bind its actions yourself"));
+        const bool bound = anycockpit::add_control(p, type, panel, cockpit_.types());
+        const auto there = [&](const std::string& id) { return std::any_of(p.controls.begin(), p.controls.end() - 1, [&](const Placement& c) { return c.id == id; }); };  // but for the new one
+        // Instead of one that was deleted: the game knows its axes and buttons.
+        for (auto gone = removed_.rbegin(); gone != removed_.rend(); ++gone) {
+            if (there(gone->control.id)) continue;  // came back with Undo, or has a successor
+            Profile next = p;
+            const std::string prefix = next.controls.back().id + ".";
+            std::erase_if(next.bindings, [&](const Binding& b) { return b.channel.rfind(prefix, 0) == 0; });
+            next.controls.back().id = gone->control.id;
+            if (!take_over(next, next.controls.size() - 1, *gone, nlohmann::json::object(), cockpit_.types())) continue;
+            p = std::move(next);
+            say(tr("Bound like the deleted one"));
+            return;
+        }
+        if (!bound) say(tr("Bind its actions yourself"));
+        Added now{p.controls.back(), {}};
+        for (const Binding& b : p.bindings)
+            if (b.channel.rfind(now.control.id + ".", 0) == 0) now.bindings.push_back(b);
+        added_.push_back(std::move(now));
     });
     if (!panel.empty()) return;  // more will follow
     cockpit_.select(static_cast<int>(profile_.controls.size()) - 1);
@@ -285,9 +303,43 @@ void Editor::copy_control() {
     if (copy < static_cast<int>(profile_.controls.size())) cockpit_.select(copy);
 }
 
-void Editor::remove_control() {
+int Editor::heir_of(const Placement& p) const {
+    const auto own = [&](const std::string& id) {
+        std::vector<Binding> all;
+        for (const Binding& b : profile_.bindings)
+            if (b.channel.rfind(id + ".", 0) == 0) all.push_back(b);
+        return all;
+    };
+    if (own(p.id).empty()) return -1;
+    const auto& types = cockpit_.types();
+    for (int n = static_cast<int>(profile_.controls.size()) - 1; n >= 0 && profile_.controls[n].id != p.id; --n) {
+        const Placement& c = profile_.controls[n];
+        if (family_of(c.type, types) != family_of(p.type, types)) continue;
+        // Not if the player has bound it already.
+        if (std::any_of(added_.begin(), added_.end(), [&](const Added& a) { return a.control.id == c.id && a.bindings == own(c.id); })) return n;
+    }
+    return -1;
+}
+
+void Editor::remove_control(int heir) {
     if (!selected()) return;
-    change([&](Profile& p) { anycockpit::remove_control(p, cockpit_.selected()); });
+    change([&](Profile& p) {
+        const int which = cockpit_.selected();
+        const std::string to = heir >= 0 ? p.controls[heir].id : "";
+        Removed gone = anycockpit::remove_control(p, which);
+        if (heir < 0) {
+            if (!gone.bindings.empty()) removed_.push_back(std::move(gone));
+            return;
+        }
+        const size_t n = static_cast<size_t>(heir > which ? heir - 1 : heir);
+        nlohmann::json own = p.controls[n].params;
+        for (const Added& a : added_)
+            if (a.control.id == to)
+                for (const auto& [key, value] : a.control.params.items())
+                    if (own.contains(key) && own[key] == value) own.erase(key);  // as it was given, not chosen
+        if (p.controls[n].params.contains("size")) own["size"] = p.controls[n].params["size"];
+        if (take_over(p, n, gone, own, cockpit_.types())) say(tr("Bound like the deleted one"));
+    });
     go(Page::Controls);
 }
 
@@ -315,7 +367,7 @@ void Editor::load(const std::filesystem::path& file) {
         cockpit_.apply(next);
         profile_ = std::move(next);
         file_ = file;
-        undo_.clear();
+        undo_.clear(), removed_.clear(), added_.clear();
         unsaved_ = false;
         refresh();
         remember();
@@ -433,6 +485,7 @@ void Editor::confirm_page() {
     for (size_t i = 0; i < question_.lines.size(); ++i) menu_.text(3 + static_cast<int>(i), 0, 12, question_.lines[i]);
     menu_.button(6, 0, 6, question_.yes, question_.action);
     menu_.button(6, 6, 12, tr("Cancel"), [this] { go(question_.back); });
+    if (!question_.other.empty()) menu_.button(7, 0, 12, question_.other, question_.other_action);
 }
 
 void Editor::header(const std::string& title) { title_ = title; }

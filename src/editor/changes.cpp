@@ -105,10 +105,48 @@ void put_model(Placement& c, const std::string& type, const ControlTypes& types)
     c.type = type;
 }
 
-void remove_control(Profile& profile, int which) {
-    const std::string prefix = profile.controls[static_cast<size_t>(which)].id + ".";
-    std::erase_if(profile.bindings, [&](const Binding& b) { return b.channel.rfind(prefix, 0) == 0 || b.when.rfind(prefix, 0) == 0; });
+Removed remove_control(Profile& profile, int which) {
+    Removed gone;
+    gone.control = profile.controls[static_cast<size_t>(which)];
+    const std::string prefix = gone.control.id + ".";
+    std::erase_if(profile.bindings, [&](const Binding& b) {
+        const bool goes = b.channel.rfind(prefix, 0) == 0 || b.when.rfind(prefix, 0) == 0;
+        if (goes) gone.bindings.push_back(b);
+        return goes;
+    });
+    for (const Binding& b : gone.bindings)
+        if (!user_of(profile, b.target).empty()) gone.shared.insert(b.target);
     profile.controls.erase(profile.controls.begin() + which);
+    return gone;
+}
+
+bool take_over(Profile& profile, size_t which, const Removed& from, const nlohmann::json& own, const ControlTypes& types) {
+    const Placement& c = profile.controls[which];
+    if (family_of(c.type, types) != family_of(from.control.type, types)) return false;
+    const std::string old = from.control.id + ".", prefix = c.id + ".";
+    const auto starts = [](const std::string& s, const std::string& with) { return s.rfind(with, 0) == 0; };
+    nlohmann::json params = from.control.params;
+    params.erase("size");  // this belongs to the place, not to the bindings
+    params.merge_patch(own);
+
+    std::vector<Binding> rest = profile.bindings, taken;
+    std::erase_if(rest, [&](const Binding& b) { return starts(b.channel, prefix); });
+    for (Binding b : from.bindings) {
+        const bool mine = starts(b.channel, old);
+        if (mine) b.channel = prefix + b.channel.substr(old.size());
+        if (starts(b.when, old)) b.when = prefix + b.when.substr(old.size());
+        const auto conflict = [&](const Binding& o) {
+            if (o.channel == b.channel && o.when == b.when && !mine) return true;  // bound anew in the meantime
+            return o.target == b.target && b.target.rfind("key:", 0) != 0 && !from.shared.count(b.target);
+        };
+        const bool exists = mine || std::any_of(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return starts(b.channel, o.id + "."); });
+        if (exists && std::none_of(rest.begin(), rest.end(), conflict)) taken.push_back(std::move(b));
+    }
+    if (std::none_of(taken.begin(), taken.end(), [&](const Binding& b) { return starts(b.channel, prefix); })) return false;
+    rest.insert(rest.end(), taken.begin(), taken.end());
+    profile.bindings = std::move(rest);
+    profile.controls[which].params = std::move(params);
+    return true;
 }
 
 int dependents(const Profile& profile, const std::string& id) {

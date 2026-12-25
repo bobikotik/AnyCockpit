@@ -13,6 +13,7 @@
 #include "core/config.h"
 #include "core/gloves.h"
 #include "core/materials.h"
+#include "editor/changes.h"
 #include "editor/library.h"
 #include "editor/menu.h"
 #include "interact/cockpit.h"
@@ -117,7 +118,9 @@ private:
 
     void add_control(const std::string& type, const std::string& panel = "");  // or into a cell of the panel
     void copy_control();
-    void remove_control();
+    void remove_control(int heir = -1);  // which control gets its bindings
+    void delete_control();  // asks first if more depends on it
+    int heir_of(const Placement& p) const;  // the one that was added for it, as it seems; -1: none
     void rename_profile(const std::string& name);
     void remove_profile();
     void set_target(const std::string& target);
@@ -143,6 +146,10 @@ private:
     std::vector<Glove> gloves_;
     std::vector<Material> materials_;
     std::vector<Profile> undo_;
+    // Since the profile was loaded: what was deleted, for the next one of its kind, and what was added, as it was then.
+    std::vector<Removed> removed_;
+    struct Added { Placement control; std::vector<Binding> bindings; };
+    std::vector<Added> added_;
     std::vector<Binding> outgoing_;
     int version_ = 0;
 
@@ -157,7 +164,7 @@ private:
     bool naming_profile_ = false;
     std::string draft_;     // of the name of the profile: a file is not renamed letter by letter
     std::string letters_;   // code of the language whose letters are shown
-    struct Question { std::vector<std::string> lines; std::string title, yes; Menu::Action action; Page back = Page::Main; } question_;
+    struct Question { std::vector<std::string> lines; std::string title, yes; Menu::Action action; Page back = Page::Main; std::string other = {}; Menu::Action other_action = nullptr; } question_;
     std::string title_, status_;
     Menu::Action back_;
     float status_left_ = 0;
