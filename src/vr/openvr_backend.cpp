@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include "core/hand.h"
 #include "platform/log.h"
 
 namespace anycockpit {
@@ -198,11 +199,12 @@ void OpenVrBackend::read_hands(float predicted) {
             if (input->GetSkeletalBoneData(a.skeleton, vr::VRSkeletalTransformSpace_Model, vr::VRSkeletalMotionRange_WithController,
                                            bones, 31) == vr::VRInputError_None)
                 for (const auto& b : bones) h.bones.push_back(from_bone(b));
-            constexpr int kIndexTip = 10;
-            h.fingertip = h.device.apply(h.bones.empty() ? Vec3{0, -0.02f, -0.02f} : h.bones[kIndexTip].p);
             vr::InputPoseActionData_t aim{};
             input->GetPoseActionDataRelativeToNow(a.aim, kSpace, predicted, &aim, sizeof aim, vr::k_ulInvalidInputValueHandle);
             h.aim = aim.bActive && aim.pose.bPoseIsValid ? from_vr(aim.pose.mDeviceToAbsoluteTracking) : h.device;
+            open_hand(h.bones, rest_[i], inverse(h.device).rotate(h.aim.rotate({0, 0, -1})), h.grip);
+            h.fingertip = h.device.apply(h.bones.empty() ? Vec3{0, -0.02f, -0.02f} : h.bones[bone::kIndexTip].p);
+            h.aim.p = h.fingertip;
         }
         if (!h.valid) {
             h.index = system_->GetTrackedDeviceIndexForControllerRole(i ? vr::TrackedControllerRole_RightHand

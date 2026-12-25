@@ -77,7 +77,7 @@ Take the knob with the grip. The pattern is chosen in "Properties": 5, 6 or 7 ge
 
 <img src="menu.png" alt="The AnyCockpit menu" width="400">
 
-Turn the palm of your left hand to your face: a MENU button appears on the wrist. Press it with a finger of the right hand (the ray does not work on it), and the menu opens above the wrist. It stays in place, by the bar under it either hand carries it elsewhere with the grip, and either hand can press it: with a finger, or with the ray and the trigger. Close it with the cross, or just take hold of a control; next time it opens on the same page.
+Turn the palm of your left hand to your face: a MENU button appears on the wrist. Press it with a finger of the right hand (the ray does not work on it), and the menu opens above the wrist. It stays in place, by the bar under it either hand carries it elsewhere with the grip, and either hand can press it: with a finger, or with the ray and the trigger. The ray goes on from the tip of the index finger; a free hand has its fingers open, the grip closes them. Close it with the cross, or just take hold of a control; next time it opens on the same page.
 
 Four tabs are always at the top: **Cockpit** (arranging, new controls, the list of all of them), **Control** (everything about the selected one), **Look** (style, material, gloves, watch, colour, transparency, vibration, sound) and **Profile** (choosing, copies, the game, language). "Back", "Undo" and "Save" are always at the bottom.
 
@@ -171,7 +171,7 @@ They have a main and a second colour as well (`glove_colors`): the fabric, and w
 
 A glove of your own is one file, without building anything: copy `assets\gloves\neutral.json` and change it. The name of the file is the value of `gloves`. Every zone of the hand has a `color`, a `finish` (`fabric`, `leather`, `hard`, `light`) and may stand out as a plate (`raise_mm`); `dye` says which of the two colours it takes (`main`, `second`, `none`); the zones are listed in the file, and those you leave out are not there. The shape of the hand comes from SteamVR.
 
-On the tab "Look" you can put a watch on the left or the right wrist (`watch` in the profile: `off`, `left`, `right`). It shows the time and, below, how long the cockpit has been running. Turn the back of the hand to you to read it.
+On the tab "Look" you can put a watch on the left or the right wrist (`watch` in the profile: `off`, `left`, `right`). It shows the time and, below, how long the cockpit has been running, in hours and minutes: `+1:25`. Turn the back of the hand to you to read it.
 
 Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 50 % only the dark base of the hologram fades, beyond that the glowing lines do too; metal fades as a whole. Invisible controls still work and do not cover the cockpit of the game: you can put them right on the levers drawn in it. When a free hand reaches for them they show up (`reveal`, turned off on the same page). With the menu open and while arranging, everything is visible.
 

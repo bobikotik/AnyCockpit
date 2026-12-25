@@ -8,6 +8,7 @@
 #include <functional>
 #include <optional>
 
+#include "core/hand.h"
 #include "platform/log.h"
 #include "render/capture.h"
 
@@ -68,6 +69,16 @@ public:
     }
 
     bool next_frame() override {
+        const bool more = step();
+        for (int i = 0; i < 2; ++i) {
+            HandInput& h = hands_[i];
+            h.bones.clear();
+            open_hand(h.bones, rest_[i], inverse(h.device).rotate(h.aim.rotate({0, 0, -1})), h.grip);
+            if (!h.bones.empty()) h.aim.p = h.device.apply(h.bones[bone::kIndexTip].p);
+        }
+        return more;
+    }
+    bool step() {
         if (!folder_.empty()) return sequence_ == Sequence::Still ? still() : sequence_ == Sequence::Car ? drive() : script();
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
@@ -123,7 +134,7 @@ private:
         hands_[hand].pose = turn;
         hands_[hand].pose.p = palm;
         hands_[hand].device = hands_[hand].pose * translation({0, 0, -0.1f});
-        hands_[hand].aim = hands_[hand].device;
+        hands_[hand].aim = hands_[hand].device;  // along the fingers of the model, as on real controllers
         hands_[hand].fingertip = hands_[hand].device.apply({0, -0.02f, -0.02f});
     }
 
@@ -173,8 +184,18 @@ private:
         if (f >= 240) {  // free hands: the right one points at button1 and pulls the trigger, the left one touches switch1
             const Pose tilt = rotation(kX, 40), button = translation({0.06f, 0.86f, -0.68f}) * tilt,
                        toggle = translation({-0.12f, 0.86f, -0.68f}) * tilt;
-            place(kRight, {0.2f, 1.0f, -0.25f}, {});
-            r.aim = button * translation({0, 0.35f, 0}) * rotation(kX, -90);
+            Vec3 tip = {0.2f, 1.0f, -0.25f};
+            for (int i = 0; i < 5; ++i) {  // the tip moves as the hand turns
+                const Vec3 d = button.apply({0, 0.015f, 0}) - tip;
+                place(kRight, {0.2f, 1.0f, -0.25f}, rotation(kY, std::atan2(-d.x, -d.z) * kDegreesPerRadian) * rotation(kX, std::asin(d.y / length(d)) * kDegreesPerRadian));
+                if (!r.bones.empty()) tip = r.device.apply(r.bones[bone::kIndexTip].p);
+            }
+            camera_.reset();
+            if (f == 252 || f == 253) {  // the finger and the ray, from the left and from the eyes
+                camera_ = PanelView{};
+                camera_->camera = translation(tip) * (f == 252 ? rotation(kY, -90) : rotation(kX, -45)) * translation({0, 0, 0.45f});
+                camera_->fov = {-0.36f, 0.36f, -0.36f, 0.36f};
+            }
             place(kLeft, toggle.apply({0, 0.05f, 0.1f}), {});
             l.fingertip = toggle.apply({0, f < 260 ? 0.04f : 0.02f, 0});
         }
@@ -205,6 +226,8 @@ private:
         shot(165, "5-centre.bmp");
         shot(230, "6-twisted.bmp");
         shot(250, "7-pointing.bmp");
+        shot(252, "7-finger-left.bmp");
+        shot(253, "7-finger.bmp");
         shot(265, "8-pressed.bmp");
         if (f >= 315) {  // the right hand takes the lever of switch1 and flips it, then back
             const Pose toggle = translation({-0.12f, 0.86f, -0.68f}) * rotation(kX, 40);

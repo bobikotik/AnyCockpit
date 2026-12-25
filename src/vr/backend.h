@@ -18,7 +18,7 @@ struct HandInput {
     bool tracked = false;  // only `device` and `index` are usable, e.g. while the SteamVR menu owns the input
     Pose pose;             // the palm (SteamVR "handgrip")
     Pose device;           // origin of the controller and hand models, about 10 cm ahead of the palm on Quest controllers
-    Pose aim;              // where the controller points: -Z
+    Pose aim;              // where the index finger points: -Z, from its tip
     Vec3 fingertip;        // of the index finger
     unsigned index = ~0u;  // tracked device
     float grip = 0, trigger = 0;
@@ -50,6 +50,10 @@ public:
     virtual void capture_input(int which, bool capture) = 0;  // hide this controller's input from the game
     virtual void present(Renderer& renderer, const std::vector<ScenePanel>& panels) = 0;
     virtual float display_hz() const = 0;
+    void set_rest_hand(int which, std::vector<Pose> bones) { rest_[which] = std::move(bones); }  // of the model; for open_hand()
+
+protected:
+    std::vector<Pose> rest_[2];
 };
 
 }  // namespace anycockpit

@@ -12,6 +12,7 @@ namespace anycockpit {
 namespace {
 constexpr int kMenuPanel = 900, kWristPanel = 901, kHandPanel = 1000;  // panel ids below are control indices
 constexpr float kHandRadius = 0.17f;
+constexpr float kRayGap = 0.012f, kRayShown = 0.045f;  // metres before the fingertip
 constexpr float kNearGlow = 0.45f, kPointedGlow = 0.7f, kGlowSeconds = 0.08f, kPinchSeconds = 0.05f;
 constexpr float kRevealed = 0.7f, kInvisible = 0.02f;
 constexpr const char* kBlockNode = "block";  // half extents 1
@@ -288,6 +289,10 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         panel.hand = model.pinching > 0 ? -1 : n;  // it stays with the lever
         panel.live = true;
         add_hand(panel.items, n, device, h);
+        if (const auto& p = cockpit.pointer(n); p.instance >= 0 && p.ray) {  // the beginning of the ray, out of the finger
+            const float half = std::min(length(p.at - h.aim.p) - kRayGap, kRayShown) / 2;
+            if (half > 0) panel.items.push_back({h.aim * translation({0, 0, -kRayGap - half}), {0.0006f, 0.0006f, half}, {0.2f, 0.8f, 1.0f, 1}, block_, 1.0f});
+        }
         if (cockpit.pinched_by(n) >= 0) {  // the lever once more, so that the fingers go round it
             const auto& i = cockpit.instances()[cockpit.pinched_by(n)];
             const std::string moving = i.type.params.value("moving_node", "");

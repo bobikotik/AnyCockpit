@@ -18,6 +18,7 @@ namespace anycockpit {
 
 class CockpitView {
 public:
+    std::vector<Pose> rest_hand(int which) const { return hands_[which].bare.points.empty() ? std::vector<Pose>{} : hands_[which].bare.rest_bones(); }
     // Models that cannot be loaded are only logged.
     CockpitView(Renderer& renderer, const std::map<std::string, ControlType>& types, const std::filesystem::path& hands_folder, const std::vector<Glove>& gloves,
                 const std::vector<Material>& materials);

@@ -10,7 +10,7 @@ add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 
 # No VR and no Windows dependencies: everything here is unit-tested.
 add_library(anycockpit_core STATIC
-    src/core/feel.cpp src/core/channels.cpp src/core/keys.cpp src/core/steps.cpp src/core/config.cpp src/core/grid.cpp src/core/language.cpp src/core/gloves.cpp src/core/materials.cpp
+    src/core/feel.cpp src/core/hand.cpp src/core/channels.cpp src/core/keys.cpp src/core/steps.cpp src/core/config.cpp src/core/grid.cpp src/core/language.cpp src/core/gloves.cpp src/core/materials.cpp
     src/controls/factory.cpp src/controls/held_buttons.cpp src/controls/stick.cpp src/controls/lever.cpp src/controls/wheel.cpp src/controls/handlebar.cpp src/controls/shifter.cpp
     src/controls/button.cpp src/controls/switch.cpp src/controls/rotary.cpp src/controls/slider.cpp src/controls/size.cpp src/controls/keyboard.cpp src/controls/grid.cpp
     src/interact/cockpit.cpp src/session/pilot.cpp
@@ -51,7 +51,7 @@ endforeach()
 add_custom_command(TARGET AnyCockpit POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
     ${CMAKE_SOURCE_DIR}/third_party/openvr/openvr_api.dll $<TARGET_FILE_DIR:AnyCockpit>)
 
-add_executable(tests tests/test_feel.cpp tests/test_panel.cpp tests/test_cockpit.cpp tests/test_car.cpp tests/test_moto.cpp tests/test_check.cpp tests/test_haptics.cpp tests/test_language.cpp tests/test_editor.cpp tests/test_pilot.cpp)
+add_executable(tests tests/test_feel.cpp tests/test_panel.cpp tests/test_cockpit.cpp tests/test_car.cpp tests/test_moto.cpp tests/test_check.cpp tests/test_haptics.cpp tests/test_hand.cpp tests/test_language.cpp tests/test_editor.cpp tests/test_pilot.cpp)
 target_compile_definitions(tests PRIVATE ANYCOCKPIT_ROOT="${CMAKE_SOURCE_DIR}")
 target_include_directories(tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(tests PRIVATE anycockpit_core)
