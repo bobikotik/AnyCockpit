@@ -59,6 +59,7 @@ public:
     // Shows the changed profile. Controls that did not change keep their state. Throws like the constructor and then
     // leaves everything as it was.
     void apply(const Profile& profile);
+    void fit(int instance, float aspect);  // what it shows has this shape now
     const std::map<std::string, ControlType>& types() const { return types_; }
 
     // In editing mode the grip moves controls instead of using them, and the trigger selects.

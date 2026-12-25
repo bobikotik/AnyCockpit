@@ -27,6 +27,7 @@ public:
     // To be called in every frame in which it is wanted; what is not asked for is given up after a while. Without `fresh` the
     // last picture stays. nullopt: there is none (yet).
     std::optional<Shown> show(const std::string& source, float fps, bool fresh);
+    float aspect(const std::string& source) const;  // of its last picture, 0: none
 
 private:
     struct Capture;

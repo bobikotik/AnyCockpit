@@ -155,6 +155,11 @@ Screens::~Screens() {
     }
 }
 
+float Screens::aspect(const std::string& source) const {
+    const auto c = all_->captures.find(source);
+    return c != all_->captures.end() && c->second.shown.picture ? c->second.shown.aspect : 0;
+}
+
 std::optional<Screens::Shown> Screens::show(const std::string& source, float fps, bool fresh) {
     const auto now = Clock::now();
     try {

@@ -54,6 +54,9 @@ void Flight::frame(float dt, const Outputs& outputs) {
     note_changes();
     dress();
     feel(out);
+    for (size_t n = 0; n < cockpit_.instances().size(); ++n)
+        if (const auto screen = cockpit_.instances()[n].control->screen())
+            if (const float aspect = screens_.aspect(screen->source); aspect > 0) cockpit_.fit(static_cast<int>(n), aspect);
     vr_.present(renderer_, view_.build(cockpit_, vr_));
     measure(dt);
     if (mirrors_[0] && flown_ >= kMirrorAfter) mirror();

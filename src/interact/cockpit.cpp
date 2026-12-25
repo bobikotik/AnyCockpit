@@ -87,6 +87,12 @@ void Cockpit::apply(const Profile& profile) {
         if (instances_[n].id == selected) selected_ = static_cast<int>(n);
 }
 
+void Cockpit::fit(int n, float aspect) {
+    Instance& i = instances_[static_cast<size_t>(n)];
+    i.control->fit(aspect);
+    if (const float r = i.control->radius(); r > 0) i.type.radius = r * i.whole;
+}
+
 void Cockpit::set_editing(bool on) {
     if (on != editing_)
         for (int hand = 0; hand < 2; ++hand) {

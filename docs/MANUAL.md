@@ -149,7 +149,7 @@ In the profile these are the fields `"panel": "grid", "slot": [column, row]` of 
 
 ### A window of the desktop
 
-"Add a control" → "Desktop window" puts a window of any program, or a whole screen, into the cockpit: a map, a chat, a checklist, a video. Choose it on the page of the control with "Window"; width, shape and pictures a second are under "Properties". While arranging, take it by the bar under it. It is kept in the profile by the name of the program (`"window": "Discord.exe"`, or `"screen:1"`), and appears again when that program is opened.
+"Add a control" → "Desktop window" puts a window of any program, or a whole screen, into the cockpit: a map, a chat, a checklist, a video. Choose it on the page of the control with "Window"; width, shape and pictures a second are under "Properties". The shape "Auto" follows the window, also when you resize it; the width is then its longer side. While arranging, take it by the bar under it. It is kept in the profile by the name of the program (`"window": "Discord.exe"`, or `"screen:1"`), and appears again when that program is opened.
 
 It is only to look at: a hand or the ray does nothing to it, so the game never loses the keyboard. A minimised window stands still; a covered one normally goes on. Protected video stays black. Of several windows of one program the one used last is shown. Fewer pictures a second cost less; what does not change, or is behind you, costs almost nothing.
 

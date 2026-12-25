@@ -427,9 +427,9 @@ Shows a window of the desktop, only to look at. Lies within a sphere with a radi
 Settings in `params`:
 
 - `width` — Width, m: 0.2..1.6; normally `0.5`
-- `shape` — Shape: `"16:9"` (16:9), `"21:9"` (21:9), `"4:3"` (4:3), `"1:1"` (1:1), `"9:16"` (9:16); normally `"16:9"`
+- `shape` — Shape: `"auto"` (Auto), `"16:9"` (16:9), `"21:9"` (21:9), `"4:3"` (4:3), `"1:1"` (1:1), `"9:16"` (9:16); normally `"auto"`
 - `fps` — Pictures a second: `5` (5), `15` (15), `30` (30); normally `15`
-- `window` — what is shown: the program that the window belongs to, `"Discord.exe"`, or a whole screen, `"screen:1"`. Another shape than that of the window leaves dark bars.
+- `window` — what is shown: the program that the window belongs to, `"Discord.exe"`, or a whole screen, `"screen:1"`. The shape `auto` is that of the window, and `width` its longer side; another one leaves dark bars.
 
 ## Targets (`target`)
 

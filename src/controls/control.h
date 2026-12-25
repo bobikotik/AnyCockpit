@@ -128,6 +128,7 @@ public:
     virtual void unpinch() {}
 
     virtual std::optional<Screen> screen() const { return std::nullopt; }
+    virtual void fit(float /*aspect*/) {}  // width : height of what is shown now
     virtual GripPoint carry_bar() const { return {}; }  // where it is taken while arranging; radius 0: anywhere
 
     virtual void tick(float /*dt*/) {}

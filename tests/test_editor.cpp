@@ -1684,6 +1684,18 @@ TEST_CASE("a window of the desktop is added, chosen and kept") {
     REQUIRE(control.screen());
     CHECK(control.screen()->source == "Discord.exe");
     CHECK(control.screen()->half_x == Approx(0.25f));
+    // It takes the shape of what it shows; the longer side stays.
+    const int n = static_cast<int>(r.cockpit->instances().size()) - 1;
+    r.cockpit->fit(n, 2);
+    CHECK(control.screen()->half_z == Approx(0.125f));
+    const float wide = r.cockpit->instances().back().type.radius;
+    r.cockpit->fit(n, 0.5f);
+    CHECK(control.screen()->half_x == Approx(0.125f));
+    CHECK(control.screen()->half_z == Approx(0.25f));
+    CHECK(r.cockpit->instances().back().type.radius > wide);
+    const auto fixed = make_control("window", {{"shape", "4:3"}});
+    fixed->fit(2);
+    CHECK(fixed->screen()->half_x / fixed->screen()->half_z == Approx(4.0f / 3));
     CHECK(control.pads().empty());  // the ray and the finger go through it
 
     CHECK_THROWS(make_control("window", {{"width", 9}}));
