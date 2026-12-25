@@ -191,6 +191,8 @@ struct Behavior {
     std::vector<std::string> more = {};  // other names in "params" that it reads
     // Whether a channel stays at rest with these settings. The buttons of a held control are seen to by themselves.
     bool (*unused)(const std::string& channel, const nlohmann::json& params) = nullptr;
+    // Whether a channel shows how the control stands, so that bindings of others may depend on it.
+    bool (*stands)(const std::string& channel, const nlohmann::json& params) = nullptr;
     int (*marks)(const nlohmann::json& params) = nullptr;  // how many names in "marks" are seen with these settings
     std::string reference = {};  // lines about `more` for REFERENCE.md
     nlohmann::json all_channels = nlohmann::json::object();  // settings with which it has all of its channels

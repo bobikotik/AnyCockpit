@@ -209,6 +209,7 @@ Behavior rotary_behavior() {
                 if (channel.find(".pos_") == std::string::npos && channel.find(".press_") == std::string::npos) return false;
                 return params.value("turn", "") != "marks" || std::stoi(channel.substr(channel.find_last_of('_') + 1)) > params.value("positions", 0);
             },
+            .stands = [](const std::string& channel, const nlohmann::json&) { return channel.find(".pos_") != std::string::npos; },
             .marks = [](const nlohmann::json& params) { return params.contains("dial_radius") && params.value("turn", "") == "marks" ? params.value("positions", 0) : 0; },
             .reference = "- `marks` — names of the marks, only for `selector_dial`: `[\"BOMB\", \"CARGO\"]`; up to 6 capitals (4 with 9 or 10 marks, longer names get small), set `positions` to their number\n"
                          "- `initial` — the mark it stands at first: 1..10; normally `1`\n"};

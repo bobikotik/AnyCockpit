@@ -131,6 +131,7 @@ Four tabs are always at the top: **Cockpit** (arranging, new controls, the list 
 - **Add a control**: a new one gets free vJoy axes and buttons at once.
 - **Rename** a control: letters appear in the menu, and the name changes on the control at once. On a rotary switch the arrows go on to the names of its marks. Up to 5–6 letters are read best, longer names get smaller. A stick or a throttle has no name plate, its name is seen only in the menu.
 - **Bindings** of a control: an axis, a button, a key with Ctrl/Shift/Alt or a gamepad button. "Send a signal in 3 s" presses only this channel: in the meantime click the binding field in the menu of the game.
+- **When** on the page of a binding: the action can depend on how another control stands. "Always" → a mark of a rotary switch, a position of a toggle switch or a button that stays down; then bind it as usual. So the hat picks enemies or cargo, whichever the switch shows. The page lists all the marks with what is bound to each. Deleting a control that others depend on asks first.
 - **Undo** takes changes back, **Save** writes the profile. Comments in the file are lost then; the former file stays next to it as `.json.bak`.
 
 ### Sensitivity and dead zones

@@ -20,7 +20,9 @@ void copy_control(Profile& profile, int which, const Cockpit& cockpit);
 // Other looks of the same thing, itself included: they take the same room and stand in the same place, so one can be put
 // for another and keeps its bindings and settings. One entry: there are no others.
 std::vector<std::string> models_of(const std::string& type, const ControlTypes& types);
-void remove_control(Profile& profile, int which);  // with its bindings
-void set_target(Profile& profile, const std::string& channel, const std::string& target);  // instead of all it had; "": none
+void remove_control(Profile& profile, int which);  // with its bindings and those of others that depend on it
+int dependents(const Profile& profile, const std::string& id);  // bindings of other controls that depend on this one
+// Instead of what the channel had under the same condition; "": none.
+void set_target(Profile& profile, const std::string& channel, const std::string& when, const std::string& target);
 
 }  // namespace anycockpit

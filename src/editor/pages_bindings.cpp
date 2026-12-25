@@ -28,24 +28,74 @@ void Editor::bindings_page() {
     std::stable_sort(names.begin(), names.end(), [](const auto& a, const auto& b) { return channel_rank(a) < channel_rank(b); });
     std::vector<Entry> entries;
     for (const std::string& name : names)
-        entries.push_back({channel_name(name) + ": " + targets_of(name), [this, name] {
-            go(Page::Channel);
-            channel_ = name;
+        entries.push_back({called(name) + ": " + targets_of(name), [this, name] {
+            open_channel(name);
         }});
     add_list(menu_, entries, 2, 2, 7);
 }
 
+// With conditions: the one that is met now, or else the first.
+void Editor::open_channel(const std::string& channel) {
+    go(Page::Channel);
+    channel_ = channel;
+    when_.clear();
+    const Channels now = cockpit_.channels();
+    bool first = true;
+    for (const Binding& b : profile_.bindings) {
+        if (b.channel != channel) continue;
+        const auto gate = now.find(b.when);
+        const bool met = gate != now.end() && gate->second.value > 0.5f;
+        if (first || met) when_ = b.when;
+        first = false;
+        if (met) break;
+    }
+}
+
+// What the channel does while other controls stand so or so. The whole table is seen at once.
+void Editor::when_page() {
+    header(tr("{}: depends on", called(channel_)), Page::Channel);
+    const auto entry = [this](const std::string& when, const std::string& name) {
+        const std::string target = targets_of(channel_, &when);
+        return Entry{target == "-" ? name : name + ": " + target, [this, when] { go(Page::Channel); when_ = when; refresh(); }, when == when_};
+    };
+    std::vector<Group> all{{tr("Nothing"), {entry("", tr("Always"))}}};
+    std::vector<std::string> known{""};
+    for (const Cockpit::Instance& i : cockpit_.instances()) {
+        const Behavior& b = behavior(i.type.behavior);
+        if (!b.stands) continue;
+        nlohmann::json params = i.type.params;
+        params.merge_patch(i.params);
+        Channels channels;
+        i.control->publish(i.id, channels);
+        std::vector<std::string> names;
+        for (const auto& [name, c] : channels)
+            if (b.stands(name, params) && !is_unused(name, params)) names.push_back(name);
+        if (names.empty()) continue;
+        std::stable_sort(names.begin(), names.end(), [](const auto& x, const auto& y) { return channel_rank(x) < channel_rank(y); });
+        const std::string label = i.params.value("label", "");
+        Group g{label.empty() ? i.id : label, {}};
+        for (const std::string& name : names) g.entries.push_back(entry(name, called(name))), known.push_back(name);
+        all.push_back(g);
+    }
+    Group other{tr("Others"), {}};  // written in the file, or left by a control that is gone
+    for (const Binding& b : profile_.bindings)
+        if (b.channel == channel_ && std::find(known.begin(), known.end(), b.when) == known.end()) other.entries.push_back(entry(b.when, stand_name(b.when))), known.push_back(b.when);
+    if (!other.entries.empty()) all.push_back(other);
+    add_groups(menu_, all, kFirstRow, kRows);
+}
+
 void Editor::channel_page() {
-    const auto whole = std::find_if(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& b) { return b.channel == channel_; });
+    const auto whole = std::find_if(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& b) { return b.channel == channel_ && b.when == when_; });
     const bool bound = whole != profile_.bindings.end();
-    header(channel_name(channel_), Page::Bindings);
-    menu_.text(2, 0, 12, tr("Now: {}", targets_of(channel_)));
+    header(called(channel_), Page::Bindings);
+    menu_.text(2, 0, 6, tr("Now: {}", targets_of(channel_, &when_)));
+    menu_.button(2, 6, 12, when_.empty() ? tr("Always") : tr("When {}", stand_name(when_)), [this] { go(Page::When); }, !when_.empty());
     menu_.button(3, 0, 6, tr("Joystick axis"), [this] { go(Page::Axis); });
     menu_.button(3, 6, 12, tr("Joystick button"), [this] {
         button_device_ = 1;
         button_number_ = 1;
         for (const Binding& b : profile_.bindings)
-            if (b.channel == channel_ && std::sscanf(b.target.c_str(), "vjoy:%d:button:%d", &button_device_, &button_number_) == 2) break;
+            if (b.channel == channel_ && b.when == when_ && std::sscanf(b.target.c_str(), "vjoy:%d:button:%d", &button_device_, &button_number_) == 2) break;
         go(Page::Button);
     });
     menu_.button(4, 0, 6, tr("Key"), [this] { go(Page::Key); });
@@ -55,7 +105,7 @@ void Editor::channel_page() {
         menu_.button(5, 6, 12, whole->invert ? tr("Inverted: yes") : tr("Inverted: no"), [this] {
             change([&](Profile& p) {
                 for (Binding& b : p.bindings)
-                    if (b.channel == channel_) b.invert = !b.invert;
+                    if (b.channel == channel_ && b.when == when_) b.invert = !b.invert;
             });
         }, whole->invert);
     menu_.text(6, 0, 12, tr("To bind it in the menu of the game:"));
@@ -72,7 +122,7 @@ void Editor::channel_page() {
 }
 
 void Editor::axis_page() {
-    header(tr("{}: axis", channel_name(channel_)), Page::Channel);
+    header(tr("{}: axis", called(channel_)), Page::Channel);
     std::vector<Entry> entries;
     for (int device = 1; device <= 2; ++device)
         for (const std::string& axis : kVJoyAxes) {
@@ -84,7 +134,7 @@ void Editor::axis_page() {
 }
 
 void Editor::button_page() {
-    header(tr("{}: button", channel_name(channel_)), Page::Channel);
+    header(tr("{}: button", called(channel_)), Page::Channel);
     const auto target = [this] { return "vjoy:" + std::to_string(button_device_) + ":button:" + std::to_string(button_number_); };
     const auto by = [this](int n) { return [this, n] { button_number_ = std::clamp(button_number_ + n, 1, 128); }; };
     menu_.text(2, 0, 6, tr("vJoy device"));
@@ -108,7 +158,7 @@ void Editor::button_page() {
 }
 
 void Editor::key_page() {
-    header(tr("{}: key", channel_name(channel_)), Page::Channel);
+    header(tr("{}: key", called(channel_)), Page::Channel);
     for (int i = 0; i < 3; ++i)
         menu_.button(2, 4.0f * static_cast<float>(i), 4.0f * static_cast<float>(i + 1), kModifiers[i], [this, i] { modifiers_[i] = !modifiers_[i]; }, modifiers_[i]);
     std::vector<Entry> entries;
@@ -123,7 +173,7 @@ void Editor::key_page() {
 }
 
 void Editor::xbox_page() {
-    header(channel_name(channel_) + ": Xbox", Page::Channel);
+    header(called(channel_) + ": Xbox", Page::Channel);
     std::vector<Entry> entries;
     const auto add = [&](const std::string& kind, const std::string& name) {
         const std::string t = "xbox:1:" + kind + ":" + name, user = user_of(profile_, t);

@@ -130,6 +130,7 @@ Behavior switch_behavior() {
                          {"pulse", "Signal of a position", 0, 0, 0, {{"hold", false}, {"pulse", true}}},
                          {"spring", "Returns to middle", 0, 0, 0, {{"no", false}, {"yes", true}}}},
             .unused = [](const std::string& channel, const nlohmann::json& params) { return channel.ends_with(".middle") && params.value("positions", 2) == 2; },
+            .stands = [](const std::string& channel, const nlohmann::json& params) { return !channel.ends_with(".flip") && !params.value("pulse", false); },
             .all_channels = {{"positions", 3}}};
 }
 

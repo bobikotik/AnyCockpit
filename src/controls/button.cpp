@@ -52,7 +52,8 @@ Behavior button_behavior() {
     return {.name = "button", .make = make<Button>, .shelf = Behavior::Shelf::ForPanels,
             .settings = {{"latching", "Stays down", 0, 0, 0, {{"no", false}, {"yes", true}}},
                          {"color", "Colour", 0, 0, 0, {{"red", json::array({0.6, 0.04, 0.02})}, {"yellow", json::array({0.75, 0.35, 0.02})},
-                                                       {"green", json::array({0.03, 0.55, 0.1})}, {"blue", json::array({0.03, 0.2, 0.7})}}}}};
+                                                       {"green", json::array({0.03, 0.55, 0.1})}, {"blue", json::array({0.03, 0.2, 0.7})}}}},
+            .stands = [](const std::string&, const json& params) { return params.value("latching", false); }};
 }
 
 }  // namespace anycockpit

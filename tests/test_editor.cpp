@@ -420,6 +420,74 @@ TEST_CASE("names are typed in the menu") {
     CHECK(parse_profile(read_json(r.editor->file())).controls[0].params.at("label") == "Q");
 }
 
+TEST_CASE("what a button does can depend on a rotary switch") {
+    Rig r;
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    r.tap("Rotary switch");
+    const std::string dial = r.editor->profile().controls.back().id;
+    r.tap("Rename");
+    r.tap("Erase all");
+    for (const char* key : {"T", "O"}) r.tap(key);
+    r.tap("→");
+    r.tap("A");
+    r.tap("→");
+    r.tap("B");
+    for (int i = 0; i < static_cast<int>(r.editor->profile().controls.size()); ++i)
+        if (r.editor->profile().controls[i].id == "stick") r.cockpit->select(i);
+    r.tap("Control");
+    r.tap("Bindings");
+    const auto bound = [&](const std::string& when) {
+        std::string s;
+        for (const Binding& b : r.editor->profile().bindings)
+            if (b.channel == "stick.lower" && b.when == when) s += b.target;
+        return s;
+    };
+    const std::string before = bound("");
+    REQUIRE_FALSE(before.empty());
+    r.tap("Button A/X: " + target_name(before));
+    r.tap("Remove the binding");
+    CHECK(bound("").empty());
+    r.tap("Always");
+    r.tap("A");
+    CHECK(r.shows("When TO: A"));
+    r.tap("Key");
+    r.tap("H");
+    CHECK(bound(dial + ".pos_1") == "key:H");
+    r.tap("When TO: A");
+    CHECK(r.shows("A: Key H"));
+    r.tap("B");
+    r.tap("Key");
+    r.tap("Y");
+    CHECK(bound(dial + ".pos_1") == "key:H");
+    CHECK(bound(dial + ".pos_2") == "key:Y");
+    r.tap("Send only this to the game");  // wherever the switch stands
+    REQUIRE(r.editor->bindings().size() == 1);
+    CHECK((r.editor->bindings()[0].target == "key:Y" && r.editor->bindings()[0].when.empty()));
+    r.tap("← Back");
+    CHECK(r.editor->bindings().size() > 1);
+    r.tap("Button A/X: by TO");
+    CHECK(r.shows("When TO: A"));  // where it stands
+
+    // The switch cannot be deleted unawares.
+    r.cockpit->select(static_cast<int>(r.editor->profile().controls.size()) - 1);
+    r.tap("Control");
+    const size_t controls = r.editor->profile().controls.size();
+    r.tap("Bindings");
+    CHECK(r.shows("A, press"));
+    r.tap("← Back");
+    r.tap("Delete");
+    CHECK(r.shows("Actions that depend on it: 2"));
+    CHECK(r.editor->profile().controls.size() == controls);
+    r.tap("Cancel");
+    r.tap("Delete");
+    r.tap("Delete");
+    CHECK(r.editor->profile().controls.size() == controls - 1);
+    CHECK(bound(dial + ".pos_1").empty());
+    r.tap("Undo");
+    CHECK(bound(dial + ".pos_1") == "key:H");
+}
+
 TEST_CASE("the mode of the throttle") {
     Rig r("xbox");
     r.tap("Control");

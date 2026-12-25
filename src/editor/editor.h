@@ -67,7 +67,7 @@ public:
     void show(int page);         // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm };
     enum class Tab { Cockpit, Control, Look, Profile };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -86,6 +86,9 @@ private:
     void settings_page();
     void curves_page();
     void name_page();
+    void when_page();
+    void confirm_page();
+    void ask(const std::string& title, std::vector<std::string> lines, const std::string& yes, Menu::Action action, Page back);
     void type_name(const std::string& text);
     std::string typed_name() const;
     void bindings_page();
@@ -111,7 +114,11 @@ private:
     void keep_for_game(const std::string& profile);  // "": none
     const Placement* selected() const;
     std::string display_name(const Placement& p) const;
-    std::string targets_of(const std::string& channel) const;
+    std::string targets_of(const std::string& channel, const std::string* when = nullptr) const;  // under this condition, or all in short
+    const Placement* owner_of(const std::string& channel) const;
+    std::string called(const std::string& channel) const;  // like channel_name(), with the player's names of marks
+    std::string stand_name(const std::string& channel) const;  // of a condition: "TARGET: CARGO"
+    void open_channel(const std::string& channel);
 
     Cockpit& cockpit_;
     Profile profile_;
@@ -130,10 +137,12 @@ private:
     int controls_top_ = 0;  // where the list of controls was left
     std::string filling_;  // the panel that the Add page puts new controls on
     std::string channel_;  // being bound
+    std::string when_;     // under this condition; "": always
     std::string tuned_;    // Tunable::key on the page with the curves
     int named_ = 0;         // on the page with the letters: 0 the control itself, or a mark of it, from 1
     bool typing_ = false;   // a name is undone as a whole, not by letters
     std::string letters_;   // code of the language whose letters are shown
+    struct Question { std::vector<std::string> lines; std::string title, yes; Menu::Action action; Page back = Page::Main; } question_;
     std::string title_, status_;
     Menu::Action back_;
     float status_left_ = 0;

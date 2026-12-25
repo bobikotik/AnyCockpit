@@ -25,7 +25,17 @@ void Editor::control_page() {
     else menu_.button(2, 0, 6, tr("Bindings"), [this] { go(Page::Bindings); });
     menu_.button(2, 6, 12, tr("Properties"), behavior(cockpit_.types().at(p.type).behavior).settings.empty() ? nullptr : Menu::Action([this] { go(Page::Settings); }));
     menu_.button(7, 0, 6, panel ? tr("Copy with its buttons") : tr("Copy"), [this] { copy_control(); });
-    menu_.button(7, 6, 12, tr("Delete"), [this] { remove_control(); });
+    menu_.button(7, 6, 12, tr("Delete"), [this, p] {
+        const int others = dependents(profile_, p.id);
+        if (others == 0) return remove_control();
+        std::string who;
+        for (const Placement& c : profile_.controls)
+            if (c.id != p.id && std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& b) {
+                    return b.when.rfind(p.id + ".", 0) == 0 && b.channel.rfind(c.id + ".", 0) == 0;
+                })) who += (who.empty() ? "" : ", ") + display_name(c);
+        ask(tr("Delete {}?", display_name(p)), {tr("Actions that depend on it: {}", std::to_string(others)), who, tr("They will be deleted too")},
+            tr("Delete"), [this] { remove_control(); }, Page::Control);
+    });
     const bool editing = cockpit_.editing();
     menu_.button(8, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
     const bool tuned = !cockpit_.instances()[n].control->tunables().empty();

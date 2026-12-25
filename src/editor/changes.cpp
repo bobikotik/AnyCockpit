@@ -84,15 +84,23 @@ std::vector<std::string> models_of(const std::string& type, const ControlTypes& 
 
 void remove_control(Profile& profile, int which) {
     const std::string prefix = profile.controls[static_cast<size_t>(which)].id + ".";
-    std::erase_if(profile.bindings, [&](const Binding& b) { return b.channel.rfind(prefix, 0) == 0; });
+    std::erase_if(profile.bindings, [&](const Binding& b) { return b.channel.rfind(prefix, 0) == 0 || b.when.rfind(prefix, 0) == 0; });
     profile.controls.erase(profile.controls.begin() + which);
 }
 
-void set_target(Profile& profile, const std::string& channel, const std::string& target) {
-    const auto old = std::find_if(profile.bindings.begin(), profile.bindings.end(), [&](const Binding& b) { return b.channel == channel; });
+int dependents(const Profile& profile, const std::string& id) {
+    const std::string prefix = id + ".";
+    return static_cast<int>(std::count_if(profile.bindings.begin(), profile.bindings.end(), [&](const Binding& b) {
+        return b.when.rfind(prefix, 0) == 0 && b.channel.rfind(prefix, 0) != 0;
+    }));
+}
+
+void set_target(Profile& profile, const std::string& channel, const std::string& when, const std::string& target) {
+    const auto same = [&](const Binding& b) { return b.channel == channel && b.when == when; };
+    const auto old = std::find_if(profile.bindings.begin(), profile.bindings.end(), same);
     const bool invert = old != profile.bindings.end() && old->invert;
-    std::erase_if(profile.bindings, [&](const Binding& b) { return b.channel == channel; });
-    if (!target.empty()) profile.bindings.push_back({channel, target, invert});
+    std::erase_if(profile.bindings, same);
+    if (!target.empty()) profile.bindings.push_back({channel, target, invert, 0, when});
 }
 
 }  // namespace anycockpit

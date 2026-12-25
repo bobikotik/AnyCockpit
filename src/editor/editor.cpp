@@ -77,7 +77,10 @@ void Editor::refresh() {
     const std::vector<Binding> all = cockpit_.bindings(profile_);
     outgoing_.clear();
     for (const Binding& b : all)
-        if (!one || b.channel == channel_) outgoing_.push_back(b);
+        if (!one || (b.channel == channel_ && b.when == when_)) {
+            outgoing_.push_back(b);
+            if (one) outgoing_.back().when.clear();  // wherever the other control stands now
+        }
     ++version_;
 }
 
@@ -139,12 +142,47 @@ std::string Editor::display_name(const Placement& p) const {
     return tr(cockpit_.types().at(p.type).name) + " " + (label.empty() ? p.id : label);
 }
 
-std::string Editor::targets_of(const std::string& channel) const {
+const Placement* Editor::owner_of(const std::string& channel) const {
+    for (const Placement& p : profile_.controls)
+        if (channel.rfind(p.id + ".", 0) == 0) return &p;
+    return nullptr;
+}
+
+std::string Editor::called(const std::string& channel) const {
+    const Placement* p = owner_of(channel);
+    const bool stands = channel.find(".pos_") != std::string::npos, pressed = channel.find(".press_") != std::string::npos;
+    if (!p || (!stands && !pressed)) return channel_name(channel);
+    nlohmann::json params = cockpit_.types().at(p->type).params;
+    params.merge_patch(p->params);
+    const Behavior& b = behavior(cockpit_.types().at(p->type).behavior);
+    const auto marks = params.value("marks", std::vector<std::string>{});
+    const size_t n = std::stoul(channel.substr(channel.rfind('_') + 1));
+    if (!b.marks || b.marks(params) <= 0 || n < 1 || n > marks.size() || marks[n - 1].empty()) return channel_name(channel);
+    return pressed ? tr("{}, press", marks[n - 1]) : marks[n - 1];
+}
+
+std::string Editor::stand_name(const std::string& channel) const {
+    const Placement* p = owner_of(channel);
+    if (!p) return tr("{} (is gone)", channel);
+    const std::string label = p->params.value("label", "");
+    return (label.empty() ? p->id : label) + ": " + called(channel);
+}
+
+std::string Editor::targets_of(const std::string& channel, const std::string* when) const {
     std::string s;
+    std::vector<std::string> by;  // controls it depends on
     for (const Binding& b : cockpit_.bindings(profile_)) {
-        if (b.channel != channel) continue;
+        if (b.channel != channel || (when && b.when != *when)) continue;
+        if (!when && !b.when.empty()) {
+            const Placement* p = owner_of(b.when);
+            const std::string label = p ? p->params.value("label", "") : "?";
+            const std::string name = tr("by {}", label.empty() ? p->id : label);
+            if (std::find(by.begin(), by.end(), name) == by.end()) by.push_back(name);
+            continue;
+        }
         s += (s.empty() ? "" : ", ") + target_name(b.target) + (b.part > 0 ? " (+)" : b.part < 0 ? " (-)" : "");
     }
+    for (const std::string& name : by) s += (s.empty() ? "" : ", ") + name;
     return s.empty() ? "-" : s;
 }
 
@@ -167,7 +205,7 @@ void Editor::pin(const Pose& pose) {
 void Editor::show(int page) {
     if (cockpit_.selected() < 0) cockpit_.select(1);
     if (page_ != static_cast<Page>(page)) go(static_cast<Page>(page));
-    if (page_ >= Page::Channel && page_ <= Page::Xbox && channel_.empty() && selected()) channel_ = selected()->id + ".trigger";
+    if (((page_ >= Page::Channel && page_ <= Page::Xbox) || page_ == Page::When) && channel_.empty() && selected()) channel_ = selected()->id + ".trigger";
 }
 
 void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, float dt) {
@@ -253,7 +291,7 @@ void Editor::remove_control() {
 }
 
 void Editor::set_target(const std::string& target) {
-    change([&](Profile& p) { anycockpit::set_target(p, channel_, target); });
+    change([&](Profile& p) { anycockpit::set_target(p, channel_, when_, target); });
 }
 
 void Editor::save(const std::filesystem::path& file) {
@@ -287,11 +325,12 @@ void Editor::load(const std::filesystem::path& file) {
 // ---- the menu
 
 void Editor::go(Page page) {
-    if (page != Page::Channel && page != Page::Axis && page != Page::Button && page != Page::Key && page != Page::Xbox) {
+    if (page != Page::Channel && page != Page::Axis && page != Page::Button && page != Page::Key && page != Page::Xbox && page != Page::When) {
         const bool filtered = only_this_ || signal_ >= 0;
         only_this_ = false;
         signal_ = -1;
         channel_.clear();
+        when_.clear();
         if (filtered) refresh();
     }
     if (page_ == Page::Controls) controls_top_ = menu_.top();
@@ -304,13 +343,13 @@ void Editor::go(Page page) {
 }
 
 Editor::Tab Editor::tab() const {
-    if (page_ == Page::Name) return Tab::Control;
+    if (page_ == Page::Name || page_ == Page::When || page_ == Page::Confirm) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
     return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
 }
 
 void Editor::build() {
-    if (((page_ > Page::Control && page_ <= Page::Xbox) || page_ == Page::Name) && !selected()) go(Page::Control);
+    if (((page_ > Page::Control && page_ <= Page::Xbox) || page_ == Page::Name || page_ == Page::When) && !selected()) go(Page::Control);
     menu_.clear();
     title_.clear();
     back_ = nullptr;
@@ -339,6 +378,8 @@ void Editor::build() {
         case Page::Profiles: profiles_page(); break;
         case Page::Materials: materials_page(); break;
         case Page::Name: name_page(); break;
+        case Page::When: when_page(); break;
+        case Page::Confirm: confirm_page(); break;
     }
     menu_.text(kTitleRow, 0.2f, 11.8f, status_left_ > 0 ? status_ : title_);
     menu_.button(kLastRow, 1.3f, 4.4f, tr("← Back"), back_);
@@ -349,6 +390,18 @@ void Editor::build() {
         change([&](Profile& p) { p = last; }, false);
     }));
     menu_.button(kLastRow, 7.6f, 10.7f, unsaved_ ? tr("Save") : tr("Saved"), unsaved_ ? Menu::Action([this] { save(file_); }) : nullptr);
+}
+
+void Editor::ask(const std::string& title, std::vector<std::string> lines, const std::string& yes, Menu::Action action, Page back) {
+    go(Page::Confirm);
+    question_ = {std::move(lines), title, yes, std::move(action), back};
+}
+
+void Editor::confirm_page() {
+    header(question_.title, question_.back);
+    for (size_t i = 0; i < question_.lines.size(); ++i) menu_.text(3 + static_cast<int>(i), 0, 12, question_.lines[i]);
+    menu_.button(6, 0, 6, question_.yes, question_.action);
+    menu_.button(6, 6, 12, tr("Cancel"), [this] { go(question_.back); });
 }
 
 void Editor::header(const std::string& title) { title_ = title; }
