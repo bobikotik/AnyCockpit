@@ -49,7 +49,9 @@ void Editor::profiles_page() {
             empty.haptics = profile_.haptics;
             empty.sound = profile_.sound;
             empty.style = profile_.style;
+            empty.material = profile_.material;
             empty.gloves = profile_.gloves;
+            empty.watch = profile_.watch;
             empty.color = profile_.color;
             empty.opacity = profile_.opacity;
             empty.reveal = profile_.reveal;

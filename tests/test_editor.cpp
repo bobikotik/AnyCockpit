@@ -355,6 +355,17 @@ TEST_CASE("one throttle is put for the other and keeps its place, settings and b
     CHECK(models_of("keyboard_basic", types).size() == 1);
 }
 
+TEST_CASE("a new profile looks like the one before it") {
+    Rig r;
+    r.editor->adjust([](Profile& p) { p.style = Style::Metal, p.material = "carbon", p.gloves = "tactical", p.watch = Wrist::Left; });
+    r.tap("Save");
+    r.tap("Profile");
+    r.tap("New, empty");
+    const Profile& p = r.editor->profile();
+    CHECK(p.controls.empty());
+    CHECK((p.style == Style::Metal && p.material == "carbon" && p.gloves == "tactical" && p.watch == Wrist::Left));
+}
+
 TEST_CASE("the mode of the throttle") {
     Rig r("xbox");
     r.tap("Control");
