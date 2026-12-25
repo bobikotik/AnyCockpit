@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "controls/size.h"
 #include "core/grid.h"
 #include "core/language.h"
 #include "editor/assign.h"
@@ -21,11 +22,22 @@ void Editor::control_page() {
     const int n = cockpit_.selected();
     header(display_name(p), Page::Controls);
     const bool panel = is_grid(cockpit_.types().at(p.type));
-    if (panel) menu_.button(2, 0, 6, tr("Add to the panel"), [this, id = p.id] { go(Page::Add); filling_ = id; });
-    else menu_.button(2, 0, 6, tr("Bindings"), [this] { go(Page::Bindings); });
-    menu_.button(2, 6, 12, tr("Properties"), behavior(cockpit_.types().at(p.type).behavior).settings.empty() ? nullptr : Menu::Action([this] { go(Page::Settings); }));
-    menu_.button(7, 0, 6, panel ? tr("Copy with its buttons") : tr("Copy"), [this] { copy_control(); });
-    menu_.button(7, 6, 12, tr("Delete"), [this, p] {
+    const bool tuned = !cockpit_.instances()[n].control->tunables().empty();
+    const float third = tuned ? 4.0f : 6.0f;
+    if (panel) menu_.button(2, 0, third, tr("Add to the panel"), [this, id = p.id] { go(Page::Add); filling_ = id; });
+    else menu_.button(2, 0, third, tr("Bindings"), [this] { go(Page::Bindings); });
+    if (tuned)
+        menu_.button(2, 8, 12, tr("Sensitivity"), [this] {
+            go(Page::Curves);
+            cockpit_.set_editing(false);  // to try it
+        });
+    menu_.button(2, third, 2 * third, tr("Properties"), behavior(cockpit_.types().at(p.type).behavior).settings.empty() ? nullptr : Menu::Action([this] { go(Page::Settings); }));
+    menu_.button(7, 0, panel ? 5.0f : 4.0f, panel ? tr("Copy with its buttons") : tr("Copy"), [this] { copy_control(); });
+    menu_.button(7, panel ? 5.0f : 4.0f, 8, tr("Rename"), [this, p] {
+        go(Page::Name);
+        letters_of(typed_name());
+    });
+    menu_.button(7, 8, 12, tr("Delete"), [this, p] {
         const int others = dependents(profile_, p.id);
         if (others == 0) return remove_control();
         std::string who;
@@ -38,16 +50,6 @@ void Editor::control_page() {
     });
     const bool editing = cockpit_.editing();
     menu_.button(8, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
-    const bool tuned = !cockpit_.instances()[n].control->tunables().empty();
-    menu_.button(3, tuned ? 7.5f : 0, 12, tr("Rename"), [this, p] {
-        go(Page::Name);
-        letters_of(typed_name());
-    });
-    if (tuned)
-        menu_.button(3, 0, 7.5f, tr("Sensitivity and dead zones"), [this] {
-            go(Page::Curves);
-            cockpit_.set_editing(false);  // to try it
-        });
     if (!p.panel.empty()) {  // its place is given by the panel
         menu_.button(4, 0, 6, tr("Whole panel"), [this, id = p.panel] {
             for (size_t k = 0; k < profile_.controls.size(); ++k)
@@ -61,6 +63,17 @@ void Editor::control_page() {
         });
         return;
     }
+    const auto resize = [this, n](float by) {
+        return [this, n, by] {
+            change([&](Profile& q) {
+                nlohmann::json& params = q.controls[n].params;
+                const float size = std::round(std::clamp(params.value("size", 1.0f) + by, kSmallest, kLargest) * 10) / 10;
+                if (size == 1) params.erase("size");
+                else params["size"] = std::round(size * 10.0) / 10.0;
+            });
+        };
+    };
+    add_stepper(menu_, 3, tr("Size"), number(std::round(p.params.value("size", 1.0f) * 100)) + "%", resize(-0.1f), resize(0.1f));
     menu_.button(4, 0, 6, tr("Set level"), [this, n] {
         change([n](Profile& q) { q.controls[n].pose = with_angles(q.controls[n].pose.p, {angles(q.controls[n].pose).yaw, 0, 0}); });
     });

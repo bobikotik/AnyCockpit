@@ -15,7 +15,7 @@ inline Vec3 operator*(Vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
 inline float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float length(Vec3 a) { return std::sqrt(dot(a, a)); }
 
-// m[row][col]; the columns are the local axes expressed in the parent space.
+// m[row][col]; the columns are the local axes expressed in the parent space. Of length 1, except in scaled().
 struct Pose {
     float m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
     Vec3 p;
@@ -41,8 +41,10 @@ inline Pose operator*(const Pose& a, const Pose& b) {
 
 inline Pose inverse(const Pose& a) {
     Pose r;
+    float size = dot({a.m[0][0], a.m[1][0], a.m[2][0]}, {a.m[0][0], a.m[1][0], a.m[2][0]});  // squared
+    if (std::fabs(size - 1) < 1e-3f) size = 1;
     for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j) r.m[i][j] = a.m[j][i];
+        for (int j = 0; j < 3; ++j) r.m[i][j] = a.m[j][i] / size;
     r.p = r.rotate(a.p) * -1.0f;
     return r;
 }
@@ -51,6 +53,22 @@ inline Pose translation(Vec3 p) {
     Pose r;
     r.p = p;
     return r;
+}
+
+// Makes everything so many times as large. inverse() of a product with it is right too.
+inline Pose scaled(float s) {
+    Pose r;
+    r.m[0][0] = r.m[1][1] = r.m[2][2] = s;
+    return r;
+}
+
+// The same place and direction without the size.
+inline Pose rigid(Pose a) {
+    const float s = length({a.m[0][0], a.m[1][0], a.m[2][0]});
+    if (std::fabs(s - 1) < 1e-4f) return a;
+    for (auto& row : a.m)
+        for (float& v : row) v /= s;
+    return a;
 }
 
 // Rotation about a unit axis, degrees.

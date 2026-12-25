@@ -7,6 +7,7 @@
 #include <sstream>
 
 #include "controls/control.h"
+#include "controls/size.h"
 #include "core/grid.h"
 #include "core/keys.h"
 #include "core/steps.h"
@@ -26,7 +27,7 @@ constexpr float kFacing = 0.2f;  // cosine between the way a button faces and th
 constexpr float kSmall = 0.050f, kSmallGap = 0.040f, kHeldGap = 0.16f;
 
 // Read by many behaviours, but neither in control.json nor on a page of the menu.
-const std::set<std::string> kMoreParams{"label", "response"};
+const std::set<std::string> kMoreParams{"label", "response", "size"};
 
 template <typename T> bool has(const std::vector<T>& all, const T& one) { return std::find(all.begin(), all.end(), one) != all.end(); }
 
@@ -87,6 +88,8 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
     Channels channels;
     std::map<std::string, json> params;  // by id
     std::map<std::string, std::unique_ptr<IControl>> controls;
+    std::map<std::string, Pose> places;  // with the size
+    std::map<std::string, float> sizes;
     std::vector<Binding> bindings = p.bindings;
     for (const Placement& c : p.controls) {
         const auto type = types.find(c.type);
@@ -102,7 +105,10 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         fields(c.params, known, c.id + ", params");
         params[c.id] = merged(type->second, c.params);
         try {
-            controls[c.id] = make_control(type->second.behavior, params[c.id]);
+            sizes[c.id] = size_of(c, p.controls);
+            const Sized now = sized(params[c.id], sizes[c.id]);
+            places[c.id] = c.pose * scaled(now.whole);
+            controls[c.id] = make_control(type->second.behavior, now.params);
         } catch (const std::exception& e) {
             add(Kind::Error, c.id + ": " + e.what());
             continue;
@@ -115,7 +121,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         if (is_grid(type->second)) continue;
         const GripPoint grip = controls[c.id]->grip();
         const bool held = grip.radius > 0;
-        const Vec3 at = c.pose.apply(held ? grip.center : type->second.center);
+        const Vec3 at = places[c.id].apply(held ? grip.center : type->second.center);
         const float left = length(at - Vec3{-0.18f, -0.2f, 0.05f}), right = length(at - Vec3{0.18f, -0.2f, 0.05f});
         if (std::min(left, right) > kArm) add(Kind::Warning, c.id + ": out of reach, from the shoulder " + trimmed(std::min(left, right)) + " m");
         if (at.z > kBehind) add(Kind::Warning, c.id + ": is behind the back");
@@ -128,8 +134,8 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
             const GripPoint g = other->second->grip();
             if ((g.radius > 0) != held) continue;
             const bool small = type->second.radius <= kSmall && types.at(o.type).radius <= kSmall;
-            const float gap = length(at - o.pose.apply(held ? g.center : types.at(o.type).center));
-            if (held ? gap < std::min(kHeldGap, grip.radius + g.radius) : small && gap < kSmallGap) add(Kind::Warning, c.id + " and " + o.id + ": too close, " + trimmed(gap) + " m");
+            const float gap = length(at - places[o.id].apply(held ? g.center : types.at(o.type).center));
+            if (held ? gap < std::min(kHeldGap, grip.radius + g.radius) : small && gap < kSmallGap * std::min({1.0f, sizes[c.id], sizes[o.id]})) add(Kind::Warning, c.id + " and " + o.id + ": too close, " + trimmed(gap) + " m");
         }
     }
     for (const Placement& c : p.controls) {
@@ -198,7 +204,9 @@ std::string describe(const std::map<std::string, ControlType>& types) {
     s << "# Reference: controls, channels, targets\n\n"
          "Made by `AnyCockpit-cli.exe --describe templates\\REFERENCE.md`, do not edit by hand.\n\n"
          "The name of a channel is the `id` of the control, a dot and the name from the table: for a joystick with `\"id\": \"stick\"` roll is `stick.x`.\n"
-         "An axis runs from -1 to 1 and rests at 0, a slider from 0 to 1, a button is 0 or 1.\n";
+         "An axis runs from -1 to 1 and rests at 0, a slider from 0 to 1, a button is 0 or 1.\n"
+         "Every control has `size` in `params`: 0.6 to 1.3, normally 1. A joystick, throttle or collective keeps its handle, only the base and the way of a throttle change. "
+         "What stands on a panel has the size of the panel.\n";
     for (const auto& [id, type] : types) {
         const Behavior& b = behavior(type.behavior);
         const auto control = make_control(type.behavior, type.params);

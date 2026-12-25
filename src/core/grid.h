@@ -12,6 +12,7 @@ struct Grid {
     static constexpr int kMostColumns = 12, kMostRows = 8;
 
     int columns = 4, rows = 2;
+    float scale = 1;  // of the panel with everything on it; all but place() is before that
 
     float half_x() const { return kCellX * static_cast<float>(columns) / 2 + kMargin; }
     float half_z() const { return kCellZ * static_cast<float>(rows) / 2 + kMargin; }
@@ -22,10 +23,10 @@ struct Grid {
         return {(static_cast<float>(s.column) - static_cast<float>(columns - 1) / 2) * kCellX, 0,
                 (static_cast<float>(s.row) - static_cast<float>(rows - 1) / 2) * kCellZ};
     }
-    // Of a control whose far left cell is `s`.
+    // Of a control whose far left cell is `s`, relative to the panel.
     Pose place(Slot s, Cells size) const {
         const Vec3 last = cell({s.column + size.columns - 1, s.row + size.rows - 1});
-        return translation((cell(s) + last) * 0.5f - size.mount);
+        return translation(((cell(s) + last) * 0.5f - size.mount) * scale);
     }
     bool has(Slot s, Cells size) const { return s.column >= 0 && s.row >= 0 && s.column + size.columns <= columns && s.row + size.rows <= rows; }
 };

@@ -9,6 +9,7 @@ Grid grid_of(const nlohmann::json& params) {
     Grid g;
     g.columns = params.value("columns", g.columns);
     g.rows = params.value("rows", g.rows);
+    g.scale = params.value("size", g.scale);
     if (g.columns < 1 || g.columns > Grid::kMostColumns || g.rows < 1 || g.rows > Grid::kMostRows) throw std::runtime_error("a panel has 1..12 columns and 1..8 rows");
     return g;
 }

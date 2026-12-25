@@ -238,7 +238,9 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         if (!visible && i.holder < 0) continue;  // costs nothing
         if (visible) for (const Piece& p : models_.at(i.type.type)) {
             if (p.node == kBlockNode || p.node.ends_with(i.side() ? "_left" : "_right")) continue;
-            Item item{world * i.control->part(p.node), {1, 1, 1}, p.color, p.mesh, glow_[n]};
+            Pose at = world * i.control->part(p.node);
+            if (i.whole == 1 && i.base != 1) at = at * (p.node.rfind("base", 0) == 0 ? scaled(i.base) : translation(i.shift));
+            Item item{at, {1, 1, 1}, p.color, p.mesh, glow_[n]};
             paint(item, p.coat);
             item.backlit = backlit({p.color.r, p.color.g, p.color.b});
             Color& c = item.color;

@@ -6,6 +6,7 @@
   "cells": [3, 5],
   "mount": [0, -0.004, 0],
   "moving_node": "handle",
+  "foot": [0, 0.044, 0.08],
   "travel": [0, 0, -0.16],
   "grip": {"center": [0, 0.115, 0.065], "radius": 0.12},
   "head": {"position": [0, 0.175, -0.011], "tilt_deg": 40},

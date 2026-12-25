@@ -254,7 +254,7 @@ TEST_CASE("curves: every axis on its own, tried without leaving the page") {
     r.cockpit->select(1);
     r.step();
     r.tap("Control");
-    r.tap("Sensitivity and dead zones");
+    r.tap("Sensitivity");
     const auto response = [&](const std::string& key) {
         for (const Tunable& t : r.cockpit->instances()[1].control->tunables())
             if (t.key == key) return t.response;
@@ -390,6 +390,24 @@ TEST_CASE("a joystick becomes one from the floor and the hand finds it in the sa
     CHECK_FALSE(r.shows("Throttle, hand on top"));
     CHECK(r.shows("Slider"));
     CHECK(r.shows("Keyboard"));
+}
+
+TEST_CASE("the size of a control and of a panel is changed in the menu") {
+    Rig r;
+    r.tap("Control");
+    r.tap("Joystick stick");
+    CHECK(r.shows("100%"));
+    r.tap("-");  // the first one on the page
+    r.tap("-");
+    CHECK(r.control("stick").params.at("size").get<float>() == Approx(0.8f));
+    CHECK(r.shows("80%"));
+    for (int i = 0; i < 9; ++i) r.tap("-");
+    CHECK(r.shows("60%"));
+    for (int i = 0; i < 4; ++i) r.tap("+");
+    CHECK_FALSE(r.control("stick").params.contains("size"));
+    for (int i = 0; i < 9; ++i) r.tap("+");
+    CHECK(r.shows("130%"));
+    CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).controls[0].params == r.editor->profile().controls[0].params);
 }
 
 TEST_CASE("a new profile looks like the one before it") {

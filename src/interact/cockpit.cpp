@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "controls/size.h"
 #include "core/grid.h"
 
 namespace anycockpit {
@@ -39,15 +40,22 @@ void Cockpit::apply(const Profile& profile) {
         i.type = type->second;
         i.params = p.params;
         i.pose = p.pose;
+        nlohmann::json params = i.type.params;
+        params.merge_patch(p.params);
+        try {
+            i.size = size_of(p, profile.controls);
+        } catch (const std::exception& e) {
+            throw std::runtime_error("'" + p.id + "': " + e.what());
+        }
+        Sized now = sized(std::move(params), i.size);
+        i.whole = now.whole, i.base = now.base, i.shift = now.shift;
         const auto same = std::find_if(instances_.begin(), instances_.end(), [&](const Instance& o) {
-            return o.id == p.id && o.type.type == p.type && o.params == p.params;
+            return o.id == p.id && o.type.type == p.type && o.params == p.params && o.size == i.size;
         });
         kept.push_back(same == instances_.end() ? -1 : static_cast<int>(same - instances_.begin()));
         if (kept.back() < 0) {
-            nlohmann::json params = type->second.params;
-            params.merge_patch(p.params);
             try {
-                i.control = make_control(i.type.behavior, params);
+                i.control = make_control(i.type.behavior, now.params);
             } catch (const std::exception& e) {
                 throw std::runtime_error("'" + p.id + "': " + e.what());
             }
@@ -64,6 +72,7 @@ void Cockpit::apply(const Profile& profile) {
         if (kept[n] >= 0) fresh[n].control = std::move(instances_[kept[n]].control);
     for (size_t n = 0; n < fresh.size(); ++n) {
         if (const float r = fresh[n].control->radius(); r > 0) fresh[n].type.radius = r;
+        fresh[n].type.radius = fresh[n].type.radius * std::max(fresh[n].whole, fresh[n].whole == 1 ? fresh[n].base : 0.0f) + length(fresh[n].shift);
         const Placement& p = profile.controls[n];
         if (p.panel.empty()) continue;
         const auto panel = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.panel; });
@@ -119,7 +128,7 @@ bool Cockpit::carry_menu(int hand, const HandFrame& f, bool squeezed) {
     if (gap > kBarReach) return false;
     if (const int other = editing_ ? -1 : nearest(f.state.palm.p, hand); other >= 0) {  // a control that is closer goes first
         const Vec3 at = inverse(world(instances_[other])).apply(f.state.palm.p);
-        if (length(instances_[other].control->grip_near(at, hand).center - at) < gap) return false;
+        if (length(instances_[other].control->grip_near(at, hand).center - at) * instances_[other].whole < gap) return false;
     }
     bar_near_ = h.near_control = true;
     if (!squeezed) return false;
@@ -230,7 +239,7 @@ void Cockpit::edit(int hand, const HandFrame& f, bool squeezed) {
     if (squeezed && target >= 0 && hands_[1 - hand].moving != target) {
         unpress(hand);
         h.moving = selected_ = target;
-        h.grabbed = inverse(f.state.palm) * world(instances_[target]);
+        h.grabbed = inverse(f.state.palm) * rigid(world(instances_[target]));
         h.haptic = haptic::kGrab;
         return;
     }
@@ -251,7 +260,7 @@ void Cockpit::seat(const Pose& head) {
 HandState Cockpit::local(const Instance& i, int hand, const HandState& s) const {
     HandState r = s;
     r.hand = hand;
-    r.palm = inverse(world(i)) * s.palm;
+    r.palm = rigid(inverse(world(i)) * s.palm);
     return r;
 }
 
@@ -263,8 +272,8 @@ int Cockpit::nearest(Vec3 palm, int hand) const {
         const Vec3 at = inverse(world(i)).apply(palm);
         const GripPoint g = i.control->grip_near(at, hand);
         if ((i.holder >= 0 && !i.control->two_handed()) || g.radius <= 0) continue;
-        const float distance = length(g.center - at);
-        if (distance <= g.radius && (best < 0 || distance < best_distance)) {
+        const float distance = length(g.center - at) * i.whole;  // the hand does not get smaller with the control
+        if (distance <= g.radius * std::max(i.whole, 1.0f) && (best < 0 || distance < best_distance)) {
             best = static_cast<int>(n);
             best_distance = distance;
         }
@@ -524,7 +533,7 @@ Pose Cockpit::shown_palm(int hand) const {
     const Hand& h = hands_[hand];
     if (h.holding < 0) return {};
     const Instance& i = instances_[h.holding];
-    return world(i) * i.control->hand_anchor(hand) * h.palm_on_anchor;
+    return rigid(world(i) * i.control->hand_anchor(hand) * h.palm_on_anchor);
 }
 
 Channels Cockpit::channels() const {

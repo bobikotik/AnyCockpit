@@ -43,6 +43,9 @@ public:
         Pose pose;  // relative to the seat
         int panel = -1;  // index of the panel it is fixed to
         Slot slot;
+        float size = 1;  // see controls/size.h
+        float whole = 1, base = 1;
+        Vec3 shift;
         std::unique_ptr<IControl> control;
         int holder = -1;       // hand index; one of the two if both hold it
         int last_holder = -1;
@@ -84,7 +87,7 @@ public:
     void release_all();
 
     const std::vector<Instance>& instances() const { return instances_; }
-    Pose world(const Instance& i) const { return seat_ * i.pose; }
+    Pose world(const Instance& i) const { return i.whole == 1 ? seat_ * i.pose : seat_ * i.pose * scaled(i.whole); }
     int pinched_by(int hand) const { return hands_[hand].pinching; }  // the same for the lever of a switch
     int held_by(int hand) const { return hands_[hand].holding; }  // index into instances(), -1 if none
     Haptic take_haptic(int hand) { return std::exchange(hands_[hand].haptic, {}); }

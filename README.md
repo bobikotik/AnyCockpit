@@ -128,6 +128,7 @@ Four tabs are always at the top: **Cockpit** (arranging, new controls, the list 
 "All controls" lists every panel with what stands on it. Long lists are scrolled with the thumbstick of a free hand, or by dragging the bar at the right with a finger or with the ray and the trigger.
 
 - **Arrange controls**: the grip moves controls, the trigger selects them. They do not control the game meanwhile; the whole hand is busy with arranging.
+- **Size** on the page of a control: 60 to 130 %. Buttons, switches, keyboards, wheels and shifters change as a whole, a panel together with everything on it. A joystick, throttle or collective keeps its handle, because it is as large as your controller: its base changes, and the travel of a throttle. Below about 75 % small buttons are hard to hit with a finger. In the profile: `"params": {"size": 0.8}`.
 - **Add a control**: a new one gets free vJoy axes and buttons at once.
 - **Rename** a control: letters appear in the menu, and the name changes on the control at once. On a rotary switch the arrows go on to the names of its marks. Up to 5–6 letters are read best, longer names get smaller. A stick or a throttle has no name plate, its name is seen only in the menu.
 - **Bindings** of a control: an axis, a button, a key with Ctrl/Shift/Alt or a gamepad button. "Send a signal in 3 s" presses only this channel: in the meantime click the binding field in the menu of the game.
@@ -137,7 +138,7 @@ Four tabs are always at the top: **Cockpit** (arranging, new controls, the list 
 
 ### Sensitivity and dead zones
 
-The page of a control → "Sensitivity and dead zones". Every axis of a joystick, wheel or thumbstick has its own values, with a graph beside them. You can take the control without closing the page: a dot on the graph shows what the game gets.
+The page of a control → "Sensitivity". Every axis of a joystick, wheel or thumbstick has its own values, with a graph beside them. You can take the control without closing the page: a dot on the graph shows what the game gets.
 
 - **Dead zone**: how much movement around the centre is ignored.
 - **Softness**: above 1, finer near the centre and steeper towards the edge.

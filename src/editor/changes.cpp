@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "controls/size.h"
 #include "editor/assign.h"
 
 namespace anycockpit {
@@ -71,7 +72,7 @@ void copy_control(Profile& profile, int which, const Cockpit& cockpit) {
     };
     const size_t before = profile.controls.size();
     Pose beside = source.pose;
-    if (panel) beside = source.pose * translation({2 * grid_of(source.params).half_x() + 0.02f, 0, 0});
+    if (panel) beside = source.pose * translation({2 * grid_of(source.params).half_x() * grid_of(source.params).scale + 0.02f, 0, 0});
     else beside.p.x += 0.07f;
     const std::string id = copy(static_cast<size_t>(which), source.panel, {}, beside);  // on a panel: into the next free cell
     if (panel)
@@ -95,7 +96,7 @@ std::vector<std::string> models_of(const std::string& type, const ControlTypes& 
 }
 
 void put_model(Placement& c, const std::string& type, const ControlTypes& types) {
-    const auto grip = [&](const std::string& id) { return make_control(types.at(id).behavior, types.at(id).params)->grip().center; };
+    const auto grip = [&](const std::string& id) { return make_control(types.at(id).behavior, sized(types.at(id).params, size_of(c.params)).params)->grip().center; };
     const Pose was = usual_place(types.at(c.type));
     Pose fresh = usual_place(types.at(type));
     fresh.p.x = c.pose.p.x;

@@ -677,6 +677,81 @@ TEST_CASE("slider: a finger in the cockpit moves it and feels it") {
     CHECK(c.channels().at("trim.level").value == Approx(0.049f / 0.076f).epsilon(0.01));
 }
 
+TEST_CASE("size: what is pressed changes as a whole, with the panel it stands on") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    const json panel = {{"version", 1}, {"name", "x"}, {"bindings", json::array()}, {"controls", {
+        {{"id", "g"}, {"type", "grid_panel"}, {"position", {0, -0.3, -0.5}}, {"rotation", {30, 40, 0}}, {"params", {{"columns", 4}, {"rows", 2}, {"size", 0.7}}}},
+        {{"id", "b"}, {"type", "button_round"}, {"position", {0, 0, 0}}, {"panel", "g"}, {"slot", {3, 1}}},
+        {{"id", "s"}, {"type", "slider_panel"}, {"position", {0, 0, 0}}, {"panel", "g"}, {"slot", {0, 0}}, {"params", {{"size", 1.3}}}}}}};
+    Cockpit c(parse_profile(panel, types), types);
+    const auto& g = find(c, "g");
+    const auto& b = find(c, "b");
+    CHECK(b.whole == Approx(0.7f));
+    CHECK(find(c, "s").whole == Approx(0.7f));  // not its own
+    CHECK(length(b.pose.p - g.pose.p) == Approx(length((g.pose * Grid{4, 2}.place({3, 1}, b.type.cells)).p - g.pose.p) * 0.7f).epsilon(0.01));
+    // A finger presses it where it is seen, and lets go 3 mm above it.
+    const Vec3 top = b.control->pads()[0].center;
+    std::array<HandFrame, 2> hands;
+    hands[1].valid = true;
+    hands[1].state.palm = translation({0, 5, 0});
+    hands[1].aim = translation({0, 5, 0}) * rotation({1, 0, 0}, 90);
+    const auto finger = [&](float height) {
+        hands[1].fingertip = c.world(find(c, "b")).apply(top + Vec3{0, height, 0});
+        c.update(hands, kDt);
+        return c.channels().at("b.press").value;
+    };
+    CHECK(finger(0.02f) == 0);
+    CHECK(finger(-0.002f) == 1);
+    CHECK(finger(0.02f) == 0);
+
+    auto wrong = panel;
+    wrong["controls"][0]["params"]["size"] = 2;
+    CHECK_THROWS(Cockpit(parse_profile(wrong, types), types));
+}
+
+TEST_CASE("size: a held control keeps its handle, and the hand its size") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "throttle_flat", "collective_basic", "wheel_basic", "handlebar_basic", "shifter_basic", "knob_round", "selector_dial"}) {
+        for (const float size : {0.6f, 1.3f}) {
+            CAPTURE(type);
+            CAPTURE(size);
+            Profile p;
+            p.controls = {{"c", type, translation({0.1f, -0.4f, -0.4f}), {{"size", size}}}};
+            Cockpit c(p, types);
+            const auto& i = find(c, "c");
+            CHECK((i.whole == 1) == types.at(type).params.contains("head"));
+            std::array<HandFrame, 2> hands{};
+            const auto at = [&](float grip, Vec3 by) {
+                HandFrame f;
+                f.valid = true;
+                f.grip = grip;
+                f.state.palm = translation(c.world(i).apply(i.control->grip().center) + by) * rotation({1, 0, 0}, -30);
+                return f;
+            };
+            hands[1] = at(0, {});
+            c.update(hands, kDt);
+            const HandFrame held = hands[1] = at(1, {});
+            c.update(hands, kDt);
+            REQUIRE(c.held_by(1) == 0);
+            const Pose shown = c.shown_palm(1);
+            CHECK(length(shown.rotate({1, 0, 0})) == Approx(1).epsilon(0.001));
+            CHECK(length(shown.p - held.state.palm.p) < 0.12f);
+        }
+    }
+    // A short throttle: the hand goes a shorter way for the whole axis.
+    Profile p;
+    p.controls = {{"t", "throttle_basic", {}, {{"size", 0.6}, {"mode", "one-sided"}, {"middle_zone", 0}}}};
+    Cockpit c(p, types);
+    std::array<HandFrame, 2> hands{};
+    hands[1] = at_grip(c, "t", 0);
+    c.update(hands, kDt);
+    hands[1] = at_grip(c, "t", 1);
+    c.update(hands, kDt);
+    hands[1].state.palm.p.z -= 0.16f * 0.6f * 0.5f;
+    c.update(hands, kDt);
+    CHECK(c.channels().at("t.value").value == Approx(0.5f).epsilon(0.02));
+}
+
 TEST_CASE("half of a channel") {
     Channels ch;
     const auto run = [&](float throttle, float twist) {
