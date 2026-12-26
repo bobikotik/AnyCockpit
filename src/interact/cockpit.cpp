@@ -18,7 +18,6 @@ constexpr float kPedalFree = 0.05f;
 constexpr float kFullSink = 1;  // metres, i.e. to the end of any travel
 constexpr float kSpot = 0.024f, kCellReach = 0.065f;  // the second is more than the way to a neighbouring cell
 constexpr float kOnBoard = 0.05f, kAtEdge = 0.07f;  // metres to the surface and to the edge of a board
-constexpr int kDeepest = 8;  // boards on boards that are still drawn in order
 constexpr float kRayLength = 1.5f;
 constexpr float kFingerNear = 0.05f;     // the finger takes over from the ray
 constexpr float kFingerRelease = 0.003f;  // above the surface
@@ -83,6 +82,8 @@ void Cockpit::apply(const Profile& profile) {
             const auto on = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.board; });
             if (on != fresh.end() && is_grid(on->type)) fresh[n].on = static_cast<int>(on - fresh.begin()), fresh[n].mount = p.mount;
         }
+        measure(fresh[n]);
+        if (fresh[n].on >= 0 && !fresh[n].board.value_or(Board{}).carries) fresh[n].pose = profile.controls[fresh[n].on].pose * mounted(*board_of(profile.controls[fresh[n].on], types_), fresh[n].mount, fresh[n].foot);
         if (p.panel.empty()) continue;
         const auto panel = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.panel; });
         if (panel == fresh.end() || !is_grid(panel->type)) continue;
@@ -100,6 +101,10 @@ void Cockpit::fit(int n, float aspect) {
     Instance& i = instances_[static_cast<size_t>(n)];
     i.control->fit(aspect);
     if (const float r = i.control->radius(); r > 0) i.type.radius = r * i.whole;
+    if (!i.board) return;
+    const float was = i.board->half_z;
+    measure(i);
+    if (i.on >= 0 && i.board->half_z != was) i.pose = instances_[i.on].pose * mounted(*instances_[i.on].board, i.mount, i.foot);
 }
 
 void Cockpit::set_editing(bool on) {
@@ -235,11 +240,18 @@ bool Cockpit::stands_on(int n, int other) const {
     return false;
 }
 
-int Cockpit::layer(int n) const {
-    if (!instances_[n].board || !instances_[n].board->free) return 0;
-    int layer = -kDeepest;
-    for (int on = instances_[n].on; on >= 0 && layer < -1; on = instances_[on].on) ++layer;
-    return layer;
+int Cockpit::depth(int n) const {
+    int depth = 0;
+    for (int on = instances_[n].on; on >= 0 && depth < static_cast<int>(instances_.size()); on = instances_[on].on) ++depth;
+    return depth;
+}
+
+// A window has the shape of what it shows.
+void Cockpit::measure(Instance& i) {
+    const auto screen = i.control->screen();
+    if (!screen || !i.board) return;
+    i.board->half_x = (screen->half_x + Board::kFrame) * i.whole, i.board->half_z = (screen->half_z + Board::kFrame) * i.whole;
+    if (i.foot.z != 0) i.foot.z = i.board->half_z;
 }
 
 void Cockpit::carry(int n) {
@@ -259,7 +271,7 @@ void Cockpit::drop_on_board(int n, const Pose& wanted) {
     float nearest = kAtEdge;
     for (int k = 0; k < static_cast<int>(instances_.size()); ++k) {
         const Instance& o = instances_[k];
-        if (k == n || !o.board || stands_on(k, n)) continue;
+        if (k == n || !o.board || !o.board->carries || stands_on(k, n)) continue;
         const Pose there = inverse(o.pose) * wanted;
         const auto found = i.board ? join_to(*o.board, *i.board, there, kAtEdge) : o.board->free ? place_on(*o.board, there, i.foot, kOnBoard) : std::nullopt;
         if (!found || found->gap >= nearest) continue;

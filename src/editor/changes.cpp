@@ -49,7 +49,7 @@ bool add_control(Profile& profile, const std::string& type, const std::string& p
     const bool own = is_grid(t);
     if (own) c.params = {{"columns", grid_of(t.params).columns}, {"rows", grid_of(t.params).rows}};
     const auto onto = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.id == panel; });
-    if (onto != profile.controls.end() && is_grid(types.at(onto->type)) && (own || board_of(*onto, types)->free)) c.board = panel, c.mount = free_mount(profile, *onto, type, types);
+    if (onto != profile.controls.end() && is_grid(types.at(onto->type)) && (joins(t) || board_of(*onto, types)->free)) c.board = panel, c.mount = free_mount(profile, *onto, type, types);
     else c.panel = panel;
     const auto control = make_control(t.behavior, t.params);
     Channels channels;

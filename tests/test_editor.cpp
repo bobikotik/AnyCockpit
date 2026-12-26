@@ -1330,7 +1330,7 @@ TEST_CASE("every control goes on a panel, stands on it and stays within its cell
     const auto types = load_control_types(kRoot / "assets/controls");
     const nlohmann::json none = nlohmann::json::object();
     for (const auto& [id, type] : types) {
-        if (is_grid(type)) continue;
+        if (joins(type)) continue;
         CAPTURE(id);
         Profile p;
         p.controls = {{"g", "grid_panel", translation({0.1f, -0.4f, -0.5f}), {{"columns", 12}, {"rows", 8}}}, {"b", "button_round", {}, none, "g", {0, 0}}, {"c", id, {}, none, "g"}};

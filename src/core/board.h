@@ -11,8 +11,11 @@ namespace anycockpit {
 struct Board {  // in metres, with the setting "size"; the origin is in the middle, +Y out of it
     float half_x = 0, half_z = 0;
     bool free = false;  // things may be put anywhere, not only into cells
+    bool carries = true;  // not a window of the desktop: that is only joined to others
+    static constexpr float kFrame = 0.006f;  // round the picture of a window
 };
-// nullopt: it is no panel.
+bool joins(const ControlType& type);  // a panel, or a window of the desktop, which stands like one
+// nullopt: it is neither.
 std::optional<Board> board_of(const Placement& control, const ControlTypes& types);
 
 // A panel that stands on its near edge; one that lies on another one is held by its middle.

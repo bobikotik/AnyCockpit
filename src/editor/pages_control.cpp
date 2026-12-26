@@ -113,7 +113,7 @@ void Editor::on_board(const Placement& p, int n) {
     const auto put = [this, n](const Mount& mount) {
         return [this, n, mount] { change([&](Profile& q) { q.controls[n].mount = mount; }); };
     };
-    if (is_grid(cockpit_.types().at(p.type))) {
+    if (joins(cockpit_.types().at(p.type))) {
         std::vector<std::pair<Edge, std::string>> edges{{Edge::Far, tr("Edge: far")}, {Edge::Right, tr("Edge: right")}, {Edge::Near, tr("Edge: near")}, {Edge::Left, tr("Edge: left")}};
         if (const int on = cockpit_.instances()[n].on; on >= 0 && cockpit_.instances()[on].board->free) edges.push_back({Edge::None, tr("In the middle")});
         for (size_t k = 0; k < edges.size(); ++k)
@@ -196,7 +196,7 @@ void Editor::settings_page() {
             q.controls[n].params[key] = value;
             if (key == "layout" && value == "cells")  // what does not fit into cells stays where it is
                 for (Placement& c : q.controls)
-                    if (const ControlType& t = cockpit_.types().at(c.type); c.board == q.controls[n].id && !is_grid(t) && !behavior(t.behavior).on_panels) c.board.clear();
+                    if (const ControlType& t = cockpit_.types().at(c.type); c.board == q.controls[n].id && !joins(t) && !behavior(t.behavior).on_panels) c.board.clear();
             if (key == "mode") q.controls[n].params.erase("initial");  // another mode rests elsewhere
         });
     };
@@ -231,7 +231,7 @@ void Editor::settings_page() {
         }
         add_choices(menu_, row++, s, params.contains(s.key) ? params[s.key] : s.choices.front().second, [set, key = s.key](const nlohmann::json& v) { set(key, v); });
     }
-    if (is_grid(type) && !p.board.empty() && p.mount.edge == Edge::None) {  // the page of the control has no room for them
+    if (joins(type) && !p.board.empty() && p.mount.edge == Edge::None) {  // the page of the control has no room for them
         add_turn(row++, tr("Angle"), p, n, &Mount::angle, 15);
         add_turn(row++, tr("Turn"), p, n, &Mount::turn, 15);
     }

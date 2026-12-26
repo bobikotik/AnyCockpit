@@ -77,11 +77,11 @@ void Editor::add_page() {
     std::vector<Group> all{{tr("Sticks and wheels"), {}}, {tr("For panels"), {}}, {tr("Panels and keys"), {}}};  // Behavior::Shelf
     for (const Behavior& b : behaviors())
         for (const auto& [id, type] : cockpit_.types()) {
-            if (type.behavior != b.name || (cells && !is_grid(type) && !b.on_panels) || family_of(id, cockpit_.types()) != id) continue;
+            if (type.behavior != b.name || (cells && !joins(type) && !b.on_panels) || family_of(id, cockpit_.types()) != id) continue;
             const Cells size = type.cells;
-            const std::string takes = !cells || is_grid(type) || size.columns * size.rows == 1 ? "" : " " + std::to_string(size.columns) + "×" + std::to_string(size.rows);
+            const std::string takes = !cells || joins(type) || size.columns * size.rows == 1 ? "" : " " + std::to_string(size.columns) + "×" + std::to_string(size.rows);
             all[static_cast<size_t>(b.shelf)].entries.push_back({tr(type.name) + takes,
-                !cells || is_grid(type) || has_room(profile_, filling_, type, cockpit_.types()) ? Menu::Action([this, id = id] { add_control(id, filling_); }) : nullptr});
+                !cells || joins(type) || has_room(profile_, filling_, type, cockpit_.types()) ? Menu::Action([this, id = id] { add_control(id, filling_); }) : nullptr});
         }
     if (cells) std::rotate(all.begin(), all.begin() + 1, all.end());  // the sticks last
     add_groups(menu_, all, kFirstRow, kRows);

@@ -46,7 +46,7 @@ public:
         Slot slot;
         int on = -1;  // index of the panel it stands on without a cell
         Mount mount;
-        std::optional<Board> board;  // if it is a panel
+        std::optional<Board> board;  // if it is a panel or a window
         Vec3 foot;  // what touches the board, see core/board.h
         float size = 1;  // see controls/size.h
         float whole = 1, base = 1;
@@ -94,7 +94,7 @@ public:
 
     const std::vector<Instance>& instances() const { return instances_; }
     Pose world(const Instance& i) const { return i.whole == 1 ? seat_ * i.pose : seat_ * i.pose * scaled(i.whole); }
-    int layer(int instance) const;  // for ScenePanel: free panels lie under everything, each under those that stand on it
+    int depth(int instance) const;  // how many panels it stands on, one on the other
     int pinched_by(int hand) const { return hands_[hand].pinching; }  // the same for the lever of a switch
     int held_by(int hand) const { return hands_[hand].holding; }  // index into instances(), -1 if none
     Haptic take_haptic(int hand) { return std::exchange(hands_[hand].haptic, {}); }
@@ -148,6 +148,7 @@ private:
     void drop_into_cell(int instance, const Pose& wanted);
     void drop_on_board(int instance, const Pose& wanted);
     bool stands_on(int instance, int other) const;  // also by way of others
+    static void measure(Instance& i);
     void carry(int instance);  // what stands on it goes along
     int within_reach(Vec3 palm) const;
     int aimed_at(const Pose& aim) const;

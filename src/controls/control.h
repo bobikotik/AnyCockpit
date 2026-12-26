@@ -135,7 +135,7 @@ public:
     virtual void tick(float /*dt*/) {}
     virtual std::vector<Tunable> tunables() const { return {}; }
     virtual float radius() const { return 0; }  // if the size depends on the settings; otherwise ControlType::radius holds
-    virtual void join(std::optional<float> /*angle*/) {}  // a panel is joined to another one at this angle, or no more
+    virtual void join(std::optional<float> /*angle*/) {}  // a panel or a window is joined to a panel at this angle, or no more
 
     virtual void publish(const std::string& id, Channels& channels) const = 0;  // always the full set of channels
     virtual Pose part(const std::string& node) const = 0;  // movement of a model node; identity if it does not move

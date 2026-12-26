@@ -34,9 +34,15 @@ float turn_of(const Pose& thing) {
 }
 }  // namespace
 
+bool joins(const ControlType& type) { return is_grid(type) || type.behavior == "window"; }
+
 std::optional<Board> board_of(const Placement& c, const ControlTypes& types) {
     const auto type = types.find(c.type);
-    if (type == types.end() || !is_grid(type->second)) return std::nullopt;
+    if (type == types.end() || !joins(type->second)) return std::nullopt;
+    if (!is_grid(type->second)) {  // until it is known what it shows, see Cockpit::fit
+        const float size = c.params.value("size", 1.0f), half = c.params.value("width", type->second.params.value("width", 0.5f)) / 2;
+        return Board{(half + Board::kFrame) * size, (half * 9 / 16 + Board::kFrame) * size, false, false};
+    }
     const Grid g = grid_of(c.params);
     return Board{g.half_x() * g.scale, g.half_z() * g.scale, g.free};
 }
@@ -91,7 +97,7 @@ Mount rounded(Mount m) {
 
 Mount free_mount(const Profile& profile, const Placement& on, const std::string& type, const ControlTypes& types) {
     const Board board = *board_of(on, types);
-    if (is_grid(types.at(type))) {
+    if (joins(types.at(type))) {
         const auto open = std::find_if(std::begin(kEdges), std::end(kEdges), [&](Edge edge) {
             return std::none_of(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.board == on.id && o.mount.edge == edge; });
         });
@@ -138,7 +144,7 @@ void settle_on_boards(Profile& profile, const ControlTypes& types) {
             const size_t on = index(c.panel);
             const auto board = on < profile.controls.size() ? board_of(profile.controls[on], types) : std::nullopt;
             // A free panel has no cells, and panels do not go into them.
-            if (board && (panel || board->free)) {
+            if (board && board->carries && (panel || board->free)) {
                 const auto now = panel || !settle(on) ? std::nullopt : place_on(*board, inverse(profile.controls[on].pose) * c.pose, foot_of(c, {}, types), 0.02f);
                 c.mount = now ? now->mount : free_mount(profile, profile.controls[on], c.type, types);
                 c.board = std::exchange(c.panel, "");
@@ -148,7 +154,7 @@ void settle_on_boards(Profile& profile, const ControlTypes& types) {
         if (!c.board.empty()) {
             const size_t on = index(c.board);
             const auto board = on < profile.controls.size() ? board_of(profile.controls[on], types) : std::nullopt;
-            if (board && !board->free && !hinged(c.mount) && settle(on)) {  // it has cells now
+            if (board && board->carries && !board->free && !hinged(c.mount) && settle(on)) {  // it has cells now
                 if (panel) {
                     c.mount = free_mount(profile, profile.controls[on], c.type, types);
                 } else {
@@ -159,7 +165,7 @@ void settle_on_boards(Profile& profile, const ControlTypes& types) {
                     return true;
                 }
             }
-            if (!board || !types.count(c.type) || (hinged(c.mount) && !panel) || !settle(on)) {
+            if (!board || !board->carries || !types.count(c.type) || (hinged(c.mount) && !panel) || !settle(on)) {
                 c.board.clear();
             } else {
                 Mount& m = c.mount;

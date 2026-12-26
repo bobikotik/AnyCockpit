@@ -1,5 +1,6 @@
 // Shows a window of the desktop, or a whole screen. Only to look at: nothing goes to the window, so the game keeps the keyboard.
 #include "controls/behaviors.h"
+#include "core/board.h"
 #include "core/language.h"
 
 #include <algorithm>
@@ -10,7 +11,7 @@ namespace anycockpit {
 
 namespace {
 
-constexpr float kNarrowest = 0.2f, kWidest = 1.6f, kThickness = 0.004f, kBorder = 0.006f, kBarGap = 0.022f;
+constexpr float kNarrowest = 0.2f, kWidest = 1.6f, kThickness = 0.004f, kBorder = Board::kFrame, kBarGap = 0.022f;
 
 class WindowPanel final : public IControl {
 public:
@@ -35,7 +36,8 @@ public:
         aspect = std::clamp(aspect, 0.2f, 5.0f);
         screen_.half_x = std::min(half, half * aspect), screen_.half_z = std::min(half, half / aspect);
     }
-    GripPoint carry_bar() const override { return {{0, kThickness, screen_.half_z + kBarGap}, 0.03f}; }
+    GripPoint carry_bar() const override { return {{0, kThickness, (screen_.half_z + kBarGap) * (joined_ ? -1.0f : 1.0f)}, 0.03f}; }
+    void join(std::optional<float> angle) override { joined_ = angle.has_value(); }  // it stands on the near edge
     void decorate(Decoration& d) const override {
         d.blocks.push_back({{0, kThickness / 2, 0}, {screen_.half_x + kBorder, kThickness / 2, screen_.half_z + kBorder}, {0.05f, 0.05f, 0.055f}});
         d.blocks.push_back({carry_bar().center, {std::min(0.07f, screen_.half_x * 0.6f), 0.004f, 0.005f}, {0.5f, 0.5f, 0.5f}});
@@ -46,7 +48,7 @@ public:
 private:
     Screen screen_;
     float width_ = 0;
-    bool auto_ = false;
+    bool auto_ = false, joined_ = false;
 };
 
 }  // namespace

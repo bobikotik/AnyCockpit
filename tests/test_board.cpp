@@ -188,8 +188,8 @@ TEST_CASE("boards: arranging by hand") {
     CHECK(c.instances()[2].on == 0);
     CHECK(c.instances()[2].mount.edge == Edge::Left);
     drop();
-    CHECK(c.layer(1) > c.layer(0));
-    CHECK(c.layer(2) == 0);
+    CHECK(c.depth(2) == 1);
+    CHECK(c.depth(0) == 0);
 
     // The bar of the table moves all of it.
     const Vec3 stick = world(1).p, wing = world(2).p, table = world(0).p;
@@ -248,6 +248,29 @@ TEST_CASE("boards: adding, gathering and copying") {
     CHECK(find(old, "stick").board == "table");
     CHECK(find(old, "stick").mount.turn == Approx(-5).epsilon(0.02));
     CHECK(find(old, "far").board.empty());
+}
+
+TEST_CASE("boards: a window of the desktop is joined like a panel and keeps its edge there when its shape changes") {
+    const json window{{"id", "window"}, {"type", "window_panel"}, {"panel", "table"}, {"edge", "far"}, {"angle", 60}, {"params", {{"width", 0.4}, {"size", 0.8}}}};
+    Profile p = parse_profile(file({kTable, window, {{"id", "b"}, {"type", "button_round"}, {"panel", "window"}, {"place", {0, 0, 0}}}}), types());
+    CHECK(find(p, "b").board.empty());  // it carries nothing
+    Cockpit c(p, types());
+    const auto hinge = [&] { return c.instances()[1].pose.apply({0, 0, c.instances()[1].board->half_z}); };
+    CHECK(near(hinge(), {0, -0.5f, -0.6f}));
+    const float was = c.instances()[1].board->half_z;
+    c.fit(1, 1.0f);
+    CHECK(c.instances()[1].board->half_z > was * 1.5f);
+    CHECK(near(hinge(), {0, -0.5f, -0.6f}));
+    c.apply(p);  // a change elsewhere
+    CHECK(near(hinge(), {0, -0.5f, -0.6f}));
+    CHECK(c.instances()[1].control->carry_bar().center.z < 0);
+
+    add_control(p, "window_panel", "table", types());
+    CHECK(p.controls.back().mount.edge == Edge::Left);
+    json lying = window;
+    lying.erase("edge"), lying["angle"] = 45, lying["place"] = {0.1, -0.1, 0};  // in the middle of the table
+    const Profile q = parse_profile(file({kTable, lying}), types());
+    CHECK(near(find(q, "window").pose.apply({0, 0, board_of(find(q, "window"), types())->half_z}), {0.1f, -0.5f, -0.5f}));
 }
 
 TEST_CASE("boards: the drawing stays within its sphere at every angle") {

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "core/order.h"
 #include "platform/log.h"
 #include "editor/menu.h"
 
@@ -258,6 +259,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
     }
 
     // What stands on a panel is drawn in one picture with it: SteamVR would not know which of them is in front.
+    std::vector<std::optional<Seen::Flat>> flat;  // for each of `panels`
     std::vector<int> order, picture(cockpit.instances().size(), -1);
     for (const bool fixed : {false, true})
         for (size_t n = 0; n < cockpit.instances().size(); ++n)
@@ -269,8 +271,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         panel.id = n;
         panel.center = world.apply(i.type.center);
         panel.radius = i.type.radius;
-        panel.layer = cockpit.layer(n);
-        panel.fine = i.board && !i.board->free;
+        panel.fine = i.board && i.board->carries && !i.board->free;
         const bool visible = shown_[n] > kInvisible;
         if (!visible && i.holder < 0) continue;  // costs nothing
         const Covering& made = covering(n);
@@ -311,6 +312,9 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             continue;
         }
         picture[n] = static_cast<int>(panels.size());
+        flat.resize(panels.size() + 1);
+        if (i.board)  // what lies on another panel is a little above it
+            flat.back() = Seen::Flat{rigid(world) * translation({0, 0.002f * (hinged(i.mount) ? 0.0f : static_cast<float>(cockpit.depth(n))), 0}), i.board->half_x, i.board->half_z};
         panels.push_back(std::move(panel));
     }
     if (cockpit.menu()) {
@@ -362,6 +366,11 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         styled(panel.items, plates, coverings_.front());
         panels.push_back(std::move(panel));
     }
+    flat.resize(panels.size());
+    std::vector<Seen> seen;
+    for (size_t k = 0; k < panels.size(); ++k) seen.push_back({flat[k] ? flat[k]->pose.p : panels[k].center, panels[k].radius, flat[k]});
+    const std::vector<int> layers = drawing_order(seen, vr.head().p);
+    for (size_t k = 0; k < panels.size(); ++k) panels[k].layer = layers[k];
     return panels;
 }
 
