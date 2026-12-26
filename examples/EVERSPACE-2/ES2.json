@@ -3,38 +3,40 @@
   "name": "ES2",
   "games": ["ES2-Win64-Shipping.exe"],  // loaded when one of these runs
   "haptics": 1.0,  // strength of the vibration: 0 off .. 2
+  "game_vibration": 0.5,  // of the game, only with the Xbox gamepad: 0 off .. 1
   "sound": 0.3,  // volume of the clicks: 0 off .. 1
-  "color": [1.0, 0.36, 0.05],  // of the hologram: red, green, blue, 0 .. 1
+  "style": "hologram",  // hologram or metal
+  "material": "racing",  // of the controls in metal: a file of assets/materials
+  "gloves": "suit",  // the hands: a file of assets/gloves, or plain: like the controls
+  "glove_colors": {"main": [0.2, 0.205, 0.215], "second": [0.62, 0.17, 0.015]},
+  "watch": "left",  // on the wrist: off, left or right
+  "color": [1.0, 0.36, 0.05],  // of the light: red, green, blue, 0 .. 1
+  "backlight": 0.0,  // of the controls in metal: 0 by day .. 1 at night
   "opacity": 0.7,  // of the controls: 0 invisible .. 1
-  "reveal": false,  // show faded controls while a free hand is near
+  "reveal": true,  // show faded controls while a free hand is near
   "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
   "controls": [
-    {"id": "throttle", "type": "throttle_basic", "position": [-0.195, -0.6, -0.32], "rotation": [-15, 10, 0], "params": {"initial": 0.5, "response": {"mini": {"deadzone": 0.0}}}},
-    {"id": "stick", "type": "stick_basic", "position": [0.425, -0.585, -0.28], "rotation": [-10, 0, 0], "params": {"ministick": "hat"}},
-    {"id": "keyboard", "type": "keyboard_basic", "position": [0.575, -0.485, -0.095], "rotation": [-95, 65, 5]},
-    {"id": "damp", "type": "toggle", "position": [0.3246, -0.4571, -0.431], "rotation": [-10, 60, 5], "panel": "grid3", "slot": [0, 1], "params": {"label": "DAMP"}},
-    {"id": "light", "type": "toggle", "position": [0.373, -0.4549, -0.4187], "rotation": [-10, 60, 5], "panel": "grid3", "slot": [1, 1], "params": {"label": "LIGHT"}},
-    {"id": "camera", "type": "button_round", "position": [-0.356, -0.3339, -0.2273], "rotation": [75, 75, -5], "panel": "grid", "slot": [3, 1], "params": {"color": [0.75, 0.35, 0.02], "label": "CAM"}},
-    {"id": "hud", "type": "toggle", "position": [0.4214, -0.4527, -0.4063], "rotation": [-10, 60, 5], "panel": "grid3", "slot": [2, 1], "params": {"label": "HUD"}},
-    {"id": "marker", "type": "button_round", "position": [0.4268, -0.399, -0.4368], "rotation": [-10, 60, 5], "panel": "grid3", "slot": [2, 0], "params": {"color": [0.75, 0.35, 0.02], "label": "MARK"}},
-    {"id": "supra", "type": "button_round", "position": [0.33, -0.4034, -0.4616], "rotation": [-10, 60, 5], "panel": "grid3", "slot": [0, 0], "params": {"color": [0.03, 0.2, 0.7], "label": "SUPRA"}},
-    {"id": "ult", "type": "button_round", "position": [-0.0674, -0.4349, -0.5343], "rotation": [-10, 60, 0], "panel": "grid2", "slot": [2, 1], "params": {"color": [0.6, 0.04, 0.02], "label": "ULT"}},
-    {"id": "pause", "type": "button_round", "position": [-0.3803, -0.2729, -0.1822], "rotation": [75, 75, -5], "panel": "grid", "slot": [2, 0], "params": {"color": [0.75, 0.35, 0.02], "label": "PAUSE"}},
-    {"id": "grid", "type": "grid_panel", "position": [-0.375, -0.31, -0.155], "rotation": [75, 75, -5], "params": {"columns": 4, "rows": 2, "label": "SCREENS"}},
-    {"id": "grid2", "type": "grid_panel", "position": [-0.09, -0.415, -0.55], "rotation": [-10, 60, 0], "params": {"columns": 4, "rows": 2, "label": "WEAPONS"}},
-    {"id": "grid3", "type": "grid_panel", "position": [0.375, -0.435, -0.43], "rotation": [-10, 60, 5], "params": {"columns": 3, "rows": 2, "label": "FLIGHT"}},
-    {"id": "cruise", "type": "button_round", "position": [0.3784, -0.4012, -0.4492], "rotation": [-10, 60, 5], "panel": "grid3", "slot": [1, 0], "params": {"color": [0.03, 0.2, 0.7], "label": "CRUISE"}},
-    {"id": "gun", "type": "button_round", "position": [-0.062, -0.3812, -0.5649], "rotation": [-10, 60, 0], "panel": "grid2", "slot": [2, 0], "params": {"color": [0.6, 0.04, 0.02], "label": "GUN"}},
-    {"id": "msl", "type": "button_round", "position": [-0.0128, -0.3812, -0.5562], "rotation": [-10, 60, 0], "panel": "grid2", "slot": [3, 0], "params": {"color": [0.6, 0.04, 0.02], "label": "MSL"}},
-    {"id": "save", "type": "button_round", "position": [-0.3715, -0.274, -0.2314], "rotation": [75, 75, -5], "panel": "grid", "slot": [3, 0], "params": {"color": [0.03, 0.55, 0.1], "label": "SAVE"}},
-    {"id": "item", "type": "selector_dial", "position": [-0.139, -0.4128, -0.5599], "rotation": [-10, 60, 0], "panel": "grid2", "slot": [0, 0], "params": {"label": "ITEM", "marks": ["C1", "C2", "C3", "C4"], "positions": 4}},
-    {"id": "screen", "type": "selector_dial", "position": [-0.3845, -0.3065, -0.106], "rotation": [75, 75, -5], "panel": "grid", "slot": [0, 0], "params": {"label": "SCREEN", "marks": ["MAP", "INV", "QUEST", "SHIP", "PERKS"], "positions": 5}}
+    {"id": "throttle", "type": "mode_lever", "position": [-0.3159, -0.566, -0.235], "rotation": [-5.0, 0.0, 0.0], "panel": "grid", "place": [-0.01, 0.0, -90.0], "style": "metal", "material": "aluminium", "material_colors": {"main": [0.62, 0.17, 0.015]}, "opacity": 1.0, "params": {"initial":2,"lever":["stays","stays","stiff","stiff"],"marks":["REV","NORM","CRUISE","SUPRA"],"places":[0,40,80,100],"positions":4,"response":{"mini":{"deadzone":0.0}},"trigger":["back","forward","button","button"]}},
+    {"id": "stick", "type": "stick_basic", "position": [0.3318, -0.6347, -0.1403], "rotation": [-5.0, -5.0, 0.0], "panel": "grid5", "place": [0.0, 0.06, -180.0], "style": "metal", "material": "aluminium", "material_colors": {"main": [0.62, 0.17, 0.015], "second": [0.018, 0.018, 0.02]}, "opacity": 1.0, "params": {"ministick":"hat","size":1.2}},
+    {"id": "keyboard", "type": "keyboard_basic", "position": [0.31, -0.62, -0.35], "rotation": [-5.0, 25.0, 0.0], "panel": "grid2", "place": [0.0, 0.0, 0.0], "params": {"size":0.8}},
+    {"id": "damp", "type": "toggle", "position": [-0.3595, -0.5445, -0.425], "rotation": [-5.0, 45.0, 0.0], "panel": "grid3", "slot": [0, 1], "params": {"label":"DAMP"}},
+    {"id": "light", "type": "toggle", "position": [-0.3166, -0.5095, -0.4565], "rotation": [-5.0, 45.0, 0.0], "panel": "grid3", "slot": [1, 0], "params": {"label":"LIGHT"}},
+    {"id": "camera", "type": "button_round", "position": [-0.3196, -0.5445, -0.4215], "rotation": [-5.0, 45.0, 0.0], "panel": "grid3", "slot": [1, 1], "params": {"color":[0.75,0.35,0.02],"label":"CAM"}},
+    {"id": "hud", "type": "toggle", "position": [-0.3564, -0.5095, -0.46], "rotation": [-5.0, 45.0, 0.0], "panel": "grid3", "slot": [0, 0], "params": {"label":"HUD"}},
+    {"id": "grid3", "type": "grid_panel", "position": [-0.2986, -0.5315, -0.4327], "rotation": [-5.0, 45.0, 0.0], "panel": "grid", "edge": "right", "place": [0.0, 0.0, 0.0], "angle": 45.0, "params": {"columns":4.0,"label":"FLIGHT","rows":2.0,"size":0.8}},
+    {"id": "gun", "type": "button_round", "position": [-0.31, -0.305, -0.57], "rotation": [-5.0, 80.0, -5.0], "params": {"color":[0.6,0.04,0.02],"label":"GUN"}},
+    {"id": "msl", "type": "button_round", "position": [0.425, -0.3, -0.52], "rotation": [-5.0, 75.0, 0.0], "params": {"color":[0.6,0.04,0.02],"label":"MSL"}},
+    {"id": "item", "type": "selector_dial", "position": [0.045, -0.475, -0.265], "rotation": [-5.0, 55.0, 0.0], "style": "metal", "material": "steel", "material_colors": {}, "opacity": 1.0, "params": {"label":"ITEM","marks":["C1","C2","C3","C4"],"positions":4,"size":0.7}},
+    {"id": "screen", "type": "selector_dial", "position": [-0.2586, -0.5301, -0.4307], "rotation": [-5.0, 45.0, 0.0], "panel": "grid3", "slot": [2, 0], "params": {"label":"SCREEN","marks":["MAP","INV","QUEST","SHIP","PERKS"],"positions":5}},
+    {"id": "grid", "type": "grid_panel", "position": [-0.315, -0.57, -0.245], "rotation": [85.0, 0.0, 0.0], "params": {"columns":7.0,"depth_cm":15.0,"layout":"free","rows":3.0,"width_cm":30.0}},
+    {"id": "grid2", "type": "grid_panel", "position": [0.31, -0.62, -0.35], "rotation": [-5.0, 25.0, 0.0], "params": {"columns":4,"depth_cm":15.0,"layout":"free","rows":2,"width_cm":35.0}},
+    {"id": "grid5", "type": "grid_panel", "position": [0.3266, -0.6343, -0.0803], "rotation": [175.0, 5.0, 0.0], "panel": "grid2", "edge": "near", "place": [-0.04, 0.0, 0.0], "angle": 30.0, "params": {"columns":4,"depth_cm":40.0,"layout":"free","rows":2,"width_cm":20.0}}
   ],
   "bindings": [
     {"channel": "stick.x", "target": "vjoy:1:axis:X"},
     {"channel": "stick.y", "target": "vjoy:1:axis:Y"},
     {"channel": "stick.twist", "target": "vjoy:1:axis:Z"},
-    {"channel": "throttle.value", "target": "vjoy:1:axis:SL0"},
+    {"channel": "throttle.thrust", "target": "vjoy:1:axis:SL0"},
     {"channel": "stick.mini_x", "target": "vjoy:1:axis:RX"},
     {"channel": "stick.mini_y", "target": "vjoy:1:axis:RY"},
     {"channel": "throttle.mini_x", "target": "vjoy:1:axis:RZ"},
@@ -47,9 +49,10 @@
     {"channel": "stick.hat_right", "target": "vjoy:1:button:6"},
     {"channel": "stick.hat_down", "target": "vjoy:1:button:7"},
     {"channel": "stick.hat_left", "target": "vjoy:1:button:8"},
-    {"channel": "throttle.trigger", "target": "vjoy:1:button:9"},
-    {"channel": "throttle.lower", "target": "vjoy:1:button:10"},
-    {"channel": "throttle.upper", "target": "vjoy:1:button:11"},
+    {"channel": "throttle.pos_3", "target": "vjoy:1:button:39"},
+    {"channel": "throttle.pos_4", "target": "vjoy:1:button:29"},
+    {"channel": "throttle.lower", "target": "vjoy:1:button:9"},
+    {"channel": "throttle.upper", "target": "vjoy:1:button:10"},
     {"channel": "throttle.click", "target": "vjoy:1:button:12"},
     {"channel": "stick.rest_tap", "target": "vjoy:1:button:22"},
     {"channel": "throttle.rest_tap", "target": "vjoy:1:button:23"},
@@ -57,22 +60,16 @@
     {"channel": "light.flip", "target": "vjoy:1:button:25"},
     {"channel": "camera.press", "target": "vjoy:1:button:26"},
     {"channel": "hud.flip", "target": "vjoy:1:button:27"},
-    {"channel": "marker.press", "target": "vjoy:1:button:28"},
-    {"channel": "supra.press", "target": "vjoy:1:button:29"},
     {"channel": "item.press_1", "target": "vjoy:1:button:30"},
     {"channel": "item.press_2", "target": "vjoy:1:button:31"},
     {"channel": "item.press_3", "target": "vjoy:1:button:32"},
     {"channel": "item.press_4", "target": "vjoy:1:button:33"},
-    {"channel": "ult.press", "target": "vjoy:1:button:34"},
     {"channel": "screen.press_1", "target": "vjoy:1:button:35"},
     {"channel": "screen.press_2", "target": "vjoy:1:button:36"},
     {"channel": "screen.press_3", "target": "vjoy:1:button:37"},
-    {"channel": "pause.press", "target": "vjoy:1:button:38"},
-    {"channel": "cruise.press", "target": "vjoy:1:button:39"},
-    {"channel": "save.press", "target": "vjoy:1:button:40"},
     {"channel": "screen.press_4", "target": "vjoy:1:button:41"},
     {"channel": "screen.press_5", "target": "vjoy:1:button:42"},
-    {"channel": "throttle.lower", "target": "vjoy:1:button:34"},
+    {"channel": "throttle.upper", "target": "vjoy:1:button:34"},
     {"channel": "throttle.click", "target": "vjoy:1:button:30", "when": "item.pos_1"},
     {"channel": "throttle.click", "target": "vjoy:1:button:31", "when": "item.pos_2"},
     {"channel": "throttle.click", "target": "vjoy:1:button:32", "when": "item.pos_3"},
