@@ -143,7 +143,18 @@ void Editor::settings_page() {
             row += rows;
         }
     }
-    for (const Setting& s : behavior(type.behavior).settings) {
+    const auto choices = [&](const Setting& s, const nlohmann::json& now, const std::function<void(const nlohmann::json&)>& choose) {
+        menu_.text(row, 0, 4, tr(s.name));
+        const float width = 8.0f / static_cast<float>(s.choices.size());
+        for (size_t i = 0; i < s.choices.size(); ++i) {
+            const auto& [name, value] = s.choices[i];
+            const float x = 4 + width * static_cast<float>(i);
+            menu_.button(row, x, x + width, tr(name), [choose, v = value] { choose(v); }, now == value);
+        }
+        ++row;
+    };
+    const Behavior& b = behavior(type.behavior);
+    for (const Setting& s : b.settings) {
         if (!s.needs_key.empty() && params.value(s.needs_key, "") != s.needs_value) continue;
         if (s.choices.empty()) {
             const float value = params.value(s.key, s.low);
@@ -154,15 +165,23 @@ void Editor::settings_page() {
             add_stepper(menu_, row++, tr(s.name), number(value), [to] { to(-1); }, [to] { to(1); });
             continue;
         }
-        menu_.text(row, 0, 4, tr(s.name));
-        const float width = 8.0f / static_cast<float>(s.choices.size());
-        const nlohmann::json now = params.contains(s.key) ? params[s.key] : s.choices.front().second;
-        for (size_t i = 0; i < s.choices.size(); ++i) {
-            const auto& [name, value] = s.choices[i];
-            const float x = 4 + width * static_cast<float>(i);
-            menu_.button(row, x, x + width, tr(name), [set, key = s.key, v = value] { set(key, v); }, now == value);
-        }
-        ++row;
+        choices(s, params.contains(s.key) ? params[s.key] : s.choices.front().second, [set, key = s.key](const nlohmann::json& v) { set(key, v); });
+    }
+    const int marks = b.marks && !b.mark_settings.empty() ? b.marks(params) : 0;
+    if (marks <= 0) return;
+    mark_ = std::clamp(mark_, 1, marks);
+    const auto to = [this, marks](int by) { return [this, marks, by] { mark_ = (mark_ - 1 + by + marks) % marks + 1; }; };
+    const auto names = params.value("marks", std::vector<std::string>{});
+    const std::string name = mark_ <= static_cast<int>(names.size()) ? names[mark_ - 1] : "";
+    add_stepper(menu_, row++, tr("Position"), std::to_string(mark_) + (name.empty() ? "" : " " + name), to(-1), to(1));
+    for (const Setting& s : b.mark_settings) {
+        nlohmann::json all = params.value(s.key, nlohmann::json::array());
+        while (static_cast<int>(all.size()) < marks) all.push_back(s.choices.front().second);
+        choices(s, all[mark_ - 1], [set, key = s.key, all, at = mark_ - 1](const nlohmann::json& v) {
+            nlohmann::json changed = all;
+            changed[at] = v;
+            set(key, changed);
+        });
     }
 }
 

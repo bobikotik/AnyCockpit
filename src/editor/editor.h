@@ -172,6 +172,7 @@ private:
     std::string when_;     // under this condition; "": always
     std::string tuned_;    // Tunable::key on the page with the curves
     int named_ = 0;         // on the page with the letters: 0 the control itself, or a mark of it, from 1
+    int mark_ = 1;  // whose settings are shown on the page of properties
     bool typing_ = false;   // a name is undone as a whole, not by letters
     bool naming_profile_ = false;
     std::string draft_;     // of the name of the profile: a file is not renamed letter by letter

@@ -57,6 +57,7 @@ const std::vector<ChannelInfo> kChannels{
     {"y", "Pitch", "Y"},
     {"twist", "Yaw", "Z"},
     {"value", "Lever", "SL0"},
+    {"thrust", "Thrust", "SL0"},
     {"level", "Level", "SL1"},
     {"mini_x", "Thumbstick: sideways", "RX"},
     {"mini_y", "Thumbstick: up", "RY"},
@@ -75,6 +76,8 @@ const std::vector<ChannelInfo> kChannels{
     {"press", "Press"},
     {"pos_", "Mark {}"},
     {"press_", "Press at mark {}"},
+    {"enter_", "Arrival at mark {}"},
+    {"leave_", "Leaving mark {}"},
     {"up", "Up / on"},
     {"middle", "Middle"},
     {"down", "Down / off"},
@@ -131,7 +134,7 @@ bool bind_free(Profile& profile, const Channels& channels) {
     std::vector<std::string> axes, buttons;
     for (const auto& [name, c] : channels) {
         if (c.kind != ChannelKind::Button) axes.push_back(name);
-        else if (plain(name) != "rest" && plain(name) != "flip") buttons.push_back(name);
+        else if (const std::string s = plain(name); s != "rest" && s != "flip" && s.rfind("enter_", 0) != 0 && s.rfind("leave_", 0) != 0) buttons.push_back(name);
     }
     // By number: 2 before 10.
     std::stable_sort(buttons.begin(), buttons.end(), [](const std::string& a, const std::string& b) {

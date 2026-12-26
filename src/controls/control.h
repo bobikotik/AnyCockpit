@@ -158,7 +158,7 @@ public:
 class HeldButtons {
 public:
     explicit HeldButtons(const nlohmann::json& params);
-    Haptic update(const HandState& hand);  // the click to be felt
+    Haptic update(const HandState& hand, bool gas = false);  // the click to be felt; gas: the trigger is no button now
     void tick(float dt);
     void clear() { *this = HeldButtons(hat_mode_, heads_, mini_); }
     void add_tunable(std::vector<Tunable>& all) const;  // the thumbstick, unless it is a hat
@@ -203,6 +203,7 @@ struct Behavior {
     Pose place = with_angles({0, -0.3f, -0.45f}, {0, 40, 0});  // of a new one, relative to the head, unless control.json has its own
     std::string label = "BTN";  // on a new one, with a number, if the model has a label
     std::vector<Setting> settings = {};
+    std::vector<Setting> mark_settings = {};  // the same for each of its `marks`: in "params" a list with an entry for each
     std::vector<std::string> more = {};  // other names in "params" that it reads
     bool on_panels = true;  // may stand in the cells of a panel
     // Whether a channel stays at rest with these settings. The buttons of a held control are seen to by themselves.

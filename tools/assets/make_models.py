@@ -282,9 +282,23 @@ def throttle_base():
     return base
 
 
+def mode_base():
+    """Wider than that of a throttle, with room for names on both sides of the slot, and a frame around them."""
+    base = [(slab(0, .003, .064, .137, cut=.4), BODY),
+            (loft([(.008, .060, .133, 0, 0), (.036, .060, .133, 0, 0), (.044, .050, .121, 0, 0)], cut=.4), BODY),
+            (slab(.0442, .0450, .0075, .100, cut=.9), RUBBER)]
+    for x in (-.0465, .0465):
+        base.append((slab(.0430, .0480, .0022, .096, x, 0, cut=.6), METAL))
+        base.append((slab(.0478, .0484, .0008, .090, x, 0), LIGHT))
+    for z in (-.110, .110):
+        base.append((slab(.0430, .0500, .030, .0040, 0, z, cut=.6), METAL))
+    return base
+
+
 def throttle():
     arm = [(loft([(.042, .005, .013, 0, .08), (.060, .005, .012, 0, .084), (.082, .007, .010, 0, .096)], cut=.6), METAL)]
     with_head("throttle_basic", throttle_base(), arm)
+    with_head("mode_lever", mode_base(), arm)
 
 
 def throttle_flat():
@@ -293,6 +307,7 @@ def throttle_flat():
            (.104, .0090, .0110, .028, .113)]
     arm = [(loft(way, cut=.6), METAL)]
     with_head("throttle_flat", throttle_base(), arm)
+    with_head("mode_lever_flat", mode_base(), arm)
 
 
 def collective():

@@ -150,15 +150,15 @@ const Placement* Editor::owner_of(const std::string& channel) const {
 
 std::string Editor::called(const std::string& channel) const {
     const Placement* p = owner_of(channel);
-    const bool stands = channel.find(".pos_") != std::string::npos, pressed = channel.find(".press_") != std::string::npos;
-    if (!p || (!stands && !pressed)) return channel_name(channel);
+    const auto is = [&](const char* kind) { return channel.find(kind) != std::string::npos; };
+    if (!p || (!is(".pos_") && !is(".press_") && !is(".enter_") && !is(".leave_"))) return channel_name(channel);
     nlohmann::json params = cockpit_.types().at(p->type).params;
     params.merge_patch(p->params);
     const Behavior& b = behavior(cockpit_.types().at(p->type).behavior);
     const auto marks = params.value("marks", std::vector<std::string>{});
     const size_t n = std::stoul(channel.substr(channel.rfind('_') + 1));
     if (!b.marks || b.marks(params) <= 0 || n < 1 || n > marks.size() || marks[n - 1].empty()) return channel_name(channel);
-    return pressed ? tr("{}, press", marks[n - 1]) : marks[n - 1];
+    return is(".press_") ? tr("{}, press", marks[n - 1]) : is(".enter_") ? tr("{}, arrival", marks[n - 1]) : is(".leave_") ? tr("{}, leaving", marks[n - 1]) : marks[n - 1];
 }
 
 std::string Editor::stand_name(const std::string& channel) const {

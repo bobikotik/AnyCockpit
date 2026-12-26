@@ -144,6 +144,114 @@ Settings in `params`:
 - `marks` — names of the marks, only for `selector_dial`: `["BOMB", "CARGO"]`; up to 6 capitals (4 with 9 or 10 marks, longer names get small), set `positions` to their number
 - `initial` — the mark it stands at first: 1..10; normally `1`
 
+## `mode_lever` — Mode lever
+
+Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.22 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `thrust` | axis | Thrust |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger (with another setting) |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+| `pos_1` | button | Mark 1 |
+| `pos_2` | button | Mark 2 |
+| `pos_3` | button | Mark 3 |
+| `pos_4` | button | Mark 4 |
+| `pos_5` | button | Mark 5 |
+| `pos_6` | button | Mark 6 (with another setting) |
+| `pos_7` | button | Mark 7 (with another setting) |
+| `enter_1` | button | Arrival at mark 1 |
+| `enter_2` | button | Arrival at mark 2 |
+| `enter_3` | button | Arrival at mark 3 |
+| `enter_4` | button | Arrival at mark 4 |
+| `enter_5` | button | Arrival at mark 5 |
+| `enter_6` | button | Arrival at mark 6 (with another setting) |
+| `enter_7` | button | Arrival at mark 7 (with another setting) |
+| `leave_1` | button | Leaving mark 1 |
+| `leave_2` | button | Leaving mark 2 |
+| `leave_3` | button | Leaving mark 3 |
+| `leave_4` | button | Leaving mark 4 |
+| `leave_5` | button | Leaving mark 5 |
+| `leave_6` | button | Leaving mark 6 (with another setting) |
+| `leave_7` | button | Leaving mark 7 (with another setting) |
+
+Settings in `params`:
+
+- `positions` — Positions: 2..7; normally `5`
+- `thrust` — Thrust: `"held"` (while pulled), `"kept"` (stays); normally `"held"`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `trigger` — Trigger, a list with an entry for each position: `"forward"` (normally), `"back"`, `"button"`
+- `lever` — Holding, a list with an entry for each position: `"stays"` (normally), `"stiff"`, `"springs"`
+- `marks` — names of the positions, the first is nearest to the player: `["REV", "NORM", "TURBO"]`; up to 6 capitals
+- `initial` — the position it stands at first: 1..7; normally `1`
+
+With `"thrust": "kept"` the thrust stays at the deepest pull of the trigger; `lower` (A/X) takes it off and is no button then. It is also taken off when the lever goes to a position with another `trigger`. A `stiff` position needs a much stronger push, one that `springs` sends the lever back when it is let go. A position counts after the lever has stood there for 0.15 s, so those it is pushed through are not seen by the game. `pos_1`… are on all the time, `enter_1`… and `leave_1`… are short presses, for a game that toggles a mode with a key.
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `thrust` (0.05, 1, 1, 0), `mini` (0.12, 1.3, 1, 0)
+
+## `mode_lever_flat` — Mode lever, hand on top
+
+Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.22 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `thrust` | axis | Thrust |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger (with another setting) |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+| `pos_1` | button | Mark 1 |
+| `pos_2` | button | Mark 2 |
+| `pos_3` | button | Mark 3 |
+| `pos_4` | button | Mark 4 |
+| `pos_5` | button | Mark 5 |
+| `pos_6` | button | Mark 6 (with another setting) |
+| `pos_7` | button | Mark 7 (with another setting) |
+| `enter_1` | button | Arrival at mark 1 |
+| `enter_2` | button | Arrival at mark 2 |
+| `enter_3` | button | Arrival at mark 3 |
+| `enter_4` | button | Arrival at mark 4 |
+| `enter_5` | button | Arrival at mark 5 |
+| `enter_6` | button | Arrival at mark 6 (with another setting) |
+| `enter_7` | button | Arrival at mark 7 (with another setting) |
+| `leave_1` | button | Leaving mark 1 |
+| `leave_2` | button | Leaving mark 2 |
+| `leave_3` | button | Leaving mark 3 |
+| `leave_4` | button | Leaving mark 4 |
+| `leave_5` | button | Leaving mark 5 |
+| `leave_6` | button | Leaving mark 6 (with another setting) |
+| `leave_7` | button | Leaving mark 7 (with another setting) |
+
+Settings in `params`:
+
+- `positions` — Positions: 2..7; normally `5`
+- `thrust` — Thrust: `"held"` (while pulled), `"kept"` (stays); normally `"held"`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `trigger` — Trigger, a list with an entry for each position: `"forward"` (normally), `"back"`, `"button"`
+- `lever` — Holding, a list with an entry for each position: `"stays"` (normally), `"stiff"`, `"springs"`
+- `marks` — names of the positions, the first is nearest to the player: `["REV", "NORM", "TURBO"]`; up to 6 capitals
+- `initial` — the position it stands at first: 1..7; normally `1`
+
+With `"thrust": "kept"` the thrust stays at the deepest pull of the trigger; `lower` (A/X) takes it off and is no button then. It is also taken off when the lever goes to a position with another `trigger`. A `stiff` position needs a much stronger push, one that `springs` sends the lever back when it is let go. A position counts after the lever has stood there for 0.15 s, so those it is pushed through are not seen by the game. `pos_1`… are on all the time, `enter_1`… and `leave_1`… are short presses, for a game that toggles a mode with a key.
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `thrust` (0.05, 1, 1, 0), `mini` (0.12, 1.3, 1, 0)
+
 ## `numpad_basic` — Number pad
 
 Pressed with a finger or the ray. Takes 2 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.07 m.

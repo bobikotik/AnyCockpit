@@ -41,7 +41,10 @@ std::set<std::string> all_texts() {
     for (const auto& [id, type] : load_control_types(kRoot / "assets/controls")) {
         found.insert(type.name);
         if (!type.variant.empty()) found.insert(type.variant);
-        for (const Setting& s : behavior(type.behavior).settings) {
+        std::vector<Setting> settings = behavior(type.behavior).settings;
+        const auto& each = behavior(type.behavior).mark_settings;
+        settings.insert(settings.end(), each.begin(), each.end());
+        for (const Setting& s : settings) {
             found.insert(s.name);
             for (const auto& [name, value] : s.choices)
                 if (std::regex_search(name, std::regex("[a-z]"))) found.insert(name);

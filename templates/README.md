@@ -65,6 +65,7 @@ The main rule: **in combat the hands do not leave the joystick and the throttle*
 - Firing goes on `trigger`. Nothing important in combat goes on `rest_tap`: it is easily tapped by accident.
 - A rotary switch (`selector_dial`) is for a group of one-shot actions, such as kinds of targets or orders: name the marks and bind `press_1`, `press_2`… A `knob_round` is for next and previous. Both need a free hand, so nothing for the middle of a fight.
 - If a game has next and previous for many kinds of things, make a pair: a rotary switch chooses the kind, one spring switch steps through it, with `"when": "kind.pos_1"` in the bindings.
+- A `mode_lever` (or `mode_lever_flat`) takes the place of the throttle in games whose ship has modes: 2–7 named positions held by `pos_1`…, or toggled by `enter_1`… and `leave_1`…, and the trigger as `thrust`. Make dangerous or far modes `"stiff"`.
 - A `slider_panel` is for anything with a level: trim (`"middle": true`), flaps (`"steps": 3`), volume, zoom. It takes 1 × 2 cells and an axis of the joystick.
 - For menus answered with digits there is `numpad_basic`, a small number pad; `rows` in `params` changes its keys.
 - If the game only has "more" and "less" but also a reset, let a rotary switch set the state itself: `pos_2` on `key:Home, PageUp, PageUp`. Begin with the reset, so that the result is always the same.
@@ -98,6 +99,7 @@ Places tried in the headset are in the templates:
 |---|---|---|
 | Joystick | `[0.32, -0.53, -0.37]` | `[-5, 0, 0]` |
 | Throttle (`throttle_basic`, or `throttle_flat` with the hand on top) | `[-0.38, -0.505, -0.375]` | `[0, 0, 0]` |
+| Mode lever (not tried in the headset) | as the throttle | `[0, 0, 0]` |
 | Joystick from the floor, `stick_center` (not tried in the headset) | `[0, -0.88, -0.43]` | `[0, 0, 0]` |
 | Collective (not tried in the headset) | `[-0.3, -0.74, -0.1]` | `[0, 0, 0]` |
 | Handlebar (not tried in the headset) | `[0, -0.42, -0.48]` | `[0, 0, 0]` |

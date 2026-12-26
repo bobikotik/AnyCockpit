@@ -101,6 +101,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         for (const auto& [key, value] : type->second.params.items()) known.insert(key);
         const Behavior& kind = behavior(type->second.behavior);
         for (const Setting& s : kind.settings) known.insert(s.key);
+        for (const Setting& s : kind.mark_settings) known.insert(s.key);
         known.insert(kind.more.begin(), kind.more.end());
         fields(c.params, known, c.id + ", params");
         params[c.id] = merged(type->second, c.params);
@@ -183,9 +184,9 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         std::string free;
         for (const auto& [channel, value] : own) {
             const bool bound = std::any_of(bindings.begin(), bindings.end(), [&](const Binding& b) { return b.channel == channel; });
-            // The ways to use a rotary switch: only what is missing from one that is used is worth a note.
+            // The ways to use a control with marks: only what is missing from one that is used is worth a note.
             const std::string stem = channel.substr(0, channel.find_last_of('_'));
-            const bool other_way = params[id].contains("turn") && std::none_of(bindings.begin(), bindings.end(), [&](const Binding& b) {
+            const bool other_way = behavior(params[id].value("behavior", "")).marks && std::none_of(bindings.begin(), bindings.end(), [&](const Binding& b) {
                 return channel.find_last_of('_') == std::string::npos ? false : b.channel.rfind(stem + "_", 0) == 0;
             }) && std::any_of(bindings.begin(), bindings.end(), [&](const Binding& b) { return b.channel.rfind(id + ".", 0) == 0; });
             if (!bound && !other_way && !is_unused(channel, params[id]) && !channel.ends_with(".rest") && !channel.ends_with(".flip")) free += (free.empty() ? "" : ", ") + channel;
@@ -240,6 +241,11 @@ std::string describe(const std::map<std::string, ControlType>& types) {
             for (size_t i = 0; i < set.choices.size(); ++i) s << (i ? ", " : "") << "`" << set.choices[i].second.dump() << "` (" << set.choices[i].first << ")";
             if (type.params.contains(set.key) && !type.params[set.key].is_array()) s << "; normally `" << type.params[set.key].dump() << "`";
             if (!set.needs_key.empty()) s << "; only with `\"" << set.needs_key << "\": \"" << set.needs_value << "\"`";
+            s << "\n";
+        }
+        for (const Setting& set : b.mark_settings) {
+            s << "- `" << set.key << "` — " << set.name << ", a list with an entry for each position: ";
+            for (size_t i = 0; i < set.choices.size(); ++i) s << (i ? ", " : "") << "`" << set.choices[i].second.dump() << "`" << (i ? "" : " (normally)");
             s << "\n";
         }
         if (type.params.contains("label")) s << "- `label` — short and in capitals: `\"GEAR\"`\n";

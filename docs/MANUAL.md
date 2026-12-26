@@ -121,6 +121,24 @@ The **joystick** can do the same, but this is off by default: "Properties" → "
 
 In the profile: `"params": {"mode": "one-sided", "detent_percent": 80, "middle_zone": 0.15}` for the throttle, `"params": {"centre_lock_deg": 3}` for a joystick.
 
+### Mode lever
+
+A lever with 2 to 7 positions and the handle of a throttle. The **lever** chooses a mode, the **trigger** is the thrust, the buttons and the thumbstick stay under the fingers. It never rests between two positions, and the game sees a position only once the lever has stopped there, not those it was pushed through. It has two models, as the throttle.
+
+What the positions mean is up to you: flight modes of a spaceship, stages of a jump, gears, stances, power settings. Everything is set in "Properties":
+
+- **Positions**: how many. "Rename" gives them their names, "→" goes to the next one.
+- **Thrust**: "while pulled" follows the trigger; "stays" keeps the deepest pull, and A/X takes it off.
+- For each **position**, chosen with − and +:
+  - **Trigger**: thrust forward, thrust back, or an ordinary button.
+  - **Holding**: "stays"; "stiff" needs a much stronger push and has a red bar on the scale, so that it is not chosen by accident; "springs back" returns the lever as soon as you let go.
+
+In "Bindings", "Mark 1", "Mark 2"… are on for as long as the lever stands there. "Arrival" and "Leaving" are short presses, for games that turn a mode on and off with the same key. The thrust is an axis with zero in the middle; for a gamepad bind its halves to RT and LT. Other actions can depend on the position: "Depends on" on the page of an action.
+
+As an example, a spaceship: REV (trigger back), NORM, TURBO (its mark holds the boost), CRUISE and SUPRA (stiff, their marks hold the button that charges the drive).
+
+In the profile: `"params": {"positions": 3, "marks": ["REV", "NORM", "JUMP"], "trigger": ["back", "forward", "button"], "lever": ["stays", "stays", "stiff"], "initial": 2}`.
+
 ### Rotary switches
 
 Take the knob with the grip and twist the wrist: every step is a click that is felt and heard. If the wrist has no more room, let go and take it again. **Press** it with the trigger while you hold it, with a tap of the finger, or by pointing at it and pulling the trigger. The trigger does not turn it.

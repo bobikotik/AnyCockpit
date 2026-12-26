@@ -87,7 +87,7 @@ void HeldButtons::Latch::update(bool pressed) {
     on = pressed && armed;
 }
 
-Haptic HeldButtons::update(const HandState& h) {
+Haptic HeldButtons::update(const HandState& h, bool gas) {
     const bool before[] = {trigger_.on, lower_.on, upper_.on, click_.on};
     const int hat_before = hat_;
     const bool rested = rest_.on;
@@ -98,7 +98,8 @@ Haptic HeldButtons::update(const HandState& h) {
     const bool tapped = rested && !rest_.on && touched_for_ <= kLongestTap;
     if (tapped) tap_left_ = kTapSeconds;
     if (!rest_.on) touched_for_ = 0;
-    trigger_.update(h.trigger > (trigger_.on ? 0.4f : 0.6f));
+    if (gas) trigger_ = {};
+    else trigger_.update(h.trigger > (trigger_.on ? 0.4f : 0.6f));
     lower_.update(h.lower);
     upper_.update(h.upper);
     click_.update(h.stick_click);

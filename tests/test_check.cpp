@@ -127,3 +127,18 @@ TEST_CASE("behaviours describe themselves") {
     CHECK(behavior("catapult").make == nullptr);
     CHECK_THROWS(make_control("catapult", json::object()));
 }
+
+TEST_CASE("free channels: one way to use marks is enough, a switch names what it has left") {
+    json p{{"version", 1}, {"name", "x"}, {"controls", json::array()}, {"bindings", json::array()}};
+    p["controls"].push_back({{"id", "t"}, {"type", "toggle"}, {"position", {0, -0.4, -0.4}}});
+    p["controls"].push_back({{"id", "m"}, {"type", "mode_lever"}, {"position", {-0.38, -0.5, -0.37}}});
+    p["bindings"] = {{{"channel", "t.flip"}, {"target", "key:G"}}, {{"channel", "m.pos_1"}, {"target", "key:H"}}};
+    std::string free;
+    for (const Finding& f : check_profile(p, types()))
+        if (f.text.find("free:") != std::string::npos) free += f.text + ", ";
+    CHECK(free.find("t.up") != std::string::npos);
+    CHECK(free.find("m.pos_2") != std::string::npos);
+    CHECK(free.find("m.enter_") == std::string::npos);
+    CHECK(free.find("m.pos_6") == std::string::npos);
+    CHECK(free.find("m.trigger") == std::string::npos);
+}

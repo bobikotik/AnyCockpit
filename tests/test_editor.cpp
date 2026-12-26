@@ -488,6 +488,7 @@ TEST_CASE("a joystick becomes one from the floor and the hand finds it in the sa
     CHECK_FALSE(r.shows("Floor joystick"));  // one entry for both
     CHECK_FALSE(r.shows("Throttle, hand on top"));
     CHECK(r.shows("Slider"));
+    r.scroll_down();
     CHECK(r.shows("Keyboard"));
 }
 
@@ -1098,6 +1099,7 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
     };
 
     r.tap("Add a control");
+    r.scroll_down();
     r.tap("Button panel");
     CHECK_FALSE(r.shows("Bind its actions yourself"));
     r.tap("Add to the panel");
@@ -1209,6 +1211,7 @@ TEST_CASE("ten marks of a rotary switch have names, an order and buttons of thei
 TEST_CASE("a rotary switch takes 2 x 2 cells of a panel") {
     Rig r;
     r.tap("Add a control");
+    r.scroll_down();
     r.tap("Button panel");  // 4 x 2
     r.tap("Add to the panel");
     r.tap("Button");
@@ -1316,6 +1319,7 @@ TEST_CASE("the menu: a long list of controls is scrolled") {
     CHECK(r.editor->menu().pad_of("scroll") < 0);  // they all fit
     r.tap("Cockpit");
     r.tap("Add a control");
+    r.scroll_down();
     r.tap("Button panel");
     const std::string panel = "Panel " + r.editor->profile().controls.back().id;
     r.tap("Add to the panel");
@@ -1701,4 +1705,40 @@ TEST_CASE("a window of the desktop is added, chosen and kept") {
     CHECK_THROWS(make_control("window", {{"width", 9}}));
     CHECK_THROWS(make_control("window", {{"shape", "round"}}));
     CHECK_THROWS(make_control("window", {{"fps", 0}}));
+}
+
+TEST_CASE("each position of a mode lever has its own settings and names in the menu") {
+    Rig r;
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    r.tap("Mode lever");
+    const std::string id = r.editor->profile().controls.back().id;
+    std::string bound;
+    for (const Binding& b : r.editor->profile().bindings)
+        if (b.channel.rfind(id + ".", 0) == 0) bound += " " + b.channel.substr(id.size() + 1);
+    CHECK(bound.find(" thrust") != std::string::npos);
+    CHECK(bound.find(" pos_5") != std::string::npos);
+    CHECK(bound.find(" pos_6") == std::string::npos);
+    CHECK(bound.find(" enter_") == std::string::npos);  // or every position would take three buttons
+    CHECK(bound.find(" trigger") == std::string::npos);
+
+    r.tap("Properties");
+    CHECK(r.shows("hand on top"));
+    r.tap("back");
+    CHECK(r.control(id).params.at("trigger")[0] == "back");
+    CHECK(r.control(id).params.at("trigger")[1] == "forward");
+    const auto next = [&] {  // the last arrow of the page is that of the row "Position"
+        const auto& pads = r.editor->menu().pads();
+        int found = -1;
+        const Vec3 row = pads[r.editor->menu().pad_of("button")].center;
+        for (size_t i = 0; i < pads.size(); ++i)
+            if (!pads[i].inert && std::fabs(pads[i].center.z - (row.z - Menu::kRow)) < 0.001f && (found < 0 || pads[i].center.x > pads[found].center.x)) found = static_cast<int>(i);
+        REQUIRE(found >= 0);
+        r.tap_pad(found);
+    };
+    next();
+    r.tap("stiff");
+    CHECK(r.control(id).params.at("lever")[1] == "stiff");
+    CHECK(r.control(id).params.at("lever")[0] == "stays");
+    CHECK(r.shows("2"));
 }

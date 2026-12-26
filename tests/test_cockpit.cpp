@@ -711,7 +711,7 @@ TEST_CASE("size: what is pressed changes as a whole, with the panel it stands on
 
 TEST_CASE("size: a held control keeps its handle, and the hand its size") {
     const auto types = load_control_types(kRoot / "assets/controls");
-    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "throttle_flat", "collective_basic", "wheel_basic", "handlebar_basic", "shifter_basic", "knob_round", "selector_dial"}) {
+    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "throttle_flat", "collective_basic", "mode_lever", "mode_lever_flat", "wheel_basic", "handlebar_basic", "shifter_basic", "knob_round", "selector_dial"}) {
         for (const float size : {0.6f, 1.3f}) {
             CAPTURE(type);
             CAPTURE(size);
@@ -887,7 +887,7 @@ TEST_CASE("holding a control hides both controllers from the game") {
 }
 
 TEST_CASE("the head of the grip copies the controller") {
-    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "collective_basic"}) {
+    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "collective_basic", "mode_lever"}) {
         CAPTURE(type);
         const auto types = load_control_types(kRoot / "assets/controls");
         const auto c = make_control(types.at(type).behavior, types.at(type).params);
@@ -1094,5 +1094,120 @@ TEST_CASE("a stick that does not return keeps its lean and goes on from there") 
         c->hold(h);
         CHECK(std::fabs(at("x")) < 0.03f);
         CHECK(std::fabs(at("y")) < 0.03f);
+    }
+}
+
+TEST_CASE("the mode lever goes from position to position, its trigger is the thrust") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    json p = types.at("mode_lever").params;
+    p["positions"] = 5;
+    p["marks"] = {"REV", "NORM", "TURBO", "CRUISE", "SUPRA"};
+    p["trigger"] = {"back", "forward", "forward", "button", "button"};
+    p["lever"] = {"stays", "stays", "stays", "stiff", "springs"};
+    p["initial"] = 2;
+    auto c = make_control("mode_lever", p);
+    HandState h;
+    std::map<std::string, int> seen;  // frames in which a channel was on
+    const auto run = [&](float seconds, bool held = true) {
+        for (int i = 0; i < std::lround(seconds / kDt); ++i) {
+            if (held) c->hold(h);
+            c->tick(kDt);
+            Channels ch;
+            c->publish("m", ch);
+            for (const auto& [name, one] : ch) seen[name] += one.value > 0.5f;
+        }
+    };
+    const auto at = [&](const std::string& name) {
+        Channels ch;
+        c->publish("m", ch);
+        return ch.at("m." + name).value;
+    };
+    const auto take = [&] {
+        h.palm = translation(c->grip().center);
+        c->grab(h);
+        run(0.1f);
+    };
+    CHECK(at("pos_2") == 1);
+    take();
+    h.trigger = 1;
+    run(0.1f);
+    CHECK(at("thrust") == Approx(1));
+    CHECK(at("trigger") == 0);  // no button there
+    CHECK(c->lit("trigger_right"));
+
+    // One step is 4 cm. Full ahead does not become full astern: the trigger has to be let go first.
+    h.palm.p.z += 0.03f;
+    run(0.3f);
+    CHECK(at("pos_1") == 1);
+    CHECK(at("thrust") == 0);
+    h.trigger = 0;
+    run(0.05f);
+    h.trigger = 0.525f;
+    run(0.05f);
+    CHECK(at("thrust") == Approx(-0.5f));
+    h.palm.p.z += 0.3f;  // pushing past the end is not to be undone
+    run(0.1f);
+    h.palm.p.z -= 0.03f;
+    h.trigger = 0;
+    run(0.3f);
+    CHECK(at("pos_2") == 1);
+
+    // Pushed through quickly: the game does not see what was on the way.
+    seen.clear();
+    h.palm.p.z -= 0.04f;
+    run(0.05f);
+    CHECK(at("pos_2") == 1);
+    h.palm.p.z -= 0.04f;  // stiff: this is not enough
+    run(0.3f);
+    CHECK(at("pos_3") == 1);
+    seen.clear();
+    h.palm.p.z -= 0.025f;
+    run(0.05f);
+    h.palm.p.z -= 0.04f;
+    run(0.4f);
+    CHECK(at("pos_5") == 1);
+    CHECK(seen["m.pos_4"] == 0);
+    CHECK(seen["m.enter_4"] == 0);
+    CHECK(seen["m.leave_3"] > 5);
+    CHECK(seen["m.enter_5"] > 5);
+    CHECK(at("enter_5") == 0);  // short
+    h.trigger = 1;
+    run(0.1f);
+    CHECK(at("trigger") == 1);
+    CHECK(at("thrust") == 0);
+
+    // It springs back to where it was before.
+    h.trigger = 0;
+    c->release();
+    run(0.4f, false);
+    CHECK(at("pos_4") == 1);
+    CHECK(length(c->grip().center - (vec3(p["grip"]["center"]) + Vec3{0, 0, -0.12f})) < 0.001f);
+
+    // The thrust that stays: the deepest pull, until the lower button.
+    p["thrust"] = "kept";
+    c = make_control("mode_lever", p);
+    take();
+    h.trigger = 0.525f;
+    run(0.05f);
+    h.trigger = 0;
+    run(0.05f);
+    CHECK(at("thrust") == Approx(0.5f));
+    c->release();
+    run(0.2f, false);
+    CHECK(at("thrust") == Approx(0.5f));
+    take();
+    h.lower = true;
+    run(0.05f);
+    CHECK(at("thrust") == 0);
+    CHECK(at("lower") == 0);
+
+    p["positions"] = 2;  // fewer than it starts at is no error, the menu does that
+    p["initial"] = 5;
+    CHECK_NOTHROW(make_control("mode_lever", p));
+    for (const auto& [key, wrong] : std::map<std::string, json>{{"positions", 8}, {"initial", 0}, {"thrust", "x"}, {"trigger", {"up"}}, {"lever", {"x"}}, {"trigger", "back"}}) {
+        CAPTURE(key);
+        json bad = p;
+        bad[key] = wrong;
+        CHECK_THROWS(make_control("mode_lever", bad));
     }
 }
