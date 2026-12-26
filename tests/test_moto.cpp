@@ -118,6 +118,61 @@ TEST_CASE("handlebar: rolling the right hand back is the throttle") {
     CHECK(m.c->held_by(0) == 0);
 }
 
+TEST_CASE("handlebar: leaning with both hands") {
+    // The hands on the bar after the body has leaned to the right and moved aside with it.
+    const auto lean = [](Moto& m, float degrees, float aside = 0, float steer = 0) {
+        const Pose at = m.c->world(m.c->instances()[0]);
+        for (int n = 0; n < 2; ++n) {
+            m.put(n, steer);
+            m.hands[n].state.palm = at * translation({aside, 0, 0}) * rotation({0, 0, 1}, -degrees) * inverse(at) * m.hands[n].state.palm;
+        }
+        m.step(2);
+    };
+    Moto off;
+    CHECK(off.at("lean") == 0);
+    CHECK(is_unused("bar.lean", json{{"behavior", "handlebar"}}));
+    CHECK(!is_unused("bar.lean", json{{"behavior", "handlebar"}, {"lean", "axis"}}));
+
+    Moto alone(json{{"lean", "steer"}, {"lean_deg", 20}});
+    alone.take(0), alone.take(1);
+    CHECK(alone.at("steer") == 0);
+    lean(alone, 20);
+    CHECK(alone.at("steer") > 0.95f);
+    CHECK(alone.at("lean") == 0);  // it goes out as the steering
+    CHECK(alone.at("gas") < 0.05f);
+    for (int n = 0; n < 2; ++n) CHECK(length(alone.c->shown_palm(n).p - alone.hands[n].state.palm.p) < 0.01f);  // the bar leans with the hands
+    lean(alone, -10, -0.15f);
+    CHECK(alone.at("steer") < -0.3f);
+    lean(alone, 0, 0.15f);
+    CHECK(alone.at("steer") == 0);  // only aside
+    lean(alone, 0, 0, 25);
+    CHECK(std::fabs(alone.at("steer")) < 0.6f);  // the raked bar goes down a little on the inner side
+    lean(alone, 15);
+    const float before = alone.at("steer");
+    alone.let_go(0);
+    CHECK(alone.at("steer") == Approx(before));  // no jump
+    alone.step(5);
+    CHECK(alone.at("steer") == Approx(before));
+    alone.let_go(1);
+    alone.step(100);
+    CHECK(alone.at("steer") == 0);
+
+    Moto both(json{{"lean", "both"}, {"deadzone", 0}});
+    both.take(0), both.take(1);
+    lean(both, 0, 0, 15);
+    const float bar = both.at("steer");
+    lean(both, 12, 0, 15);
+    CHECK(bar > 0.3f);
+    CHECK(both.at("steer") > bar + 0.2f);
+
+    Moto axis(json{{"lean", "axis"}});
+    axis.take(0), axis.take(1);
+    lean(axis, 25, 0.1f);
+    CHECK(axis.at("lean") > 0.95f);
+    CHECK(std::fabs(axis.at("steer")) < 0.1f);
+    CHECK_THROWS(Moto(json{{"lean", "yes"}}));
+}
+
 TEST_CASE("handlebar: the triggers are the levers") {
     for (const char* throttle : {"twist", "trigger"}) {
         CAPTURE(throttle);

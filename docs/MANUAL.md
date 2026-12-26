@@ -93,9 +93,10 @@ Profile `car`, or "Add a control" → "Steering wheel". Take the rim anywhere wi
 
 - **Gas**: turn the right wrist towards you, as on a motorcycle. Zero is the pose of the hand when it took hold; letting go closes the throttle. The travel (normally 50°) is in "Properties".
 - **Model** in "Properties": that of a sports bike, low and narrow with little travel, or a wide one. Both have the buttons of the controllers at the thumbs.
+- **Lean**: "Properties" → "Lean in turns". Lean into the turn with your body and your hands go along: one lower, the other higher. The slope of the line between them is the lean of the motorcycle, and the bar leans with it. Your head does not count, look wherever you like. "Steers" turns by the lean alone, "steers with the bar" adds both together, "own axis" sends it as `lean` for games that have an axis for the weight of the rider. "Lean to a side" is the angle for a full turn (normally 25°, one hand about 20 cm lower than the other). Zero is how you held the bar when you took it.
 - **Levers**: right trigger is the brake, left trigger the clutch. In the game you can also bind the rear brake to the left lever.
 - **Properties** → "Gas" → "trigger": right trigger is gas, left trigger brake, as on the steering wheel.
-- Channels: `steer`, `gas`, `brake`, `clutch`; the buttons of the hands are separate: `handlebar.right.lower` and so on.
+- Channels: `steer`, `lean`, `gas`, `brake`, `clutch`; the buttons of the hands are separate: `handlebar.right.lower` and so on.
 
 ### Gear shifter
 

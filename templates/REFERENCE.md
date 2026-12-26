@@ -71,6 +71,7 @@ Held by the hand. Takes 4 × 2 cells of a panel; its slot is the far left one. L
 | `gas` | slider | Gas |
 | `brake` | slider | Brake |
 | `clutch` | slider | Clutch |
+| `lean` | axis | Lean (with another setting) |
 | `right.mini_x` | axis | R: Thumbstick: sideways (with another setting) |
 | `right.mini_y` | axis | R: Thumbstick: up (with another setting) |
 | `right.lower` | button | R: Button A/X |
@@ -99,6 +100,8 @@ Settings in `params`:
 - `range_deg` — Lock to lock, °: 30..110; normally `70`
 - `throttle` — Gas: `"twist"` (twist grip), `"trigger"` (trigger); normally `"twist"`
 - `throttle_deg` — Grip travel, °: 30..90; normally `50`
+- `lean` — Lean in turns: `"off"` (off), `"steer"` (steers), `"both"` (steers with the bar), `"axis"` (own axis)
+- `lean_deg` — Lean to a side, °: 10..45
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0.04, 1.2, 1, 0), `gas` (0.05, 1, 1, 0)
 
@@ -112,6 +115,7 @@ Held by the hand. Takes 4 × 2 cells of a panel; its slot is the far left one. L
 | `gas` | slider | Gas |
 | `brake` | slider | Brake |
 | `clutch` | slider | Clutch |
+| `lean` | axis | Lean (with another setting) |
 | `right.mini_x` | axis | R: Thumbstick: sideways (with another setting) |
 | `right.mini_y` | axis | R: Thumbstick: up (with another setting) |
 | `right.lower` | button | R: Button A/X |
@@ -140,6 +144,8 @@ Settings in `params`:
 - `range_deg` — Lock to lock, °: 30..110; normally `50`
 - `throttle` — Gas: `"twist"` (twist grip), `"trigger"` (trigger); normally `"twist"`
 - `throttle_deg` — Grip travel, °: 30..90; normally `40`
+- `lean` — Lean in turns: `"off"` (off), `"steer"` (steers), `"both"` (steers with the bar), `"axis"` (own axis)
+- `lean_deg` — Lean to a side, °: 10..45
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0.03, 1.2, 1, 0), `gas` (0.05, 1, 1, 0)
 

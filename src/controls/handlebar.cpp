@@ -1,5 +1,6 @@
 // Handlebar of a motorcycle: turns about a raked axis, each hand on its own grip. The right grip is the throttle, the
-// triggers are the levers in front of the grips.
+// triggers are the levers in front of the grips. If it leans, the slope of the line between the hands is the lean of the
+// motorcycle: a rider who leans into a turn takes the hands along, one lower and one higher.
 #include "controls/behaviors.h"
 
 #include <algorithm>
@@ -37,10 +38,16 @@ public:
           along_((rotation(kUp, -p.value("sweep_deg", 0.0f)) * rotation({0, 0, 1}, -p.value("drop_deg", 0.0f))).rotate({1, 0, 0})),
           steer_(response_from(p, "steer", {p.value("deadzone", 0.04f), p.value("curve", 1.0f)})),
           gas_response_(response_from(p, "gas", {0.05f, 1})),
+          lean_response_(response_from(p, "lean", {0.1f, 1.2f})),
+          lean_stop_(p.value("lean_deg", 25.0f)),
           hands_{Hand{p}, Hand{p}} {
         const std::string throttle = p.value("throttle", "twist");
         if (throttle != "twist" && throttle != "trigger") throw std::runtime_error("handlebar: throttle must be \"twist\" or \"trigger\"");
         twist_ = throttle == "twist";
+        const std::string lean = p.value("lean", "off");
+        if (lean != "off" && lean != "steer" && lean != "both" && lean != "axis") throw std::runtime_error("handlebar: lean must be \"off\", \"steer\", \"both\" or \"axis\"");
+        leans_ = lean != "off", lean_steers_ = lean == "steer" || lean == "both", bar_steers_ = lean != "steer";
+        if (!(lean_stop_ > 0 && lean_stop_ < 80)) throw std::runtime_error("handlebar: lean_deg must be 0..80");
         if (!(grip_.x > kDeadHub)) throw std::runtime_error("handlebar: the grip must be to the right of the axis");
         if (!(stop_at_ > 0 && stop_at_ < 80) || !(throttle_deg_ > 0)) throw std::runtime_error("handlebar: range_deg must be 0..160 and throttle_deg positive");
     }
@@ -54,13 +61,14 @@ public:
 
     void grab(const HandState& s) override {
         if (!held()) {
-            steps_.reset({angle_, 0, 0});
-            stop_.reset(angle_ / stop_at_);
+            steps_.reset({turn() * stop_at_, 0, 0});
+            stop_.reset(turn());
             away_ = false;
         }
         Hand& h = hands_[s.hand];
         h.on = true;
         h.haptic = {};
+        h.palm = s.palm.p;
         h.at = angle_of(s).value_or(0);
         settle();
         if (s.hand == 1) {
@@ -75,11 +83,19 @@ public:
     // always a straight bar. Two hands turn it by the mean of theirs, pushing both forward does nothing.
     void hold(const HandState& s) override {
         Hand& h = hands_[s.hand];
+        h.palm = s.palm.p;
         if (const auto at = angle_of(s)) h.at = *at;
-        float sum = 0, count = 0;
-        for (const Hand& each : hands_)
-            if (each.on) sum += each.at + each.zero, ++count;
-        angle_ = std::clamp(sum / count, -stop_at_, stop_at_);
+        if (leans_) {
+            if (const auto now = slope()) {
+                angle_ = std::clamp(now->bar + zero_.bar, -stop_at_, stop_at_);
+                lean_ = std::clamp(now->lean + zero_.lean, -lean_stop_, lean_stop_);
+            }
+        } else {
+            float sum = 0, count = 0;
+            for (const Hand& each : hands_)
+                if (each.on) sum += each.at + each.zero, ++count;
+            angle_ = std::clamp(sum / count, -stop_at_, stop_at_);
+        }
         const Haptic felt = movement();
         for (Hand& each : hands_)
             if (each.on) each.haptic = strongest(each.haptic, felt);
@@ -95,12 +111,15 @@ public:
     void tick(float dt) override {
         for (Hand& h : hands_) h.buttons.tick(dt);
         if (held()) return;
-        const float step = std::max(std::fabs(angle_) * kReturnRate, kReturnLeast) * dt;
-        angle_ = std::fabs(angle_) <= step ? 0 : angle_ - std::copysign(step, angle_);
+        for (float* each : {&angle_, &lean_}) {
+            const float step = std::max(std::fabs(*each) * kReturnRate, kReturnLeast) * dt;
+            *each = std::fabs(*each) <= step ? 0 : *each - std::copysign(step, *each);
+        }
     }
 
     void publish(const std::string& id, Channels& channels) const override {
-        channels[id + ".steer"] = {ChannelKind::Axis, steer_.apply(angle_ / stop_at_)};  // + right
+        channels[id + ".steer"] = {ChannelKind::Axis, turn_sent()};  // + right
+        channels[id + ".lean"] = {ChannelKind::Axis, leans_ && !lean_steers_ ? lean_response_.apply(lean_ / lean_stop_) : 0};  // + right
         channels[id + ".gas"] = {ChannelKind::Slider, twist_ ? gas_response_.apply(rolled_) : pull_[1]};
         channels[id + ".brake"] = {ChannelKind::Slider, twist_ ? pull_[1] : pull_[0]};
         channels[id + ".clutch"] = {ChannelKind::Slider, twist_ ? pull_[0] : 0};
@@ -111,7 +130,9 @@ public:
         }
     }
     std::vector<Tunable> tunables() const override {
-        std::vector<Tunable> all{{"steer", steer_, angle_ / stop_at_}};
+        std::vector<Tunable> all;
+        if (bar_steers_) all.push_back({"steer", steer_, angle_ / stop_at_});
+        if (leans_) all.push_back({"lean", lean_response_, lean_ / lean_stop_});
         if (twist_) all.push_back({"gas", gas_response_, rolled_});
         const size_t own = all.size();
         for (const Hand& h : hands_) h.buttons.add_tunable(all);
@@ -141,9 +162,13 @@ public:
     Haptic take_haptic(int hand) override { return std::exchange(hands_[hand].haptic, {}); }
 
 private:
+    struct Slope {
+        float bar = 0, lean = 0;  // degrees, + right
+    };
     struct Hand {
         explicit Hand(const nlohmann::json& params) : buttons(params) {}
         bool on = false;
+        Vec3 palm;
         float at = 0, zero = 0;  // degrees round the axis, + clockwise from above; at + zero is the bar's angle
         Haptic haptic;
         HeldButtons buttons;
@@ -151,7 +176,24 @@ private:
 
     static Vec3 mirrored(Vec3 v, int hand) { return {hand ? v.x : -v.x, v.y, v.z}; }
     bool held() const { return hands_[0].on || hands_[1].on; }
-    Pose bar() const { return frame_ * rotation(kUp, -angle_); }
+    // The whole bar leans about the middle, so that the grips stay in the hands.
+    Pose bar() const { return translation(frame_.p) * rotation({0, 0, 1}, -lean_) * translation(frame_.p * -1.0f) * frame_ * rotation(kUp, -angle_); }
+    // Where the line from the left hand to the right one points, or from the middle to the only hand. With two hands it does
+    // not matter that they also move aside with the body.
+    std::optional<Slope> slope() const {
+        Vec3 line = hands_[1].palm - hands_[0].palm;
+        if (!hands_[0].on) line = hands_[1].palm - frame_.p;
+        if (!hands_[1].on) line = frame_.p - hands_[0].palm;
+        const float level = std::hypot(line.x, line.z);
+        if (level < kDeadHub) return std::nullopt;
+        return Slope{std::atan2(line.z, line.x) * kDegreesPerRadian, std::atan2(-line.y, level) * kDegreesPerRadian};
+    }
+    float turn() const {  // -1..1, before the response
+        return std::clamp((bar_steers_ ? angle_ / stop_at_ : 0) + (lean_steers_ ? lean_ / lean_stop_ : 0), -1.0f, 1.0f);
+    }
+    float turn_sent() const {
+        return std::clamp((bar_steers_ ? steer_.apply(angle_ / stop_at_) : 0) + (lean_steers_ ? lean_response_.apply(lean_ / lean_stop_) : 0), -1.0f, 1.0f);
+    }
     Pose roll_pose() const { return rotation(along_, rolled_ * throttle_deg_); }
     Pose sleeve() const { return translation(grip_) * roll_pose() * translation(grip_ * -1.0f); }
     Pose swing(int hand) const {
@@ -166,6 +208,8 @@ private:
     }
     void settle() {  // a hand that comes or goes does not move the bar
         for (Hand& h : hands_) h.zero = angle_ - h.at;
+        if (!held() || !leans_) return;
+        if (const auto now = slope()) zero_ = {angle_ - now->bar, lean_ - now->lean};
     }
     // Rolling the top of the grip towards the rider opens the throttle. Past either stop the hand slips on the grip, so
     // that the way back counts at once.
@@ -180,14 +224,14 @@ private:
     }
     Haptic movement() {
         Haptic felt;
-        if (steps_.update({angle_, 0, 0})) felt = haptic::step(0.12f + 0.2f * std::fabs(angle_) / stop_at_);
-        const float away = std::fabs(angle_) / stop_at_;
+        const float away = std::fabs(turn());
+        if (steps_.update({turn() * stop_at_, 0, 0})) felt = haptic::step(0.12f + 0.2f * away);
         if (away > 0.25f) away_ = true;
         else if (away_ && away < 0.05f) {
             away_ = false;
             felt = haptic::kCentre;
         }
-        return stop_.update(angle_ / stop_at_) ? haptic::kStop : felt;
+        return stop_.update(turn()) ? haptic::kStop : felt;
     }
 
     Pose frame_;  // of the straight bar: it turns about Y
@@ -195,10 +239,15 @@ private:
     float reach_, stop_at_, throttle_deg_;
     Vec3 along_;  // the right grip, outwards
     Response steer_, gas_response_;
+    Response lean_response_;
+    float lean_stop_;
+    bool leans_ = false, lean_steers_ = false, bar_steers_ = true;
     bool twist_ = true;
     std::array<Hand, 2> hands_;
     std::array<float, 2> pull_{};
     float angle_ = 0;   // degrees, + right
+    float lean_ = 0;    // the same; 0 unless leans_
+    Slope zero_;        // added to slope()
     float rolled_ = 0;  // the throttle, 0..1
     float slipped_ = 0;  // degrees
     Pose at_grab_;      // of the right palm on the bar
@@ -214,10 +263,13 @@ Behavior handlebar_behavior() {
             .settings = {{"range_deg", "Lock to lock, °", 30, 110, 10},
                          {"throttle", "Gas", 0, 0, 0, {{"twist grip", "twist"}, {"trigger", "trigger"}}},
                          {"throttle_deg", "Grip travel, °", 30, 90, 10},
+                         {"lean", "Lean in turns", 0, 0, 0, {{"off", "off"}, {"steers", "steer"}, {"steers with the bar", "both"}, {"own axis", "axis"}}},
+                         {"lean_deg", "Lean to a side, °", 10, 45, 5},
                          ministick_setting()},
             .more = {"deadzone", "curve"},
             .unused = [](const std::string& channel, const nlohmann::json& params) {
-                return channel.ends_with(".clutch") && params.value("throttle", "twist") == "trigger";
+                return (channel.ends_with(".clutch") && params.value("throttle", "twist") == "trigger") ||
+                       (channel.ends_with(".lean") && params.value("lean", "off") != "axis");
             }};
 }
 

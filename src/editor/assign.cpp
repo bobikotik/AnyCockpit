@@ -43,6 +43,7 @@ const std::vector<ChannelInfo> kChannels{
     {"gas", "Gas", "Y"},
     {"brake", "Brake", "Z"},
     {"clutch", "Clutch", "RZ"},
+    {"lean", "Lean", "RX"},
     {"gear_1", "1st gear"},
     {"gear_2", "2nd gear"},
     {"gear_3", "3rd gear"},
