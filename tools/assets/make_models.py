@@ -703,6 +703,7 @@ def keyboard():
     block = [(slab(-1, 1, 1, 1, cut=.22), BODY)]
     write("keyboard_basic", {"base": base, "block": block})
     write("numpad_basic", {"base": [(slab(.0060, .0070, .0385, .0502, cut=.16), BODY)], "block": block})
+    write("media_basic", {"base": [(slab(.0060, .0070, .0485, .0270, cut=.16), BODY)], "block": block})
 
 
 def grid():

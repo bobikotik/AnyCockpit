@@ -223,6 +223,12 @@ Settings in `params`:
 - `marks` — names of the marks, only for `selector_dial`: `["BOMB", "CARGO"]`; up to 6 capitals (4 with 9 or 10 marks, longer names get small), set `positions` to their number
 - `initial` — the mark it stands at first: 1..10; normally `1`
 
+## `media_basic` — Media keys
+
+Pressed with a finger or the ray. Takes 2 × 1 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.06 m.
+
+Every key is already bound to the same key, no `bindings` are needed.
+
 ## `mode_lever` — Mode lever
 
 Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.22 m.
@@ -745,4 +751,4 @@ Xbox axes: `LX` `LY` `RX` `RY` `LT` `RT`
 
 Xbox buttons: `A` `B` `X` `Y` `LB` `RB` `LS` `RS` `START` `BACK` `UP` `DOWN` `LEFT` `RIGHT`
 
-Keys: `A` `B` `C` `D` `E` `F` `G` `H` `I` `J` `K` `L` `M` `N` `O` `P` `Q` `R` `S` `T` `U` `V` `W` `X` `Y` `Z` `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` `F1` `F2` `F3` `F4` `F5` `F6` `F7` `F8` `F9` `F10` `F11` `F12` `Space` `Enter` `Esc` `Tab` `Backspace` `Up` `Down` `Left` `Right` `Insert` `Delete` `Home` `End` `PageUp` `PageDown` `LShift` `LCtrl` `LAlt` `RShift` `RCtrl` `RAlt` `CapsLock` `minus` `equals` `lbracket` `rbracket` `backslash` `semicolon` `apostrophe` `comma` `period` `slash` `grave` `Num0` `Num1` `Num2` `Num3` `Num4` `Num5` `Num6` `Num7` `Num8` `Num9` `NumPlus` `NumMinus` `NumMultiply` `NumDivide` `NumPeriod` `NumEnter`
+Keys: `A` `B` `C` `D` `E` `F` `G` `H` `I` `J` `K` `L` `M` `N` `O` `P` `Q` `R` `S` `T` `U` `V` `W` `X` `Y` `Z` `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` `F1` `F2` `F3` `F4` `F5` `F6` `F7` `F8` `F9` `F10` `F11` `F12` `Space` `Enter` `Esc` `Tab` `Backspace` `Up` `Down` `Left` `Right` `Insert` `Delete` `Home` `End` `PageUp` `PageDown` `LShift` `LCtrl` `LAlt` `RShift` `RCtrl` `RAlt` `CapsLock` `minus` `equals` `lbracket` `rbracket` `backslash` `semicolon` `apostrophe` `comma` `period` `slash` `grave` `Num0` `Num1` `Num2` `Num3` `Num4` `Num5` `Num6` `Num7` `Num8` `Num9` `NumPlus` `NumMinus` `NumMultiply` `NumDivide` `NumPeriod` `NumEnter` `MediaPlay` `MediaStop` `MediaPrevious` `MediaNext` `VolumeMute` `VolumeDown` `VolumeUp`

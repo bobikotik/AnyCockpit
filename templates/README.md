@@ -69,7 +69,7 @@ The main rule: **in combat the hands do not leave the joystick and the throttle*
 - If a game has next and previous for many kinds of things, make a pair: a rotary switch chooses the kind, one spring switch steps through it, with `"when": "kind.pos_1"` in the bindings.
 - A `mode_lever` (or `mode_lever_flat`) takes the place of the throttle in games whose ship has modes: 2–7 named positions held by `pos_1`…, or toggled by `enter_1`… and `leave_1`…, and the trigger as `thrust`. Make dangerous or far modes `"stiff"`.
 - A `slider_panel` is for anything with a level: trim (`"middle": true`), flaps (`"steps": 3`), volume, zoom. It takes 1 × 2 cells and an axis of the joystick.
-- For menus answered with digits there is `numpad_basic`, a small number pad; `rows` in `params` changes its keys.
+- `media_basic` has keys for music: play, stop, next, volume. For menus answered with digits there is `numpad_basic`, a small number pad; `rows` in `params` changes its keys.
 - If the game only has "more" and "less" but also a reset, let a rotary switch set the state itself: `pos_2` on `key:Home, PageUp, PageUp`. Begin with the reset, so that the result is always the same.
 - `"rest_mm": 10` on a throttle if the game drops something, such as matching speed, as soon as the thrust changes: the lever then ignores a trembling hand.
 - A toggle switch is for actions that have a state. If one key toggles it in the game, use the channel `flip`; if "on" and "off" are separate, `up` and `down`.

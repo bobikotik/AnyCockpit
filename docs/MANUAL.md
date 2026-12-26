@@ -74,8 +74,8 @@ All of them come from "Add a control" in the menu. A name that is a link leads t
 | Button | Toggle switch | Knob | [Rotary switch](#rotary-switches) |
 | <img src="controls/slider.png" alt="Slider" width="200"> | <img src="controls/numpad.png" alt="Number pad" width="200"> | <img src="controls/keyboard.png" alt="Keyboard" width="200"> | <img src="controls/panel.png" alt="Panel" width="200"> |
 | [Slider](#slider) | Number pad | Keyboard | [Panel](#panels) |
-| <img src="controls/window.png" alt="Desktop window" width="200"> | <img src="controls/yoke.png" alt="Yoke" width="200"> | <img src="controls/handbrake.png" alt="Handbrake" width="200"> |  |
-| [Desktop window](#a-window-of-the-desktop) | [Yoke](#yoke) | [Handbrake](#handbrake) |  |
+| <img src="controls/window.png" alt="Desktop window" width="200"> | <img src="controls/yoke.png" alt="Yoke" width="200"> | <img src="controls/handbrake.png" alt="Handbrake" width="200"> | <img src="controls/media.png" alt="Media keys" width="200"> |
+| [Desktop window](#a-window-of-the-desktop) | [Yoke](#yoke) | [Handbrake](#handbrake) | [Media keys](#media-keys) |
 
 ### Floor joystick
 
@@ -223,6 +223,10 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 "Add a control" → "Slider": a small axis for a panel, for trim, flaps, volume or zoom. Far from you is more, and it stays where you leave it. Touch it with a finger or the ray and it goes there; or bring a finger to the cap and pull the trigger, then it follows the hand from where it stands. The light beside the slot shows how far it is.
 
 "Properties": "Holds in the middle" for trim, "Returns to middle" for something that is only pushed for a while, "Steps" for flaps: 3 stops at 0, 1/3, 2/3 and 1. In a profile the channel is `level`.
+
+### Media keys
+
+"Add a control" → "Media keys": previous, play and pause, stop, next, mute, quieter, louder. They are bound already and take 2×1 cells of a panel. Windows passes them to the player, the game stays in front. Any other button can do the same: "Bindings" → "Key", at the end of the list, or `key:MediaPlay` in the profile.
 
 ### Panels
 

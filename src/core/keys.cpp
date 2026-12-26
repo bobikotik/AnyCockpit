@@ -23,7 +23,9 @@ const std::map<std::string, Key>& table() {
             {"numenter", {0x1C, true}}, {"rctrl", {0x1D, true}}, {"numdivide", {0x35, true}}, {"ralt", {0x38, true}},
             {"home", {0x47, true}}, {"up", {0x48, true}}, {"pageup", {0x49, true}}, {"left", {0x4B, true}},
             {"right", {0x4D, true}}, {"end", {0x4F, true}}, {"down", {0x50, true}}, {"pagedown", {0x51, true}},
-            {"insert", {0x52, true}}, {"delete", {0x53, true}}};
+            {"insert", {0x52, true}}, {"delete", {0x53, true}},
+            {"mediaplay", {0x22, true}}, {"mediastop", {0x24, true}}, {"medianext", {0x19, true}}, {"mediaprevious", {0x10, true}},
+            {"volumemute", {0x20, true}}, {"volumedown", {0x2E, true}}, {"volumeup", {0x30, true}}};
         const auto row = [&](const char* letters, unsigned short first) {
             for (const char* c = letters; *c; ++c) t[std::string(1, *c)] = {static_cast<unsigned short>(first + (c - letters))};
         };

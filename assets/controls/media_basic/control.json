@@ -1,0 +1,14 @@
+{
+  "name": "Media keys",
+  "behavior": "keyboard",
+  "bounds": {"center": [0, 0.01, 0], "radius": 0.06},
+  "cells": [2, 1],
+  "mount": [0, 0, 0],
+  "pitch": 0.0235,
+  "top": 0.015,
+  // As in keyboard_basic. Windows gives them to the player that plays, whatever window is in front.
+  "rows": [
+    [["MediaPrevious", 1, "⏮"], ["MediaPlay", 1, "⏯"], ["MediaStop", 1, "⏹"], ["MediaNext", 1, "⏭"]],
+    [["VolumeMute", 1.5, "Mute"], ["VolumeDown", 1.25, "Vol -"], ["VolumeUp", 1.25, "Vol +"]]
+  ]
+}

@@ -18,7 +18,8 @@ const std::vector<std::string> kKeyNames{
     "LShift", "LCtrl", "LAlt", "RShift", "RCtrl", "RAlt", "CapsLock",
     "minus", "equals", "lbracket", "rbracket", "backslash", "semicolon", "apostrophe", "comma", "period", "slash", "grave",
     "Num0", "Num1", "Num2", "Num3", "Num4", "Num5", "Num6", "Num7", "Num8", "Num9",
-    "NumPlus", "NumMinus", "NumMultiply", "NumDivide", "NumPeriod", "NumEnter"};
+    "NumPlus", "NumMinus", "NumMultiply", "NumDivide", "NumPeriod", "NumEnter",
+    "MediaPlay", "MediaStop", "MediaPrevious", "MediaNext", "VolumeMute", "VolumeDown", "VolumeUp"};
 
 namespace {
 
