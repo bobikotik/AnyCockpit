@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstring>
 
 #include "core/hand.h"
@@ -334,11 +335,16 @@ bool OpenVrBackend::visible(const ScenePanel& panel) const {
 }
 
 void OpenVrBackend::present(Renderer& renderer, const std::vector<ScenePanel>& panels) {
-    const std::array<Vec3, 2> eyes{eye_pose(0).p, eye_pose(1).p};
+    const Eyes eyes{eye_pose(0).p, eye_pose(1).p};
     std::map<int, bool> shown, drawn;
     renderer.begin_frame();
-    for (const ScenePanel& s : panels) {
-        if (!visible(s)) continue;
+    std::vector<const ScenePanel*> order;
+    for (const ScenePanel& s : panels)
+        if (visible(s)) order.push_back(&s);
+    std::sort(order.begin(), order.end(), [](const ScenePanel* a, const ScenePanel* b) { return a->layer < b->layer; });
+    std::vector<Standing> under;
+    for (const ScenePanel* one : order) {
+        const ScenePanel& s = *one;
         const auto [it, added] = scene_.try_emplace(s.id);
         ScreenPanel& p = it->second;
         if (added) {
@@ -347,7 +353,8 @@ void OpenVrBackend::present(Renderer& renderer, const std::vector<ScenePanel>& p
         }
         if (p.overlay < 0 || !p.picture.ready()) continue;
         shown[s.id] = true;
-        drawn[s.id] = p.picture.update(renderer, s, head_.p, eyes);
+        drawn[s.id] = p.picture.update(renderer, s, under, head_.p, eyes);
+        under.push_back({s.center, s.radius, p.picture.panel()});
     }
     renderer.end_frame();
     for (const ScenePanel& s : panels) {
