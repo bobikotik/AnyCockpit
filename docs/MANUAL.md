@@ -32,6 +32,19 @@ While you hold any control, AnyCockpit hides **both** controllers from the game:
 
 This is what the input capture from the [installation](../README.md#installation) is for.
 
+### Hands without controllers
+
+Experimental, not tried in a headset yet. A headset that sees your bare hands, such as a Quest, can pass them to SteamVR: turn hand tracking on in the headset and let Virtual Desktop or Steam Link forward it. Put the controllers down and AnyCockpit takes the hands.
+
+| Hand | Instead of |
+|---|---|
+| Fist at a control | the grip: take it and move it |
+| In the fist stretch the index finger, then bend it | the trigger. A fist closed at once does not pull it |
+| Pinch with thumb and index finger, other fingers loose | the trigger of a free hand: press what the ray points at, take the lever of a switch |
+| Touch with the index finger | press a button, a key or a line of the menu |
+
+There is no A/B, X/Y, thumbstick, thumb rest or vibration: put those commands on a panel. "Put the cockpit in front of me" is in the menu and in the window. The hands work only while the cameras see them. A hand that is lost holds its control for 0.8 s and then lets go. For a fight take the controllers; hands do for a calm flight, or for panels beside a real joystick.
+
 ### All controls
 
 All of them come from "Add a control" in the menu. A name that is a link leads to the details. The other model of a control ("from the floor", "hand on top", "racing", "wide") is under its "Properties" → "Model".

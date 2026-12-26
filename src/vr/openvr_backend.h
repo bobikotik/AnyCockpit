@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "core/hand.h"
 #include "vr/picture.h"
 
 namespace anycockpit {
@@ -70,6 +71,7 @@ private:
     Actions actions_[2]{};
     vr::VRInputValueHandle_t sources_[2]{};
     bool capture_[2] = {};
+    BareHand bare_[2];
     int inactive_frames_[2] = {};
     int last_input_error_ = 0;
     HandInput hands_[2];

@@ -15,6 +15,7 @@ enum Hand { kLeft = 0, kRight = 1 };
 
 struct HandInput {
     bool valid = false;    // tracked and delivering input
+    bool bare = false;     // seen by the headset, without a controller
     bool tracked = false;  // only `device` and `index` are usable, e.g. while the SteamVR menu owns the input
     Pose pose;             // the palm (SteamVR "handgrip")
     Pose device;           // origin of the controller and hand models, about 10 cm ahead of the palm on Quest controllers

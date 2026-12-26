@@ -19,6 +19,22 @@ CONTROLLERS = {
     "knuckles": ("thumbstick", AB_AB, ("force_sensor", "force")),
 }
 
+# Hands without controllers, as Virtual Desktop and Steam Link hand them to SteamVR. They have no buttons and do not vibrate;
+# src/core/hand.cpp makes the rest out of the skeleton.
+BARE_HANDS = ("vd_hand_controller", "svl_hand_interaction_augmented")
+
+
+def bare_bindings(controller):
+    sources, poses, skeletons = [], [], []
+    for hand in HANDS:
+        root = f"/user/hand/{hand}"
+        for path, name in (("grip", "grip"), ("index_pinch", "trigger")):
+            sources.append({"path": f"{root}/input/{path}", "mode": "trigger", "inputs": {"pull": {"output": f"{SET}/in/{name}_{hand}"}}})
+        poses += [{"output": f"{SET}/in/pose_{hand}", "path": f"{root}/pose/raw"}, {"output": f"{SET}/in/aim_{hand}", "path": f"{root}/pose/tip"}]
+        skeletons.append({"output": f"{SET}/in/skeleton_{hand}", "path": f"{root}/input/skeleton/{hand}"})
+    return {"action_manifest_version": 0, "controller_type": controller, "name": "AnyCockpit default",
+            "bindings": {SET: {"sources": sources, "poses": poses, "skeleton": skeletons}}}
+
 
 def bindings(controller):
     stick, buttons, (grip_mode, grip_input) = CONTROLLERS[controller]
@@ -54,7 +70,9 @@ actions += [{"name": f"{SET}/in/skeleton_{h}", "type": "skeleton", "skeleton": f
             for h in HANDS]
 actions += [{"name": f"{SET}/out/haptic_{h}", "type": "vibration"} for h in HANDS]
 write("actions.json", {
-    "default_bindings": [{"controller_type": c, "binding_url": f"bindings_{c}.json"} for c in CONTROLLERS],
+    "default_bindings": [{"controller_type": c, "binding_url": f"bindings_{c}.json"} for c in (*CONTROLLERS, *BARE_HANDS)],
     "actions": actions, "action_sets": [{"name": SET, "usage": "leftright"}], "localization": []})
 for c in CONTROLLERS:
     write(f"bindings_{c}.json", bindings(c))
+for c in BARE_HANDS:
+    write(f"bindings_{c}.json", bare_bindings(c))

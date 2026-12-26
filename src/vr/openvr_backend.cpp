@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <cstring>
+
 #include "core/hand.h"
 #include "platform/log.h"
 
@@ -196,14 +198,26 @@ void OpenVrBackend::read_hands(float predicted) {
             h.thumbrest = digital(a.thumbrest);
             static bool seen[2] = {};
             if (h.thumbrest && !std::exchange(seen[i], true)) detailf("%s thumbrest: touched for the first time", i ? "Right" : "Left");
+            char type[64] = {};
+            system_->GetStringTrackedDeviceProperty(h.index, vr::Prop_ControllerType_String, type, sizeof type);
+            h.bare = std::strcmp(type, "vd_hand_controller") == 0 || std::strcmp(type, "svl_hand_interaction_augmented") == 0;
             vr::VRBoneTransform_t bones[31];
-            if (input->GetSkeletalBoneData(a.skeleton, vr::VRSkeletalTransformSpace_Model, vr::VRSkeletalMotionRange_WithController,
+            if (input->GetSkeletalBoneData(a.skeleton, vr::VRSkeletalTransformSpace_Model,
+                                           h.bare ? vr::VRSkeletalMotionRange_WithoutController : vr::VRSkeletalMotionRange_WithController,
                                            bones, 31) == vr::VRInputError_None)
                 for (const auto& b : bones) h.bones.push_back(from_bone(b));
             vr::InputPoseActionData_t aim{};
             input->GetPoseActionDataRelativeToNow(a.aim, kSpace, predicted, &aim, sizeof aim, vr::k_ulInvalidInputValueHandle);
             h.aim = aim.bActive && aim.pose.bPoseIsValid ? from_vr(aim.pose.mDeviceToAbsoluteTracking) : h.device;
-            open_hand(h.bones, rest_[i], inverse(h.device).rotate(h.aim.rotate({0, 0, -1})), h.grip);
+            if (h.bare && !h.bones.empty()) {
+                const BareHand::Input in = bare_[i].read(h.bones, i == kRight, h.trigger);
+                h.pose = h.device * in.palm;
+                h.grip = in.grip;
+                h.trigger = in.trigger;
+            } else if (!h.bare) {
+                open_hand(h.bones, rest_[i], inverse(h.device).rotate(h.aim.rotate({0, 0, -1})), h.grip);
+            }
+            if (h.bare != hands_[i].bare) logf("%s hand: %s", i ? "Right" : "Left", h.bare ? "without a controller" : "with a controller");
             h.fingertip = h.device.apply(h.bones.empty() ? Vec3{0, -0.02f, -0.02f} : h.bones[bone::kIndexTip].p);
             h.aim.p = h.fingertip;
         }
@@ -217,6 +231,7 @@ void OpenVrBackend::read_hands(float predicted) {
             // Changing the input priority at a grab or release makes SteamVR report "inactive" for a frame or two.
             // Carry on with the last input at the present position of the controller.
             const HandInput& last = hands_[i];
+            h.bare = last.bare;
             if (h.tracked && last.valid && last.index == h.index && ++inactive_frames_[i] <= kInactiveFrames) {
                 const Pose device = h.device;
                 h = last;

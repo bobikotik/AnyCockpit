@@ -159,6 +159,21 @@ TEST_CASE("tracking: a glitch is ignored, a real loss releases") {
     CHECK(c.held_by(1) == -1);
 }
 
+TEST_CASE("tracking: a hand without a controller may be lost for longer") {
+    Cockpit c = hotas();
+    std::array<HandFrame, 2> hands;
+    hands[1] = at_grip(c, "stick", 0);
+    hands[1].bare = true;
+    c.update(hands, kDt);
+    hands[1].grip = 1;
+    c.update(hands, kDt);
+    hands[1].valid = false;
+    for (int i = 0; i < 7; ++i) c.update(hands, 0.1f);
+    CHECK(c.held_by(1) >= 0);
+    for (int i = 0; i < 2; ++i) c.update(hands, 0.1f);
+    CHECK(c.held_by(1) == -1);
+}
+
 TEST_CASE("a squeezed hand passing by does not grab, and one control has one holder") {
     Cockpit c = hotas();
     std::array<HandFrame, 2> hands;

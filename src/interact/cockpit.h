@@ -16,6 +16,7 @@ namespace anycockpit {
 // One hand for one frame, world space.
 struct HandFrame {
     bool valid = false;
+    bool bare = false;  // without a controller, also while it is lost
     float grip = 0;
     HandState state;
     Pose aim;        // where the hand points: -Z

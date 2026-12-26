@@ -11,7 +11,7 @@ namespace anycockpit {
 
 namespace {
 // Short dropouts (tracking glitches, SteamVR switching input priority) must not drop the stick.
-constexpr float kLostTolerance = 0.25f;
+constexpr float kLostTolerance = 0.25f, kBareLostTolerance = 0.8f;  // cameras lose a hand more often than a controller
 constexpr float kBarReach = 0.06f;   // metres from the palm to the bar of the menu
 constexpr float kHideAfter = 0.3f;  // buttons still down when a control is let go must not reach the game
 constexpr float kPedalFree = 0.05f;
@@ -552,7 +552,7 @@ void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
         Hand& h = hands_[n];
         const HandFrame& f = frames[n];
         h.near_control = false;
-        if (!f.valid && h.holding >= 0 && (h.lost_for += dt) < kLostTolerance) continue;  // keep the last position
+        if (!f.valid && h.holding >= 0 && (h.lost_for += dt) < (f.bare ? kBareLostTolerance : kLostTolerance)) continue;  // keep the last position
         h.lost_for = 0;
 
         const bool was = h.latch.held(), held = h.latch.update(f.valid, f.grip);

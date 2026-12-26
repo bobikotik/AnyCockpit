@@ -17,4 +17,23 @@ constexpr int kWrist = 1, kThumb = 2, kIndex = 6, kIndexTip = 10, kLittleTip = 2
 // The trigger does not move the index finger: what it points at must not run away while the trigger is pulled.
 void open_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, Vec3 aim, float grip);
 
+// A hand that the headset sees without a controller. Made into what a controller gives: the pose of the palm, the grip and the
+// trigger. A fist is the grip. With a free hand the pinch is the trigger; in a fist, where every finger touches the thumb, it is the
+// index finger: stretch it, then bend it.
+class BareHand {
+public:
+    struct Input {
+        Pose palm;  // in the space of the bones, turned like the "handgrip" of a controller: the fist is closed round its Z axis
+        float grip = 0, trigger = 0;
+    };
+    // All bones of the skeleton; `pinch` of thumb and index finger, 0 to 1.
+    Input read(const std::vector<Pose>& bones, bool right, float pinch);
+
+private:
+    bool fist_ = false, pinching_ = false, ready_ = false;  // ready_: the index finger has been straight in this fist
+};
+
+// How far a finger is bent, all joints together: about 0 degrees stretched, 240 in a fist. `finger`: its first bone.
+float bend_of(const std::vector<Pose>& bones, int finger);
+
 }  // namespace anycockpit

@@ -17,6 +17,7 @@ constexpr float kAskEvery = 1, kReportEvery = 10, kMirrorAfter = 3;  // seconds
 HandFrame to_frame(const HandInput& h) {
     HandFrame f;
     f.valid = h.valid;
+    f.bare = h.bare;
     f.grip = h.grip;
     f.state = {h.pose, h.trigger, h.stick_x, h.stick_y, h.stick_click, h.lower, h.upper, h.thumbrest};
     f.aim = h.aim;

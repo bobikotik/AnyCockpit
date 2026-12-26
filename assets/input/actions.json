@@ -11,6 +11,14 @@
   {
    "controller_type": "knuckles",
    "binding_url": "bindings_knuckles.json"
+  },
+  {
+   "controller_type": "vd_hand_controller",
+   "binding_url": "bindings_vd_hand_controller.json"
+  },
+  {
+   "controller_type": "svl_hand_interaction_augmented",
+   "binding_url": "bindings_svl_hand_interaction_augmented.json"
   }
  ],
  "actions": [
