@@ -74,8 +74,8 @@ All of them come from "Add a control" in the menu. A name that is a link leads t
 | Button | Toggle switch | Knob | [Rotary switch](#rotary-switches) |
 | <img src="controls/slider.png" alt="Slider" width="200"> | <img src="controls/numpad.png" alt="Number pad" width="200"> | <img src="controls/keyboard.png" alt="Keyboard" width="200"> | <img src="controls/panel.png" alt="Panel" width="200"> |
 | [Slider](#slider) | Number pad | Keyboard | [Panel](#panels) |
-| <img src="controls/window.png" alt="Desktop window" width="200"> | <img src="controls/yoke.png" alt="Yoke" width="200"> |  |  |
-| [Desktop window](#a-window-of-the-desktop) | [Yoke](#yoke) |  |  |
+| <img src="controls/window.png" alt="Desktop window" width="200"> | <img src="controls/yoke.png" alt="Yoke" width="200"> | <img src="controls/handbrake.png" alt="Handbrake" width="200"> |  |
+| [Desktop window](#a-window-of-the-desktop) | [Yoke](#yoke) | [Handbrake](#handbrake) |  |
 
 ### Floor joystick
 
@@ -106,7 +106,7 @@ Not tried in a headset yet. For light aircraft and airliners: profile `yoke` (wi
 
 Profile `car`, or "Add a control" → "Steering wheel". Take the rim anywhere with the grip, with one hand or two, and shift your hands as you like. Two hands turn it together. Let go with both and it returns smoothly to the centre.
 
-- **Pedals**: right trigger is gas, left trigger is brake, both smooth. They work while at least one hand is on the wheel or the gear shifter, also with the trigger of the free hand. So the ray does not press buttons then, only a finger does. If the other hand holds a joystick, for example, its trigger is a button of the joystick.
+- **Pedals**: right trigger is gas, left trigger is brake, both smooth. They work while at least one hand is on the wheel, the gear shifter or the handbrake, also with the trigger of the free hand. So the ray does not press buttons then, only a finger does. If the other hand holds a joystick, for example, its trigger is a button of the joystick.
 - **Buttons** of the two hands are separate: `wheel.left.lower`, `wheel.right.lower` and so on. The rim carries the upper part of a Quest controller for each hand. It goes along the rim with the hand, so the buttons are always under the thumb.
 - **Model** in "Properties": the round one, or a racing one with a grip for each hand and paddles that show the gas and the brake. On that the hands do not slide, so its travel is 270° normally.
 - **Properties**: travel from lock to lock (180–1080°, normally 540°; set the same in the game), return to centre, thumbsticks.
@@ -130,6 +130,15 @@ Take the knob with the grip. The pattern is chosen in "Properties": 5, 6 or 7 ge
 - **Reverse** after another gear engages only if you pause in neutral for a moment: so 5-4 does not turn into 5-R. A dull thud means that the lever is blocked.
 - **Sequential**: towards you is up, away from you is down.
 - There is no clutch pedal: turn on the automatic clutch in the game. If you bind gears in the menu of a game, "Send a signal in 3 s" is easier: on its way the lever may touch the gear next to it.
+
+### Handbrake
+
+Not tried in a headset yet. "Add a control" → "Handbrake"; the profiles `car` (with the lock) and `car-xbox` (without it) have one. Take it with the grip and pull it up. "Properties" → "Lock":
+
+- **yes**: it clicks from tooth to tooth and stays where you let go. To lower it, hold **A/X** under your thumb, as the button of a real one, and move it down. Without the button it does not go down: you feel a dull thud. If your hand is already lower when you press, the lever goes to it. The game does not get A/X from this hand then.
+- **no**: it goes with the hand both ways and falls when you let go, for drifting. A/X is an ordinary button.
+- "Travel" is 35° normally, about 12 cm of the hand. The triggers stay the pedals while you hold it, as on the gear shifter.
+- Channels: `value` is how far it is pulled (for games with an axis for it), `on` is a button that is down while it is pulled, from about a fifth of the way. In the game bind one of them.
 
 ## The menu in VR
 

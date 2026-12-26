@@ -487,8 +487,8 @@ TEST_CASE("a joystick becomes one from the floor and the hand finds it in the sa
     CHECK(r.shows("Throttle"));
     CHECK_FALSE(r.shows("Floor joystick"));  // one entry for both
     CHECK_FALSE(r.shows("Throttle, hand on top"));
-    CHECK(r.shows("Slider"));
     r.scroll_down();
+    CHECK(r.shows("Slider"));
     CHECK(r.shows("Keyboard"));
 }
 

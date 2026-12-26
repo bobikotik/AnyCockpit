@@ -360,6 +360,26 @@ def collective():
     with_head("collective_basic", base, tube)
 
 
+def handbrake():
+    """Comes out of a boot between the seats; drawn when it is down."""
+    control = read_control("handbrake_basic")
+    at, (_, y, z) = control["head"], control["pivot"]
+    long = math.hypot(at["position"][1] - y, z - at["position"][2])
+
+    def placed(mesh):  # from the space of the controller, whose handle points straight at the axis
+        p, tri = rotate_x(mesh, at["tilt_deg"], np.zeros(3))
+        return p + at["position"], tri
+
+    base = [(slab(0, .003, .044, .115, z=.075, cut=.4), BODY),
+            (loft([(.007, .036, .062, 0, .118), (.016, .036, .062, 0, .118), (.050, .024, .036, 0, .138), (.064, .019, .022, 0, .146)], cut=.5), BODY),
+            (loft([(.016, .0368, .0628, 0, .118), (.0175, .0362, .0612, 0, .1185)], cut=.5), LIGHT)]
+    for x in (-.026, .026):
+        base.append((loft([(x - .001, .0008, .040, -.0035, .005), (x + .001, .0008, .040, -.0035, .005)], axis="x"), LIGHT))
+    lever = [(placed(loft([(.150, .0115, .0115, 0, .002), (long, .0125, .0125, 0, 0)], axis="z")), METAL),
+             (placed(loft([(.158, .0160, .0160, 0, .002), (.172, .0160, .0160, 0, .002)], axis="z", cut=.5)), BODY)]
+    with_head("handbrake_basic", base, lever)
+
+
 def torus(radius, tube_r, tube_z, sides=16, steps=72):
     """A ring in the XY plane round +Z. Smooth: glowing edges would break up into dashes on it."""
     a = np.arange(steps) * 2 * math.pi / steps
@@ -691,7 +711,7 @@ def grid():
         write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
-MAKERS = [stick, stick_center, throttle, throttle_flat, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, button, toggle, knob_round, selector, slider, keyboard, grid]
+MAKERS = [stick, stick_center, throttle, throttle_flat, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, knob_round, selector, slider, keyboard, grid]
 for make in MAKERS:  # or only those named on the command line
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
         make()

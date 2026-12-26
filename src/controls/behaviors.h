@@ -16,6 +16,7 @@ Behavior wheel_behavior();
 Behavior handlebar_behavior();
 Behavior yoke_behavior();
 Behavior shifter_behavior();
+Behavior handbrake_behavior();
 Behavior button_behavior();
 Behavior switch_behavior();
 Behavior rotary_behavior();

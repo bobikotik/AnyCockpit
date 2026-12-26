@@ -43,7 +43,7 @@ Everything needed to make a profile without a headset and without reading the co
 | Sees joysticks and lets you bind them | `blank/vjoy.json` | more axes and buttons, the throttle is absolute |
 | Only a gamepad | `blank/xbox.json` | nothing to set up in the game |
 | The same, on a table with consoles | `table.json` | everything is moved as one |
-| Driving simulator | `car.json`, `car-xbox.json` | steering wheel and gear shifter |
+| Driving simulator | `car.json`, `car-xbox.json` | steering wheel, gear shifter, handbrake |
 | Light aircraft, airliners | `yoke.json` | yoke with the rudder on its triggers, throttle, flaps, trim |
 | Helicopters | `helicopter.json` | collective and a cyclic that stays where it is let go |
 

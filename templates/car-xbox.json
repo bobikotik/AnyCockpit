@@ -6,7 +6,8 @@
   "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
   "controls": [
     {"id": "wheel", "type": "wheel_basic", "position": [0, -0.35, -0.45], "rotation": [0, 0, 0], "params": {"ministick": "axis"}},
-    {"id": "shifter", "type": "shifter_basic", "position": [0.3, -0.55, -0.4], "rotation": [0, 0, 0], "params": {"gate": "sequential"}}
+    {"id": "shifter", "type": "shifter_basic", "position": [0.3, -0.55, -0.4], "rotation": [0, 0, 0], "params": {"gate": "sequential"}},
+    {"id": "handbrake", "type": "handbrake_basic", "position": [0.3, -0.6, -0.14], "rotation": [0, 0, 0], "params": {"lock": false}}
   ],
   "bindings": [
     {"channel": "wheel.steer", "target": "xbox:1:axis:LX"},
@@ -29,6 +30,7 @@
     {"channel": "wheel.left.mini_x", "target": "xbox:1:button:LEFT", "part": "-"},
     {"channel": "wheel.left.mini_x", "target": "xbox:1:button:RIGHT", "part": "+"},
     {"channel": "wheel.left.mini_y", "target": "xbox:1:button:UP", "part": "+"},
-    {"channel": "wheel.left.mini_y", "target": "xbox:1:button:DOWN", "part": "-"}
+    {"channel": "wheel.left.mini_y", "target": "xbox:1:button:DOWN", "part": "-"},
+    {"channel": "handbrake.on", "target": "xbox:1:button:A"}
   ]
 }

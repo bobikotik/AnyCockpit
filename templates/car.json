@@ -6,7 +6,8 @@
   "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
   "controls": [
     {"id": "wheel", "type": "wheel_basic", "position": [0, -0.35, -0.45], "rotation": [0, 0, 0]},
-    {"id": "shifter", "type": "shifter_basic", "position": [0.3, -0.55, -0.4], "rotation": [0, 0, 0]}
+    {"id": "shifter", "type": "shifter_basic", "position": [0.3, -0.55, -0.4], "rotation": [0, 0, 0]},
+    {"id": "handbrake", "type": "handbrake_basic", "position": [0.3, -0.6, -0.14], "rotation": [0, 0, 0], "params": {"lock": true}}
   ],
   "bindings": [
     {"channel": "wheel.steer", "target": "vjoy:1:axis:X"},
@@ -45,6 +46,10 @@
     {"channel": "shifter.hat_up", "target": "vjoy:1:button:31"},
     {"channel": "shifter.hat_right", "target": "vjoy:1:button:32"},
     {"channel": "shifter.hat_down", "target": "vjoy:1:button:33"},
-    {"channel": "shifter.hat_left", "target": "vjoy:1:button:34"}
+    {"channel": "shifter.hat_left", "target": "vjoy:1:button:34"},
+    {"channel": "handbrake.value", "target": "vjoy:1:axis:SL0"},
+    {"channel": "handbrake.on", "target": "vjoy:1:button:35"},
+    {"channel": "handbrake.upper", "target": "vjoy:1:button:36"},
+    {"channel": "handbrake.click", "target": "vjoy:1:button:37"}
   ]
 }

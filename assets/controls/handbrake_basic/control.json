@@ -1,0 +1,12 @@
+{
+  "name": "Handbrake",
+  "behavior": "handbrake",
+  "bounds": {"center": [0, 0.13, 0], "radius": 0.28},
+  "cells": [2, 5],
+  "mount": [0, -0.004, 0.07],
+  "moving_node": "handle",
+  "pivot": [0, 0.05, 0.15],
+  "swing_deg": 35,
+  "grip": {"center": [0, 0.1054, -0.0453], "radius": 0.12},
+  "head": {"position": [0, 0.1276, -0.1398], "tilt_deg": 15}
+}

@@ -62,6 +62,34 @@ Settings in `params`:
 - `depth_cm` — Depth, cm: 10..100; normally `30`; only with `"layout": "free"`
 - `label` — short and in capitals: `"GEAR"`
 
+## `handbrake_basic` — Handbrake
+
+Held by the hand. Takes 2 × 5 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.28 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `value` | slider | Lever |
+| `on` | button | Pulled |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `lower` | button | Button A/X (with another setting) |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+
+Settings in `params`:
+
+- `lock` — Lock: `true` (yes), `false` (no)
+- `swing_deg` — Travel, °: 20..50; normally `35`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `lock` — `true`: it stays where it is let go, and goes down only while A/X is pressed; `false`: it falls when let go, and A/X is a button like the others
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
+
 ## `handlebar_basic` — Handlebar, wide
 
 Held by the hand. Takes 4 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.37 m.
