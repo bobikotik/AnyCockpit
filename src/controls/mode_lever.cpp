@@ -17,11 +17,12 @@ namespace anycockpit {
 namespace {
 
 constexpr int kMost = 7;
-constexpr float kWidest = 0.05f;   // metres from one position to the next, however few there are
+constexpr float kWidest = 30;     // % of the way from one position to the next at most, unless "places" says otherwise
+constexpr float kNarrowest = 10;  // %
 constexpr float kOver = 0.6f;      // share of that way after which it jumps to the next one: no flutter between two
 constexpr float kGive = 0.5f;      // how much of the way of the hand the handle shows before it jumps
 constexpr float kStiff = 0.025f;   // metres more to push it into a stiff position
-constexpr float kStiffGive = 0.3f;  // of the way; there the handle waits until it breaks through
+constexpr float kStiffGive = 0.3f;  // of the way to the next; there the handle waits until it breaks through
 constexpr float kArrive = 0.15f;   // seconds
 constexpr float kPulse = 0.12f;    // seconds; long enough for a game running at a low frame rate
 constexpr float kSettle = 0.03f;   // seconds
@@ -54,6 +55,25 @@ Position position(const nlohmann::json& p, int n) {
     return one;
 }
 
+// Where the positions are, % of the way. In a row whatever the settings say, so that the menu can change one after the other.
+std::vector<float> places(const nlohmann::json& p) {
+    const int count = p.value("positions", 5);
+    const float step = std::min(kWidest, 100.0f / static_cast<float>(count - 1));
+    std::vector<float> all;
+    const auto own = p.find("places");
+    if (own != p.end() && !own->is_array()) throw std::runtime_error("mode_lever: places must be a list, one number for each position");
+    for (int n = 0; n < count; ++n) {
+        float at = 50 + (static_cast<float>(n) - static_cast<float>(count - 1) / 2) * step;
+        if (own != p.end() && n < static_cast<int>(own->size()) && !(*own)[n].is_null()) at = (*own)[n].get<float>();
+        if (!(at >= 0 && at <= 100)) throw std::runtime_error("mode_lever: places must be 0..100");
+        all.push_back(at);
+    }
+    for (int n = 1; n < count; ++n) all[n] = std::max(all[n], all[n - 1] + kNarrowest);
+    all.back() = std::min(all.back(), 100.0f);
+    for (int n = count - 2; n >= 0; --n) all[n] = std::min(all[n], all[n + 1] - kNarrowest);
+    return all;
+}
+
 class ModeLever final : public IControl {
 public:
     explicit ModeLever(const nlohmann::json& p)
@@ -73,13 +93,12 @@ public:
         const float whole = length(travel);
         if (whole < 0.03f) throw std::runtime_error("mode_lever: travel is too short");
         along_ = travel * (1 / whole);
-        spacing_ = std::min(kWidest, whole / static_cast<float>(count - 1));
-        start_ = (whole - spacing_ * static_cast<float>(count - 1)) / 2;
+        for (const float percent : places(p)) places_.push_back(percent / 100 * whole);
         at_ = seen_ = home_ = std::min(first, count) - 1;
         if (positions_[at_].springs)
             for (int n = count - 1; n >= 0; --n)
                 if (!positions_[n].springs) home_ = n;
-        shown_ = static_cast<float>(at_);
+        shown_ = places_[at_];
     }
 
     GripPoint grip() const override { return {moved().apply(grip_.center), grip_.radius}; }
@@ -91,25 +110,25 @@ public:
         hold(hand);
     }
     void hold(const HandState& hand) override {
-        offset_ += dot(hand.palm.p - last_, along_) / spacing_;
+        offset_ += dot(hand.palm.p - last_, along_);
         last_ = hand.palm.p;
         while (offset_ != 0) {
             const int way = offset_ > 0 ? 1 : -1, to = at_ + way;
             if (to < 0 || to >= static_cast<int>(positions_.size())) {
-                if (std::fabs(offset_) > 0.2f && !std::exchange(stopped_, true)) feel(haptic::kStop);
+                if (std::fabs(offset_) > 0.006f && !std::exchange(stopped_, true)) feel(haptic::kStop);
                 offset_ = 0;  // pushing past the end must not have to be undone
                 break;
             }
             const bool stiff = positions_[to].stiff;
-            const float needed = kOver + (stiff ? kStiff / spacing_ : 0);
+            const float gap = std::fabs(places_[to] - places_[at_]), needed = kOver * gap + (stiff ? kStiff : 0);
             if (std::fabs(offset_) <= needed) {
-                if (stiff && std::fabs(offset_) > kOver / 2 && steps_.update({offset_ * spacing_, 0, 0})) feel(haptic::step(0.4f));
+                if (stiff && std::fabs(offset_) > kOver * gap / 2 && steps_.update({offset_, 0, 0})) feel(haptic::step(0.4f));
                 break;
             }
             at_ = to;
             arrived_for_ = 0;
-            offset_ -= static_cast<float>(way) * (stiff ? needed : 1);
-            steps_.reset({offset_ * spacing_, 0, 0});
+            offset_ -= static_cast<float>(way) * (stiff ? needed : gap);
+            steps_.reset({offset_, 0, 0});
             stopped_ = false;
             if (!positions_[at_].springs) home_ = at_;
             feel(stiff ? kBreak : haptic::kNotch);
@@ -141,8 +160,8 @@ public:
             seen_ = at_;
             pulse_left_ = kPulse;
         }
-        const float to = static_cast<float>(at_) + give();
-        shown_ = std::fabs(to - shown_) < 0.002f ? to : shown_ + (to - shown_) * (1 - std::exp(-dt / kSettle));
+        const float to = places_[at_] + give();
+        shown_ = std::fabs(to - shown_) < 0.0001f ? to : shown_ + (to - shown_) * (1 - std::exp(-dt / kSettle));
     }
     void publish(const std::string& id, Channels& channels) const override {
         buttons_.publish(id, channels);
@@ -173,15 +192,16 @@ public:
     // Names on both sides of the slot: the hand hides one of them.
     void decorate(Decoration& d) const override {
         constexpr float kHalf = 0.0145f;
-        const float deep = std::min(0.0060f, spacing_ * 0.42f);
+        float deep = 0.0060f;
+        for (size_t n = 1; n < places_.size(); ++n) deep = std::min(deep, (places_[n] - places_[n - 1]) * 0.42f);
         for (int n = 0; n < static_cast<int>(positions_.size()); ++n) {
-            const Vec3 at = scale_ + along_ * place(static_cast<float>(n));
+            const Vec3 at = scale_ + along_ * places_[n];
             for (const float side : {-1.0f, 1.0f}) {
                 const Vec3 here{at.x * side, at.y, at.z};
                 d.blocks.push_back({here, {kHalf, 0.0004f, deep}, {0.05f, 0.05f, 0.055f}, -1, n == at_});
                 d.labels.push_back({positions_[n].name, here + Vec3{0, 0.0008f, 0}, deep * 1.5f, kHalf * 1.85f, n == at_});
                 if (positions_[n].stiff)  // a bar where it resists
-                    d.blocks.push_back({here - along_ * (spacing_ / 2), {kHalf, 0.0006f, 0.0007f}, {0.62f, 0.04f, 0.02f}});
+                    d.blocks.push_back({here + along_ * ((places_[n > 0 ? n - 1 : 1] - places_[n]) / 2), {kHalf, 0.0006f, 0.0007f}, {0.62f, 0.04f, 0.02f}});
             }
         }
     }
@@ -189,19 +209,19 @@ public:
 
 private:
     void feel(Haptic h) { haptic_ = strongest(haptic_, h); }
-    float place(float n) const { return start_ + n * spacing_; }  // metres along the slot
-    Pose moved() const { return translation(along_ * place(shown_)); }
+    Pose moved() const { return translation(along_ * shown_); }
     float give() const {
         const int to = at_ + (offset_ > 0 ? 1 : -1);
-        const bool stiff = to >= 0 && to < static_cast<int>(positions_.size()) && positions_[to].stiff;
-        return std::clamp(offset_ * kGive, stiff ? -kStiffGive : -kOver * kGive, stiff ? kStiffGive : kOver * kGive);
+        if (to < 0 || to >= static_cast<int>(positions_.size())) return 0;
+        const float most = std::fabs(places_[to] - places_[at_]) * (positions_[to].stiff ? kStiffGive : kOver * kGive);
+        return std::clamp(offset_ * kGive, -most, most);
     }
 
     std::string node_;
     GripPoint grip_;
     Vec3 scale_, along_;  // names beside the slot at its near end; the way of the lever
-    float spacing_ = 0, start_ = 0;  // metres
     std::vector<Position> positions_;
+    std::vector<float> places_;  // metres along the slot, ascending
     bool keeps_ = false;  // the thrust stays when the trigger is let go
 
     int at_ = 0;    // where the lever is
@@ -209,8 +229,8 @@ private:
     int home_ = 0;  // where it springs back to
     int left_ = -1;
     float arrived_for_ = 0, pulse_left_ = 0;  // seconds
-    float offset_ = 0;  // of the hand from the position, in positions
-    float shown_ = 0;
+    float offset_ = 0;  // metres, of the hand from the position
+    float shown_ = 0;   // metres
     Vec3 last_;
     bool stopped_ = false, pulling_ = false;
     float pull_ = 0;
@@ -233,7 +253,8 @@ Behavior mode_lever_behavior() {
             .settings = {{"positions", "Positions", 2, kMost, 1},
                          {"thrust", "Thrust", 0, 0, 0, {{"while pulled", "held"}, {"stays", "kept"}}},
                          ministick_setting()},
-            .mark_settings = {{"trigger", "Trigger", 0, 0, 0, {{"forward", "forward"}, {"back", "back"}, {"button", "button"}}},
+            .mark_settings = {{.key = "places", .name = "Place, %", .low = 0, .high = 100, .step = 5, .row = places},
+                              {"trigger", "Trigger", 0, 0, 0, {{"forward", "forward"}, {"back", "back"}, {"button", "button"}}},
                               {"lever", "Holding", 0, 0, 0, {{"stays", "stays"}, {"stiff", "stiff"}, {"springs back", "springs"}}}},
             .more = {"marks", "initial"},
             .unused = [](const std::string& channel, const nlohmann::json& params) {
@@ -248,6 +269,7 @@ Behavior mode_lever_behavior() {
             .marks = [](const nlohmann::json& params) { return params.value("positions", 5); },
             .reference = "- `marks` — names of the positions, the first is nearest to the player: `[\"REV\", \"NORM\", \"TURBO\"]`; up to 6 capitals\n"
                          "- `initial` — the position it stands at first: 1..7; normally `1`\n"
+                         "- `places` — the lever changes over a little past half of the way between two places, for a `stiff` one 2.5 cm later. At least 10 between two; normally evenly spread\n"
                          "\nWith `\"thrust\": \"kept\"` the thrust stays at the deepest pull of the trigger; `lower` (A/X) takes it off and is no button then. "
                          "It is also taken off when the lever goes to a position with another `trigger`. "
                          "A `stiff` position needs a much stronger push, one that `springs` sends the lever back when it is let go. "

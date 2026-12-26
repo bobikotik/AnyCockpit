@@ -190,10 +190,12 @@ Settings in `params`:
 - `positions` — Positions: 2..7; normally `5`
 - `thrust` — Thrust: `"held"` (while pulled), `"kept"` (stays); normally `"held"`
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `places` — Place, %, a list with an entry for each position: 0..100
 - `trigger` — Trigger, a list with an entry for each position: `"forward"` (normally), `"back"`, `"button"`
 - `lever` — Holding, a list with an entry for each position: `"stays"` (normally), `"stiff"`, `"springs"`
 - `marks` — names of the positions, the first is nearest to the player: `["REV", "NORM", "TURBO"]`; up to 6 capitals
 - `initial` — the position it stands at first: 1..7; normally `1`
+- `places` — the lever changes over a little past half of the way between two places, for a `stiff` one 2.5 cm later. At least 10 between two; normally evenly spread
 
 With `"thrust": "kept"` the thrust stays at the deepest pull of the trigger; `lower` (A/X) takes it off and is no button then. It is also taken off when the lever goes to a position with another `trigger`. A `stiff` position needs a much stronger push, one that `springs` sends the lever back when it is let go. A position counts after the lever has stood there for 0.15 s, so those it is pushed through are not seen by the game. `pos_1`… are on all the time, `enter_1`… and `leave_1`… are short presses, for a game that toggles a mode with a key.
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `thrust` (0.05, 1, 1, 0), `mini` (0.12, 1.3, 1, 0)
@@ -244,10 +246,12 @@ Settings in `params`:
 - `positions` — Positions: 2..7; normally `5`
 - `thrust` — Thrust: `"held"` (while pulled), `"kept"` (stays); normally `"held"`
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `places` — Place, %, a list with an entry for each position: 0..100
 - `trigger` — Trigger, a list with an entry for each position: `"forward"` (normally), `"back"`, `"button"`
 - `lever` — Holding, a list with an entry for each position: `"stays"` (normally), `"stiff"`, `"springs"`
 - `marks` — names of the positions, the first is nearest to the player: `["REV", "NORM", "TURBO"]`; up to 6 capitals
 - `initial` — the position it stands at first: 1..7; normally `1`
+- `places` — the lever changes over a little past half of the way between two places, for a `stiff` one 2.5 cm later. At least 10 between two; normally evenly spread
 
 With `"thrust": "kept"` the thrust stays at the deepest pull of the trigger; `lower` (A/X) takes it off and is no button then. It is also taken off when the lever goes to a position with another `trigger`. A `stiff` position needs a much stronger push, one that `springs` sends the lever back when it is let go. A position counts after the lever has stood there for 0.15 s, so those it is pushed through are not seen by the game. `pos_1`… are on all the time, `enter_1`… and `leave_1`… are short presses, for a game that toggles a mode with a key.
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `thrust` (0.05, 1, 1, 0), `mini` (0.12, 1.3, 1, 0)

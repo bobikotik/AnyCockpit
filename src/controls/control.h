@@ -190,6 +190,7 @@ struct Setting {
     float low = 0, high = 0, step = 0;  // a number, unless there are choices
     std::vector<std::pair<std::string, nlohmann::json>> choices = {};
     std::string needs_key = {}, needs_value = {};  // only matters while that setting has this value
+    std::vector<float> (*row)(const nlohmann::json& params) = nullptr;  // a number of each mark: all as they are used now, ascending
 };
 
 // All that the menu, the check and the reference have to know of a behaviour. Nothing else knows any of them by name,

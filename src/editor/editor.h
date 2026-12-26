@@ -73,7 +73,7 @@ public:
     void show(int page);         // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks };
     enum class Tab { Cockpit, Control, Look, Profile };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -113,6 +113,7 @@ private:
     void gloves_page();
     void materials_page();
     void window_page();
+    void marks_page();
     void dress_page();  // of the selected control
     // The hologram and the materials. `pick` changes the cover that is shown as `now`; nullptr: none of them is.
     std::vector<Entry> covers(const Cover* now, const std::function<void(const std::function<void(Cover&)>&)>& pick);
@@ -172,7 +173,7 @@ private:
     std::string when_;     // under this condition; "": always
     std::string tuned_;    // Tunable::key on the page with the curves
     int named_ = 0;         // on the page with the letters: 0 the control itself, or a mark of it, from 1
-    int mark_ = 1;  // whose settings are shown on the page of properties
+    int mark_ = 1;  // whose settings are shown on the page of the positions
     bool typing_ = false;   // a name is undone as a whole, not by letters
     bool naming_profile_ = false;
     std::string draft_;     // of the name of the profile: a file is not renamed letter by letter

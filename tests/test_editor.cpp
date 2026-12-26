@@ -1724,21 +1724,17 @@ TEST_CASE("each position of a mode lever has its own settings and names in the m
 
     r.tap("Properties");
     CHECK(r.shows("hand on top"));
+    r.tap("Each position: place, trigger, lever");
     r.tap("back");
     CHECK(r.control(id).params.at("trigger")[0] == "back");
     CHECK(r.control(id).params.at("trigger")[1] == "forward");
-    const auto next = [&] {  // the last arrow of the page is that of the row "Position"
-        const auto& pads = r.editor->menu().pads();
-        int found = -1;
-        const Vec3 row = pads[r.editor->menu().pad_of("button")].center;
-        for (size_t i = 0; i < pads.size(); ++i)
-            if (!pads[i].inert && std::fabs(pads[i].center.z - (row.z - Menu::kRow)) < 0.001f && (found < 0 || pads[i].center.x > pads[found].center.x)) found = static_cast<int>(i);
-        REQUIRE(found >= 0);
-        r.tap_pad(found);
-    };
-    next();
+    r.tap("2");
     r.tap("stiff");
     CHECK(r.control(id).params.at("lever")[1] == "stiff");
     CHECK(r.control(id).params.at("lever")[0] == "stays");
-    CHECK(r.shows("2"));
+    CHECK(r.shows("25"));
+    for (int i = 0; i < 9 && r.editor->menu().pad_of("+") >= 0; ++i) r.tap("+");  // stops before the next one
+    CHECK(r.control(id).params.at("places") == nlohmann::json{0.0, 40.0, 50.0, 75.0, 100.0});
+    r.tap("-");
+    CHECK(r.control(id).params.at("places")[1] == 35.0);
 }

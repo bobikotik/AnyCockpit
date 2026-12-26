@@ -1211,3 +1211,50 @@ TEST_CASE("the mode lever goes from position to position, its trigger is the thr
         CHECK_THROWS(make_control("mode_lever", bad));
     }
 }
+
+TEST_CASE("the positions of a mode lever stand where they are put") {
+    json p = load_control_types(kRoot / "assets/controls").at("mode_lever").params;
+    p["positions"] = 4;
+    p["places"] = {0, 40, 80, 100};
+    p["lever"] = {"stays", "stays", "stiff", "stiff"};
+    p["initial"] = 2;
+    const auto c = make_control("mode_lever", p);
+    // Which position the hand gets to that moves from the second one to this place, %.
+    const auto reached = [&](float percent) {
+        const auto fresh = make_control("mode_lever", p);
+        HandState h;
+        h.palm = translation(fresh->grip().center);
+        fresh->grab(h);
+        for (int i = 0; i < 60; ++i) {
+            h.palm.p.z -= 0.16f * (percent - 40) / 100 / 60;
+            fresh->hold(h);
+            fresh->tick(kDt);
+        }
+        for (int i = 0; i < 30; ++i) fresh->tick(kDt);
+        Channels ch;
+        fresh->publish("m", ch);
+        for (int n = 1; n <= 4; ++n)
+            if (ch.at("m.pos_" + std::to_string(n)).value == 1) return n;
+        return 0;
+    };
+    CHECK(reached(0) == 1);
+    CHECK(reached(14) == 1);
+    CHECK(reached(20) == 2);
+    CHECK(reached(75) == 2);
+    CHECK(reached(82) == 3);
+    CHECK(reached(100) == 3);  // the last one is stiff too
+    CHECK(reached(115) == 4);
+    const auto lies = [&](float percent) { return length(c->grip().center - (vec3(p["grip"]["center"]) + Vec3{0, 0, -0.16f * percent / 100})) < 0.001f; };
+    CHECK(lies(40));
+    for (const json& odd : {json{50, 40, 30, 20}, json{100, 100, 100, 100}, json{0, 0, 0, 0}, json{60}}) {  // put in a row
+        p["places"] = odd;
+        const auto all = behavior("mode_lever").mark_settings[0].row(p);
+        for (size_t n = 1; n < all.size(); ++n) CHECK(all[n] - all[n - 1] >= 9.99f);
+        CHECK(all.front() >= 0);
+        CHECK(all.back() <= 100);
+    }
+    for (const json& wrong : {json{0, 120}, json(5)}) {
+        p["places"] = wrong;
+        CHECK_THROWS(make_control("mode_lever", p));
+    }
+}

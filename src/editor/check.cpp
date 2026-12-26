@@ -245,6 +245,7 @@ std::string describe(const std::map<std::string, ControlType>& types) {
         }
         for (const Setting& set : b.mark_settings) {
             s << "- `" << set.key << "` — " << set.name << ", a list with an entry for each position: ";
+            if (set.choices.empty()) s << trimmed(set.low) << ".." << trimmed(set.high);
             for (size_t i = 0; i < set.choices.size(); ++i) s << (i ? ", " : "") << "`" << set.choices[i].second.dump() << "`" << (i ? "" : " (normally)");
             s << "\n";
         }

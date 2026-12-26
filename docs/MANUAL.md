@@ -129,7 +129,8 @@ What the positions mean is up to you: flight modes of a spaceship, stages of a j
 
 - **Positions**: how many. "Rename" gives them their names, "→" goes to the next one.
 - **Thrust**: "while pulled" follows the trigger; "stays" keeps the deepest pull, and A/X takes it off.
-- For each **position**, chosen with − and +:
+- **Each position**: a page of its own. Choose the position at the top, then:
+  - **Place, %**: where the lever holds, 0 is nearest to you. It changes over a little past half of the way to the next one. With 0, 40, 80 and 100 the first position takes the lowest fifth, and there is a long way to the last two.
   - **Trigger**: thrust forward, thrust back, or an ordinary button.
   - **Holding**: "stays"; "stiff" needs a much stronger push and has a red bar on the scale, so that it is not chosen by accident; "springs back" returns the lever as soon as you let go.
 
