@@ -32,6 +32,24 @@ While you hold any control, AnyCockpit hides **both** controllers from the game:
 
 This is what the input capture from the [installation](../README.md#installation) is for.
 
+### All controls
+
+All of them come from "Add a control" in the menu. A name that is a link leads to the details. The other model of a control ("from the floor", "hand on top", "racing", "wide") is under its "Properties" → "Model".
+
+| <img src="controls/joystick.png" alt="Joystick" width="200"> | <img src="controls/joystick-floor.png" alt="Floor joystick" width="200"> | <img src="controls/throttle.png" alt="Throttle" width="200"> | <img src="controls/throttle-flat.png" alt="Throttle, hand on top" width="200"> |
+|:---:|:---:|:---:|:---:|
+| Joystick | [Floor joystick](#floor-joystick) | [Throttle](#detents) | [Throttle, hand on top](#detents) |
+| <img src="controls/mode-lever.png" alt="Mode lever" width="200"> | <img src="controls/mode-lever-flat.png" alt="Mode lever, hand on top" width="200"> | <img src="controls/collective.png" alt="Collective" width="200"> | <img src="controls/shifter.png" alt="Gear shifter" width="200"> |
+| [Mode lever](#mode-lever) | [Mode lever, hand on top](#mode-lever) | [Collective](#helicopter) | [Gear shifter](#gear-shifter) |
+| <img src="controls/wheel.png" alt="Steering wheel" width="200"> | <img src="controls/wheel-racing.png" alt="Steering wheel, racing" width="200"> | <img src="controls/handlebar.png" alt="Handlebar" width="200"> | <img src="controls/handlebar-wide.png" alt="Handlebar, wide" width="200"> |
+| [Steering wheel](#steering-wheel) | [Steering wheel, racing](#steering-wheel) | [Handlebar](#handlebar) | [Handlebar, wide](#handlebar) |
+| <img src="controls/button.png" alt="Button" width="200"> | <img src="controls/toggle.png" alt="Toggle switch" width="200"> | <img src="controls/knob.png" alt="Knob" width="200"> | <img src="controls/rotary.png" alt="Rotary switch" width="200"> |
+| Button | Toggle switch | Knob | [Rotary switch](#rotary-switches) |
+| <img src="controls/slider.png" alt="Slider" width="200"> | <img src="controls/numpad.png" alt="Number pad" width="200"> | <img src="controls/keyboard.png" alt="Keyboard" width="200"> | <img src="controls/panel.png" alt="Panel" width="200"> |
+| [Slider](#slider) | Number pad | Keyboard | [Panel](#panels) |
+| <img src="controls/window.png" alt="Desktop window" width="200"> |  |  |  |
+| [Desktop window](#a-window-of-the-desktop) |  |  |  |
+
 ### Floor joystick
 
 "Add a control" → "Joystick", then "Properties" → "Model" → "from the floor": a long stick between the knees, as in an F/A-18. It leans with the movement of the whole hand, not the wrist: the grip stays under your palm, the stop is about 11 cm to the side. Yaw is the twist of the wrist, with a wide dead zone, because a hand turns a little by itself when it moves sideways. If you do not want it, leave `twist` unbound.
