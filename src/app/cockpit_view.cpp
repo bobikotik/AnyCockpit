@@ -205,7 +205,7 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
         const bool lit = b.active || (b.pad >= 0 && pointed(b.pad));
         Color color{b.color.x, b.color.y, b.color.z, 1};
         if (b.active && hologram) color = {0.6f, 0.6f, 0.6f, 1};  // shines in the tint
-        items.push_back({world * translation(b.center), b.half, color, cap, lit ? 1.0f : glow});
+        items.push_back({b.tilt == 0 ? world * translation(b.center) : world * translation(b.center) * rotation({1, 0, 0}, b.tilt), b.half, color, cap, lit ? 1.0f : glow});
         items.back().backlit = b.active ? Item::Backlit::Light : backlit(b.color);
         if (!menu && !b.active) made.paint(items.back(), coat_of(made.material, kBlockNode, b.color));
     }
@@ -269,6 +269,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         panel.id = n;
         panel.center = world.apply(i.type.center);
         panel.radius = i.type.radius;
+        panel.layer = cockpit.layer(n);
         const bool visible = shown_[n] > kInvisible;
         if (!visible && i.holder < 0) continue;  // costs nothing
         const Covering& made = covering(n);

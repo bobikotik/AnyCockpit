@@ -168,6 +168,19 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 
 In the profile these are the fields `"panel": "grid", "slot": [column, row]` of a control; the slot is its far left cell, and its position comes from there. For a model of your own, `"cells": [columns, rows]` in its `control.json` says how much it takes, and `"mount": [x, y, z]` which point of it stands in the middle of them; without them the size is estimated from `bounds`.
 
+### Tables and plates
+
+"Add a control" → "Table" or "Angled plate". Unlike a button panel they have no cells: anything stands anywhere on them, turned as you like, and moves with them. So a joystick and a throttle keep their places to each other, and the whole desk is moved, tilted and copied as one.
+
+- **Put something on**: bring it close over the surface with the grip, it settles there. "Put on it" on the page of the table adds new controls. If a cockpit is ready already, put a table under it and press "Attach": all that stands over it is fixed to it.
+- **Plates** are the joints. Bring the near edge of a plate to any edge of a table or of another plate, and it is joined. "Angle" goes from -90° to 90° in steps of 15°: 45° for a console that looks at you, 90° for a wall, below zero for one that hangs down, 0° makes the table larger. A plate may also stand in the middle of a table. Button panels, keyboards and desktop windows go on plates as well.
+- **Width** and **depth** are in "Properties", up to 150 × 100 cm. What is joined to an edge follows it.
+- **Move everything**: take the bar at the near edge of a table; that of a plate is at its far edge.
+- **On the page of a control that stands there**: "To the right", "Towards me" and "Turn by 45°", or for a plate "Along the edge" and which edge. "Take off" makes it stand on its own again; lifting it by hand does the same.
+- A table has a look and a transparency of its own, which its controls do not take over. Deleting it leaves them where they are.
+
+The profile `table` is an example: a table with three plates. In a profile file: `"board": "table", "place": [0.3, 0.05, 0]` is metres to the right and towards you from the middle of the surface, and degrees; a plate is joined with `"edge": "far"`, `"left"`, `"right"` or `"near"`, then the first number goes along the edge.
+
 ### A window of the desktop
 
 "Add a control" → "Desktop window" puts a window of any program, or a whole screen, into the cockpit: a map, a chat, a checklist, a video. Choose it on the page of the control with "Window"; width, shape and pictures a second are under "Properties". The shape "Auto" follows the window, also when you resize it; the width is then its longer side. While arranging, take it by the bar under it. It is kept in the profile by the name of the program (`"window": "Discord.exe"`, or `"screen:1"`), and appears again when that program is opened.
@@ -210,7 +223,7 @@ Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 
 
 Your profiles are in the folder `profiles`. At the first start it is filled with the ready ones from `templates`; later only new ones are added. To get an original profile back, copy its `.json` from `templates` to `profiles`.
 
-Ready sets: `hotas` (joystick and throttle), `hosas` (two joysticks: the right one is the first vJoy device, the left one the second), `xbox` (gamepad: the middle of the throttle is neutral, forward is the right trigger, back the left one), `helicopter` (collective and cyclic), `car` and `car-xbox` (steering wheel and gear shifter, for driving simulators and for games with a gamepad). On the tab "Profile" you can also start with an empty one.
+Ready sets: `hotas` (joystick and throttle), `table` (the same on a table with angled consoles), `hosas` (two joysticks: the right one is the first vJoy device, the left one the second), `xbox` (gamepad: the middle of the throttle is neutral, forward is the right trigger, back the left one), `helicopter` (collective and cyclic), `car` and `car-xbox` (steering wheel and gear shifter, for driving simulators and for games with a gamepad). On the tab "Profile" you can also start with an empty one.
 
 While a game is running, "Copy for …" saves the current set under its name, and "Keep for …" ties the open profile to it. From then on it loads by itself as soon as AnyCockpit sees that game, unless there are unsaved changes. AnyCockpit itself is only started by hand.
 

@@ -6,7 +6,7 @@ A virtual cockpit on top of any SteamVR game: joystick, throttle, steering wheel
 
 ![Hologram and metal](docs/styles.png)
 
-- **Controls**: desk and floor joysticks, two throttles, a mode lever with the thrust on its trigger, helicopter collective, car steering wheel and motorcycle handlebar, gear shifter, keyboard, buttons, toggle and rotary switches, sliders and panels for them, a window of the desktop. Any number, anywhere.
+- **Controls**: desk and floor joysticks, two throttles, a mode lever with the thrust on its trigger, helicopter collective, car and racing wheels, motorcycle handlebars, gear shifter, keyboard, buttons, toggle and rotary switches, sliders and panels for them, tables and angled plates to stand everything on, a window of the desktop. Any number, anywhere.
 - **Everything is set up in the headset**: arrange, bind, tune the sensitivity, save a profile for each game.
 - **Two styles**: a hologram in any colour, or solid controls of steel, aluminium, carbon, wood and brass and other materials. Any transparency, up to invisible.
 - **A watch** on the wrist, if you like: the time and how long you have been flying.
@@ -48,7 +48,7 @@ Unpack a new version over the old one: your profiles and settings stay. New read
 
 ## Profiles for games
 
-General profiles come with the program: joystick and throttle, two joysticks, gamepad, helicopter, car. Ready ones for Ace Combat 8, EVERSPACE 2, Project Wingman, Fate of the Galaxy 2 and X Rebirth VR are in the folder [`examples`](https://github.com/bobikotik/AnyCockpit/tree/main/examples), each with a description and, if the game needs it, its settings file.
+General profiles come with the program: joystick and throttle, also on a table, two joysticks, gamepad, helicopter, car. Ready ones for Ace Combat 8, EVERSPACE 2, Project Wingman, Fate of the Galaxy 2 and X Rebirth VR are in the folder [`examples`](https://github.com/bobikotik/AnyCockpit/tree/main/examples), each with a description and, if the game needs it, its settings file.
 
 For another game arrange and bind everything in the headset, or let an AI agent make the profile: in Claude Code opened in this folder it is `/new-profile Name of the game`. The [guide](templates/README.md) for it can be read by a person too.
 

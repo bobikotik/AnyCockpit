@@ -56,6 +56,7 @@ private:
     struct PanelOverlay {
         vr::VROverlayHandle_t handle = vr::k_ulOverlayHandleInvalid;
         bool visible = false;
+        int layer = 0;
     };
     struct ScreenPanel {
         int overlay = -1;

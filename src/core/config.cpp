@@ -161,6 +161,13 @@ Cover parse_cover(const json& j, Cover cover) {
     return cover;
 }
 
+constexpr std::pair<const char*, Edge> kEdgeNames[] = {{"far", Edge::Far}, {"left", Edge::Left}, {"right", Edge::Right}, {"near", Edge::Near}};
+Edge parse_edge(const std::string& s) {
+    for (const auto& [name, edge] : kEdgeNames)
+        if (s == name) return edge;
+    throw std::runtime_error("edge must be \"far\", \"left\", \"right\" or \"near\"");
+}
+
 float parse_opacity(const json& j, float otherwise) {
     const float v = j.value("opacity", otherwise);
     if (!(v >= 0 && v <= 1)) throw std::runtime_error("opacity must be 0..1");
@@ -209,6 +216,12 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
         if (c.contains("params")) x.params = c["params"];
         x.panel = c.value("panel", "");
         if (c.contains("slot")) x.slot = {c["slot"].at(0).get<int>(), c["slot"].at(1).get<int>()};
+        x.board = c.value("board", "");
+        if (c.contains("place")) {
+            const Vec3 at = vec3(c["place"]);
+            x.mount = {Edge::None, at.x, at.y, at.z};
+        }
+        if (c.contains("edge")) x.mount.edge = parse_edge(c["edge"].get<std::string>());
         if (c.contains("style") || c.contains("material") || c.contains("material_colors")) x.cover = parse_cover(c, p.cover);
         if (c.contains("opacity")) x.opacity = parse_opacity(c, 1);
         if (!ids.insert(x.id).second) throw std::runtime_error("duplicate control id '" + x.id + "'");
@@ -263,6 +276,12 @@ std::string to_text(const Profile& p) {
              ", \"position\": " + list({c.pose.p.x, c.pose.p.y, c.pose.p.z}, 1e4) + ", \"rotation\": " + list({a.yaw, a.pitch, a.roll}, 1e2);
         if (!c.panel.empty())
             s += ", \"panel\": " + json(c.panel).dump() + ", \"slot\": [" + std::to_string(c.slot.column) + ", " + std::to_string(c.slot.row) + "]";
+        if (!c.board.empty()) {
+            s += ", \"board\": " + json(c.board).dump();
+            for (const auto& [name, edge] : kEdgeNames)
+                if (c.mount.edge == edge) s += std::string(", \"edge\": \"") + name + "\"";
+            s += ", \"place\": " + list({c.mount.x, c.mount.z, c.mount.turn}, 1e4);
+        }
         if (c.cover) {
             const bool metal = c.cover->style == Style::Metal;
             s += std::string(", \"style\": ") + (metal ? "\"metal\"" : "\"hologram\"");

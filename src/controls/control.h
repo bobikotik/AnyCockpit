@@ -73,6 +73,7 @@ struct Block {
     Vec3 color;
     int pad = -1;  // highlighted while this pad is pointed at
     bool active = false;
+    float tilt = 0;  // degrees about X, + raises the far end
 };
 struct Decoration {
     std::vector<Block> blocks;
@@ -134,6 +135,7 @@ public:
     virtual void tick(float /*dt*/) {}
     virtual std::vector<Tunable> tunables() const { return {}; }
     virtual float radius() const { return 0; }  // if the size depends on the settings; otherwise ControlType::radius holds
+    virtual std::optional<Vec3> middle() const { return std::nullopt; }  // likewise ControlType::center
 
     virtual void publish(const std::string& id, Channels& channels) const = 0;  // always the full set of channels
     virtual Pose part(const std::string& node) const = 0;  // movement of a model node; identity if it does not move
@@ -195,7 +197,7 @@ struct Setting {
 };
 
 // All that the menu, the check and the reference have to know of a behaviour. Nothing else knows any of them by name,
-// except for the panel that carries others, see core/grid.h. Channels with new names get theirs for people in editor/assign.cpp.
+// except for the panel and the board that carry others, see core/grid.h and core/board.h. Channels with new names get theirs for people in editor/assign.cpp.
 struct Behavior {
     enum class Shelf { Held, ForPanels, Other };  // the group in the menu "Add a control"
 

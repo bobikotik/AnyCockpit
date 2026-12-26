@@ -17,6 +17,8 @@ constexpr float kHideAfter = 0.3f;  // buttons still down when a control is let 
 constexpr float kPedalFree = 0.05f;
 constexpr float kFullSink = 1;  // metres, i.e. to the end of any travel
 constexpr float kSpot = 0.024f, kCellReach = 0.065f;  // the second is more than the way to a neighbouring cell
+constexpr float kOnBoard = 0.05f, kAtEdge = 0.07f;  // metres to the surface and to the edge of a board
+constexpr int kDeepest = 8;  // boards on boards that are still drawn in order
 constexpr float kRayLength = 1.5f;
 constexpr float kFingerNear = 0.05f;     // the finger takes over from the ray
 constexpr float kFingerRelease = 0.003f;  // above the surface
@@ -72,8 +74,15 @@ void Cockpit::apply(const Profile& profile) {
         if (kept[n] >= 0) fresh[n].control = std::move(instances_[kept[n]].control);
     for (size_t n = 0; n < fresh.size(); ++n) {
         if (const float r = fresh[n].control->radius(); r > 0) fresh[n].type.radius = r;
+        if (const auto m = fresh[n].control->middle()) fresh[n].type.center = *m;
         fresh[n].type.radius = fresh[n].type.radius * std::max(fresh[n].whole, fresh[n].whole == 1 ? fresh[n].base : 0.0f) + length(fresh[n].shift);
         const Placement& p = profile.controls[n];
+        fresh[n].board = board_of(p, types_);
+        fresh[n].foot = foot_of(p, types_.at(p.type));
+        if (!p.board.empty()) {
+            const auto on = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.board; });
+            if (on != fresh.end() && is_board(on->type)) fresh[n].on = static_cast<int>(on - fresh.begin()), fresh[n].mount = p.mount;
+        }
         if (p.panel.empty()) continue;
         const auto panel = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.panel; });
         if (panel == fresh.end() || !is_grid(panel->type)) continue;
@@ -158,6 +167,10 @@ bool Cockpit::occupied(int panel, Slot slot, Cells size, int except) const {
 std::vector<Cockpit::Spot> Cockpit::spots(int n) const {
     const Instance& i = instances_[n];
     if (const GripPoint bar = i.control->carry_bar(); bar.radius > 0) return {{bar.center, bar.radius}};
+    if (i.board) {
+        const Vec3 bar = i.board->bar(), aside{i.board->bar_half(), 0, 0};
+        return {{bar - aside, kSpot}, {bar, kSpot}, {bar + aside, kSpot}};
+    }
     if (!is_grid(i.type)) return {{i.type.center, i.type.radius * 0.6f}};
     const Grid g = grid_of(i.params);
     std::vector<Spot> all;
@@ -219,6 +232,52 @@ void Cockpit::drop_into_cell(int n, const Pose& wanted) {
     }
 }
 
+bool Cockpit::stands_on(int n, int other) const {
+    for (int on = instances_[n].on, left = static_cast<int>(instances_.size()); on >= 0 && left > 0; on = instances_[on].on, --left)
+        if (on == other) return true;
+    return false;
+}
+
+int Cockpit::layer(int n) const {
+    if (!instances_[n].board) return 0;
+    int layer = -kDeepest;
+    for (int on = instances_[n].on; on >= 0 && layer < -1; on = instances_[on].on) ++layer;
+    return layer;
+}
+
+void Cockpit::carry(int n) {
+    const Instance& i = instances_[n];
+    for (size_t k = 0; k < instances_.size(); ++k) {
+        Instance& o = instances_[k];
+        if (o.panel == n) o.pose = i.pose * grid_of(i.params).place(o.slot, o.type.cells);
+        else if (i.board && o.on == n && static_cast<int>(k) != n) o.pose = i.pose * mounted(*i.board, o.mount, o.foot), carry(static_cast<int>(k));
+    }
+}
+
+// What is held close over a board stands on it, and the edge of a board jumps to that of another one.
+void Cockpit::drop_on_board(int n, const Pose& wanted) {
+    Instance& i = instances_[n];
+    i.on = -1;
+    if (i.panel >= 0) return;
+    float nearest = kAtEdge;
+    for (int k = 0; k < static_cast<int>(instances_.size()); ++k) {
+        const Instance& o = instances_[k];
+        if (k == n || !o.board || stands_on(k, n)) continue;
+        const Pose there = inverse(o.pose) * wanted;
+        const auto consider = [&](const std::optional<Mount>& found, float before) {
+            if (!found) return;
+            const float gap = length(mounted(*o.board, *found, i.foot).apply(i.foot) - there.apply(i.foot)) + before;
+            if (gap >= nearest) return;
+            nearest = gap;
+            i.on = k;
+            i.mount = snap_ ? rounded(*found) : *found;
+        };
+        if (i.board) consider(join_to(*o.board, there, i.foot, kAtEdge), 0);
+        if (!i.board || i.board->hinged) consider(place_on(*o.board, there, i.foot, kOnBoard), i.board ? 0.02f : 0);  // rather to the edge
+    }
+    if (i.on >= 0) i.pose = instances_[i.on].pose * mounted(*instances_[i.on].board, i.mount, i.foot);
+}
+
 void Cockpit::edit(int hand, const HandFrame& f, bool squeezed) {
     Hand& h = hands_[hand];
     if (h.moving >= 0) {
@@ -232,13 +291,15 @@ void Cockpit::edit(int hand, const HandFrame& f, bool squeezed) {
         const Pose wanted = inverse(seat_) * f.state.palm * h.grabbed;
         const int panel = i.panel;
         const Slot slot = i.slot;
+        const int on = i.on;
+        const Edge edge = i.mount.edge;
         i.pose = snap_ ? snapped(wanted) : wanted;
         drop_into_cell(h.moving, wanted);
+        drop_on_board(h.moving, wanted);
+        if (i.on >= 0 && (i.on != on || i.mount.edge != edge)) h.haptic = strongest(h.haptic, haptic::kPress);
         if (i.panel >= 0 && (i.panel != panel || i.slot.column != slot.column || i.slot.row != slot.row)) h.haptic = strongest(h.haptic, haptic::kPress);
         else if (snap_ && length(i.pose.p - before) > 0.001f) h.haptic = strongest(h.haptic, haptic::step(0.2f));
-        if (is_grid(i.type))
-            for (Instance& o : instances_)
-                if (o.panel == h.moving) o.pose = i.pose * grid_of(i.params).place(o.slot, o.type.cells);
+        carry(h.moving);
         return;
     }
     const int target = within_reach(f.state.palm.p);

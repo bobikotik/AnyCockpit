@@ -4,7 +4,7 @@ Made by `AnyCockpit-cli.exe --describe templates\REFERENCE.md`, do not edit by h
 
 The name of a channel is the `id` of the control, a dot and the name from the table: for a joystick with `"id": "stick"` roll is `stick.x`.
 An axis runs from -1 to 1 and rests at 0, a slider from 0 to 1, a button is 0 or 1.
-Every control has `size` in `params`: 0.6 to 1.3, normally 1. A joystick, throttle or collective keeps its handle, only the base and the way of a throttle change. What stands on a panel has the size of the panel.
+Every control has `size` in `params`: 0.6 to 1.3, normally 1. A joystick, throttle or collective keeps its handle, only the base and the way of a throttle change. What stands on a panel has the size of the panel. A table and a plate have `width_cm` and `depth_cm` instead.
 
 ## `button_round` — Button
 
@@ -303,6 +303,17 @@ Pressed with a finger or the ray. Takes 2 × 2 cells of a panel; its slot is the
 
 Every key is already bound to the same key, no `bindings` are needed.
 
+## `plate` — Angled plate
+
+Other controls stand on it anywhere, plates and tables are joined to its edges. Lies within a sphere with a radius of 0.275 m.
+
+Settings in `params`:
+
+- `width_cm` — Width, cm: 10..150; normally `40`
+- `depth_cm` — Depth, cm: 10..100; normally `25`
+- `angle_deg` — Angle, °: -90..90; normally `45`; only with `"form": "plate"`
+- `form` — it belongs to the model: `"table"`, whose place is the middle of its surface; `"plate"`, which rises by `angle_deg` from its near edge, and its place is the middle of that edge
+
 ## `selector_dial` — Rotary switch
 
 Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Takes 2 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.09 m.
@@ -455,6 +466,17 @@ Settings in `params`:
 - `returns` — Returns to centre: `true` (yes), `false` (no)
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `x` (0.06, 1.5, 1, 0), `y` (0.06, 1.5, 1, 0), `twist` (0.25, 1.5, 1, 0), `mini` (0.12, 1.3, 1, 0)
+
+## `table` — Table
+
+Other controls stand on it anywhere, plates and tables are joined to its edges. Lies within a sphere with a radius of 0.529 m.
+
+Settings in `params`:
+
+- `width_cm` — Width, cm: 10..150; normally `90`
+- `depth_cm` — Depth, cm: 10..100; normally `40`
+- `angle_deg` — Angle, °: -90..90; only with `"form": "plate"`
+- `form` — it belongs to the model: `"table"`, whose place is the middle of its surface; `"plate"`, which rises by `angle_deg` from its near edge, and its place is the middle of that edge
 
 ## `throttle_basic` — Throttle
 

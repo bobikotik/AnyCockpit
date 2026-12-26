@@ -40,7 +40,7 @@ Cells cells_of(const Placement& control, const ControlTypes& types);
 // The first place on the panel that is free for a control of this size; column -1 if there is none.
 Slot free_slot(const Profile& profile, const Placement& panel, Cells size, const ControlTypes& types);
 
-// Puts everything that is fixed to a panel into its cells. What has no valid place, or one that is taken, gets the first
+// Puts everything where it belongs: first what stands on boards, see core/board.h, then what is fixed to a panel into its cells. What has no valid place, or one that is taken, gets the first
 // free one; without a free place, or without the panel, it stays where it is on its own.
 void arrange(Profile& profile, const ControlTypes& types);
 

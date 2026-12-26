@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/board.h"
 #include "core/grid.h"
 #include "core/language.h"
 #include "editor/assign.h"
@@ -22,8 +23,15 @@ void Editor::control_page() {
     header(display_name(p), Page::Controls);
     const bool panel = is_grid(cockpit_.types().at(p.type));
     const bool tuned = !cockpit_.instances()[n].control->tunables().empty();
-    const float third = tuned ? 4.0f : 6.0f;
-    if (panel) menu_.button(2, 0, third, tr("Add to the panel"), [this, id = p.id] { go(Page::Add); filling_ = id; });
+    const bool board = is_board(cockpit_.types().at(p.type));
+    const float third = tuned || board ? 4.0f : 6.0f;
+    if (board) menu_.button(2, 8, 12, tr("Attach"), [this, n] {
+        int taken = 0;
+        change([&](Profile& q) { taken = gather(q, n, cockpit_.types()); });
+        say(taken > 0 ? tr("Attached: {}", std::to_string(taken)) : tr("Nothing stands over it"));
+    });
+    if (board) menu_.button(2, 0, third, tr("Put on it"), [this, id = p.id] { go(Page::Add); filling_ = id; });
+    else if (panel) menu_.button(2, 0, third, tr("Add to the panel"), [this, id = p.id] { go(Page::Add); filling_ = id; });
     else if (const auto screen = cockpit_.instances()[n].control->screen())
         menu_.button(2, 0, third, tr("Window: {}", screen->source.empty() ? tr("choose") : screen_name(screen->source)), [this] { go(Page::Window); });
     else menu_.button(2, 0, third, tr("Bindings"), [this] { go(Page::Bindings); });
@@ -33,8 +41,8 @@ void Editor::control_page() {
             cockpit_.set_editing(false);  // to try it
         });
     menu_.button(2, third, 2 * third, tr("Properties"), behavior(cockpit_.types().at(p.type).behavior).settings.empty() ? nullptr : Menu::Action([this] { go(Page::Settings); }));
-    menu_.button(7, 0, panel ? 5.0f : 4.0f, panel ? tr("Copy with its buttons") : tr("Copy"), [this] { copy_control(); });
-    menu_.button(7, panel ? 5.0f : 4.0f, 8, tr("Rename"), [this, p] {
+    menu_.button(7, 0, panel || board ? 5.0f : 4.0f, panel ? tr("Copy with its buttons") : board ? tr("Copy with all on it") : tr("Copy"), [this] { copy_control(); });
+    menu_.button(7, panel || board ? 5.0f : 4.0f, 8, tr("Rename"), [this, p] {
         go(Page::Name);
         letters_of(typed_name());
     });
@@ -47,7 +55,7 @@ void Editor::control_page() {
     });
     const bool editing = cockpit_.editing();
     menu_.button(8, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
-    menu_.button(3, 0, 12, p.panel.empty() ? tr("Look and size: {}", look_name(p)) : tr("Look: {}", look_name(p)), [this] { go(Page::Dress); });
+    menu_.button(3, 0, 12, p.panel.empty() && !board ? tr("Look and size: {}", look_name(p)) : tr("Look: {}", look_name(p)), [this] { go(Page::Dress); });
     if (!p.panel.empty()) {  // its place is given by the panel
         menu_.button(4, 0, 6, tr("Whole panel"), [this, id = p.panel] {
             for (size_t k = 0; k < profile_.controls.size(); ++k)
@@ -61,6 +69,7 @@ void Editor::control_page() {
         });
         return;
     }
+    if (!p.board.empty()) return on_board(p, n);
     menu_.button(4, 0, 6, tr("Set level"), [this, n] {
         change([n](Profile& q) { q.controls[n].pose = with_angles(q.controls[n].pose.p, {angles(q.controls[n].pose).yaw, 0, 0}); });
     });
@@ -84,6 +93,45 @@ void Editor::control_page() {
     };
     nudge(5, tr("Tilt towards me"), 0);
     nudge(6, tr("Height from the eyes"), 1);
+}
+
+// The part of the page about the place of what stands on a board.
+void Editor::on_board(const Placement& p, int n) {
+    const bool joined = p.mount.edge != Edge::None;
+    menu_.button(4, 0, 4.5f, tr("What it is on"), [this, id = p.board] {
+        for (size_t k = 0; k < profile_.controls.size(); ++k)
+            if (profile_.controls[k].id == id) cockpit_.select(static_cast<int>(k));
+    });
+    menu_.button(4, 4.5f, 8, tr("Take off"), [this, n, joined] {
+        change([&](Profile& q) {
+            Placement& c = q.controls[n];
+            c.board.clear();
+            c.mount = {};
+            c.pose = c.pose * translation(joined ? Vec3{0, 0, -0.1f} : Vec3{0, 0.08f, 0});
+        });
+    });
+    const auto put = [this, n](const Mount& mount) {
+        return [this, n, mount] { change([&](Profile& q) { q.controls[n].mount = mount; }); };
+    };
+    if (joined) {
+        const std::pair<Edge, std::string> edges[] = {{Edge::Far, tr("Edge: far")}, {Edge::Right, tr("Edge: right")}, {Edge::Near, tr("Edge: near")}, {Edge::Left, tr("Edge: left")}};
+        for (size_t k = 0; k < 4; ++k)
+            if (edges[k].first == p.mount.edge) menu_.button(4, 8, 12, edges[k].second, put({edges[(k + 1) % 4].first}));
+    } else {
+        Mount turned = p.mount;
+        turned.turn = std::remainder(turned.turn + 45, 360.0f);
+        menu_.button(4, 8, 12, tr("Turn by 45°"), put(turned));
+    }
+    const auto shift = [&](int row, const std::string& name, float Mount::* way) {
+        const auto by = [&](float metres) {
+            Mount to = p.mount;
+            to.*way = std::round((to.*way + metres) * 100) / 100;
+            return put(to);
+        };
+        add_stepper(menu_, row, name, tr("{} cm", number(std::round(p.mount.*way * 100))), by(-0.01f), by(0.01f));
+    };
+    shift(5, joined ? tr("Along the edge") : tr("To the right"), &Mount::x);
+    if (!joined) shift(6, tr("Towards me"), &Mount::z);
 }
 
 void Editor::window_page() {

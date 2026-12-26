@@ -21,6 +21,7 @@ Behavior rotary_behavior();
 Behavior slider_behavior();
 Behavior keyboard_behavior();
 Behavior grid_behavior();
+Behavior board_behavior();
 Behavior window_behavior();
 
 template <typename T> std::unique_ptr<IControl> make(const nlohmann::json& params) { return std::make_unique<T>(params); }

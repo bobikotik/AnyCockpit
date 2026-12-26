@@ -89,6 +89,7 @@ private:
     // Each in pages_*.cpp, by tabs.
     void main_page();
     void control_page();
+    void on_board(const Placement& p, int n);
     void settings_page();
     void curves_page();
     void name_page();

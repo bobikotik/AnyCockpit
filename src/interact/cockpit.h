@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "controls/control.h"
+#include "core/board.h"
 #include "core/feel.h"
 
 namespace anycockpit {
@@ -43,6 +44,10 @@ public:
         Pose pose;  // relative to the seat
         int panel = -1;  // index of the panel it is fixed to
         Slot slot;
+        int on = -1;  // index of the board it stands on
+        Mount mount;
+        std::optional<Board> board;  // if it is one
+        Vec3 foot;  // what touches the board, see core/board.h
         float size = 1;  // see controls/size.h
         float whole = 1, base = 1;
         Vec3 shift;
@@ -89,6 +94,7 @@ public:
 
     const std::vector<Instance>& instances() const { return instances_; }
     Pose world(const Instance& i) const { return i.whole == 1 ? seat_ * i.pose : seat_ * i.pose * scaled(i.whole); }
+    int layer(int instance) const;  // for ScenePanel: boards lie under everything, a table under the plates joined to it
     int pinched_by(int hand) const { return hands_[hand].pinching; }  // the same for the lever of a switch
     int held_by(int hand) const { return hands_[hand].holding; }  // index into instances(), -1 if none
     Haptic take_haptic(int hand) { return std::exchange(hands_[hand].haptic, {}); }
@@ -140,6 +146,9 @@ private:
     std::vector<Spot> spots(int instance) const;
     bool occupied(int panel, Slot slot, Cells size, int except = -1) const;
     void drop_into_cell(int instance, const Pose& wanted);
+    void drop_on_board(int instance, const Pose& wanted);
+    bool stands_on(int instance, int other) const;  // also by way of others
+    void carry(int instance);  // what stands on it goes along
     int within_reach(Vec3 palm) const;
     int aimed_at(const Pose& aim) const;
     IControl& target(int index) { return index == kMenu ? *menu_ : *instances_[index].control; }

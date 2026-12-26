@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "core/board.h"
+
 namespace anycockpit {
 
 Grid grid_of(const nlohmann::json& params) {
@@ -37,6 +39,7 @@ Slot free_slot(const Profile& profile, const Placement& panel, Cells size, const
 }
 
 void arrange(Profile& profile, const ControlTypes& types) {
+    settle_on_boards(profile, types);
     const auto panel_of = [&](const Placement& c) {
         return std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& p) { return p.id == c.panel && p.panel.empty(); });
     };

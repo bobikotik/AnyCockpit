@@ -214,10 +214,13 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
         const auto& i = cockpit_.instances()[moved];
         const Pose pose = i.pose;
         const std::string panel = i.panel >= 0 ? cockpit_.instances()[i.panel].id : "";
+        const std::string board = i.on >= 0 ? cockpit_.instances()[i.on].id : "";
         const Slot slot = i.slot;
+        const Mount mount = i.mount;
         change([&](Profile& p) {
             Placement& c = p.controls[moved];
             c.pose = pose, c.panel = panel, c.slot = slot;
+            c.board = board, c.mount = board.empty() ? Mount{} : mount;
         });
         // Taking hold of a control opens its page, unless the player is somewhere deeper in the menu.
         if (page_ <= Page::Add) go(Page::Control);

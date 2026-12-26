@@ -10,6 +10,7 @@ namespace anycockpit {
 namespace {
 constexpr auto kSpace = vr::TrackingUniverseStanding;
 constexpr int kInactiveFrames = 6;
+constexpr int kSortOrder = 10;
 constexpr const char* kSide[2] = {"left", "right"};
 
 std::string utf8(const std::wstring& w) {
@@ -275,7 +276,7 @@ int OpenVrBackend::add_panel(const char* name) {
     }
     overlay->SetOverlayFlag(panel.handle, vr::VROverlayFlags_IsPremultiplied, true);
     overlay->SetOverlayFlag(panel.handle, vr::VROverlayFlags_SideBySide_Parallel, true);
-    overlay->SetOverlaySortOrder(panel.handle, 10);
+    overlay->SetOverlaySortOrder(panel.handle, kSortOrder);
     panels_.push_back(panel);
     return static_cast<int>(panels_.size()) - 1;
 }
@@ -337,6 +338,10 @@ void OpenVrBackend::present(Renderer& renderer, const std::vector<ScenePanel>& p
     for (const ScenePanel& s : panels) {
         if (!shown.count(s.id)) continue;
         const ScreenPanel& p = scene_[s.id];
+        if (PanelOverlay& o = panels_[p.overlay]; o.layer != s.layer) {
+            o.layer = s.layer;
+            vr::VROverlay()->SetOverlaySortOrder(o.handle, static_cast<uint32_t>(kSortOrder + s.layer));
+        }
         if (!drawn[s.id] && panels_[p.overlay].visible) continue;  // SteamVR has it already
         show_panel(p.overlay, renderer.texture(p.picture.target()), p.picture.panel(), s.hand >= 0 ? hands_[s.hand].index : vr::k_unTrackedDeviceIndexInvalid);
     }

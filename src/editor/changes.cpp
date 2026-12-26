@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include "controls/size.h"
 #include "editor/assign.h"
@@ -46,7 +47,9 @@ bool add_control(Profile& profile, const std::string& type, const std::string& p
         c.params["label"] = b.label + " " + std::to_string(same + 1);
     }
     if (is_grid(t)) c.params = {{"columns", grid_of(t.params).columns}, {"rows", grid_of(t.params).rows}};
-    c.panel = panel;
+    const auto onto = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.id == panel; });
+    if (onto != profile.controls.end() && board_of(*onto, types)) c.board = panel, c.mount = free_mount(profile, *onto, type, types);
+    else c.panel = panel;
     const auto control = make_control(t.behavior, t.params);
     Channels channels;
     control->publish(c.id, channels);
@@ -57,11 +60,14 @@ bool add_control(Profile& profile, const std::string& type, const std::string& p
 
 void copy_control(Profile& profile, int which, const Cockpit& cockpit) {
     const Placement source = profile.controls[static_cast<size_t>(which)];
+    const auto source_board = board_of(source, cockpit.types());
     const bool panel = is_grid(cockpit.types().at(source.type));
     const auto copy = [&](size_t n, const std::string& onto, Slot slot, const Pose& pose) {
         Placement c = profile.controls[n];
         c.id = unique_id(profile, c.type);
-        c.panel = onto;
+        const bool on_panel = !c.panel.empty();
+        c.panel = on_panel ? onto : "";
+        c.board = on_panel || onto.empty() ? "" : onto;
         c.slot = slot;
         c.pose = pose;
         Channels channels;
@@ -72,12 +78,35 @@ void copy_control(Profile& profile, int which, const Cockpit& cockpit) {
     };
     const size_t before = profile.controls.size();
     Pose beside = source.pose;
-    if (panel) beside = source.pose * translation({2 * grid_of(source.params).half_x() * grid_of(source.params).scale + 0.02f, 0, 0});
+    if (source_board) beside = source.pose * translation({source_board->width + 0.05f, 0, 0});
+    else if (panel) beside = source.pose * translation({2 * grid_of(source.params).half_x() * grid_of(source.params).scale + 0.02f, 0, 0});
     else beside.p.x += 0.07f;
-    const std::string id = copy(static_cast<size_t>(which), source.panel, {}, beside);  // on a panel: into the next free cell
-    if (panel)
+    const std::string id = copy(static_cast<size_t>(which), source.panel.empty() ? source.board : source.panel, {}, beside);  // on a panel: into the next free cell
+    if (!source.board.empty()) {
+        const auto on = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.id == source.board; });
+        if (source_board) profile.controls.back().mount = free_mount(profile, *on, source.type, cockpit.types());
+        else profile.controls.back().mount.x += 0.07f;
+    }
+    const std::function<void(const std::string&, const std::string&)> fill = [&](const std::string& from, const std::string& to) {
         for (size_t n = 0; n < before; ++n)
-            if (profile.controls[n].panel == source.id) copy(n, id, profile.controls[n].slot, {});
+            if (const Placement c = profile.controls[n]; c.panel == from || c.board == from) fill(c.id, copy(n, to, c.slot, {}));
+    };
+    fill(source.id, id);
+}
+
+int gather(Profile& profile, int which, const ControlTypes& types) {
+    constexpr float kNear = 0.12f;
+    const Placement on = profile.controls[static_cast<size_t>(which)];
+    const Board board = *board_of(on, types);
+    int n = 0;
+    for (Placement& c : profile.controls) {
+        const ControlType& type = types.at(c.type);
+        if (!c.panel.empty() || !c.board.empty() || is_board(type)) continue;
+        const Pose there = inverse(on.pose) * c.pose;
+        const Vec3 foot = foot_of(c, type);
+        if (const auto mount = place_on(board, there, foot, kNear)) c.board = on.id, c.mount = rounded(*mount), ++n;
+    }
+    return n;
 }
 
 const std::string& family_of(const std::string& type, const ControlTypes& types) {
@@ -104,6 +133,7 @@ void put_model(Placement& c, const std::string& type, const ControlTypes& types)
     Pose fresh = usual_place(types.at(type));
     fresh.p.x = c.pose.p.x;
     const bool untouched = std::fabs(c.pose.p.y - was.p.y) < 1e-4f && std::fabs(c.pose.p.z - was.p.z) < 1e-4f;
+    if (!c.board.empty()) return void(c.type = type);  // it stays where it stands
     c.pose = untouched ? fresh : c.pose * translation(grip(c.type) - grip(type));
     c.type = type;
 }

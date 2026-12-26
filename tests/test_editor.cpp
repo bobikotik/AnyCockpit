@@ -1184,6 +1184,63 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
     CHECK_THROWS(grid_of({{"columns", 13}}));
 }
 
+TEST_CASE("a table in the menu: put on it, attach, turn, move, change the edge, take off, delete") {
+    Rig r;
+    const auto select = [&](const std::string& id) {
+        for (size_t n = 0; n < r.cockpit->instances().size(); ++n)
+            if (r.cockpit->instances()[n].id == id) r.cockpit->select(static_cast<int>(n));
+        r.editor->show(3);
+        r.step();
+    };
+    r.tap("Add a control");
+    r.scroll_down();
+    r.tap("Table");
+    CHECK_FALSE(r.shows("Bind its actions yourself"));
+    r.tap("Attach");
+    CHECK(r.control("stick").board == "table");
+    CHECK(r.control("throttle").board == "table");
+    r.step(400);  // the message is gone
+    r.tap("Put on it");
+    CHECK(r.shows("Put on Table table"));
+    r.tap("Button");
+    const std::string button = r.editor->profile().controls.back().id;
+    CHECK(r.control(button).board == "table");
+    r.scroll_down();
+    r.tap("Angled plate");
+    CHECK(r.control("plate").mount.edge == Edge::Far);
+
+    select("plate");
+    r.tap("Edge: far");
+    CHECK(r.control("plate").mount.edge == Edge::Right);
+    CHECK(r.shows("Edge: right"));
+    r.tap("Properties");
+    CHECK(r.shows("Angle, °"));
+    select(button);
+    const Mount was = r.control(button).mount;
+    r.tap("Turn by 45°");
+    CHECK(r.control(button).mount.turn == Approx(45));
+    r.tap_pad(r.editor->menu().pad_of("+"));
+    CHECK(r.control(button).mount.x == Approx(was.x + 0.01f));
+    r.tap("What it is on");
+    CHECK(r.cockpit->instances()[r.cockpit->selected()].id == "table");
+    r.tap("Properties");
+    CHECK_FALSE(r.shows("Angle, °"));
+    r.editor->show(1);
+    r.step();
+    CHECK(r.shows("Table table"));
+
+    select(button);
+    const Vec3 at = r.control(button).pose.p;
+    r.tap("Take off");
+    CHECK(r.control(button).board.empty());
+    CHECK(r.control(button).pose.p.y == Approx(at.y + 0.08f));
+    select("table");
+    const Vec3 stick = r.control("stick").pose.p;
+    r.tap("Delete");
+    CHECK(r.control("stick").board.empty());
+    CHECK(length(r.control("stick").pose.p - stick) < 1e-4f);
+}
+
 TEST_CASE("ten marks of a rotary switch have names, an order and buttons of their own") {
     CHECK(channel_name("dial.pos_10") == "Mark 10");
     CHECK(channel_name("dial.press_10") == "Press at mark 10");
@@ -1251,7 +1308,7 @@ TEST_CASE("every control goes on a panel, stands on it and stays within its cell
     const auto types = load_control_types(kRoot / "assets/controls");
     const nlohmann::json none = nlohmann::json::object();
     for (const auto& [id, type] : types) {
-        if (is_grid(type)) continue;
+        if (is_grid(type) || is_board(type)) continue;
         CAPTURE(id);
         Profile p;
         p.controls = {{"g", "grid_panel", translation({0.1f, -0.4f, -0.5f}), {{"columns", 12}, {"rows", 8}}}, {"b", "button_round", {}, none, "g", {0, 0}}, {"c", id, {}, none, "g"}};

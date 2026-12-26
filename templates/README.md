@@ -42,6 +42,7 @@ Everything needed to make a profile without a headset and without reading the co
 |---|---|---|
 | Sees joysticks and lets you bind them | `blank/vjoy.json` | more axes and buttons, the throttle is absolute |
 | Only a gamepad | `blank/xbox.json` | nothing to set up in the game |
+| The same, on a table with consoles | `table.json` | everything is moved as one |
 | Driving simulator | `car.json`, `car-xbox.json` | steering wheel and gear shifter |
 | Helicopters | `helicopter.json` | collective and a cyclic that stays where it is let go |
 
@@ -106,6 +107,7 @@ Places tried in the headset are in the templates:
 | Panel in the centre | `[0.03, -0.43, -0.415]` | `[-5, 55, 0]` |
 
 - Put buttons, and any other control that belongs with them, on a `grid_panel`, `"panel": "id of the panel", "slot": [column, row]`: `[0, 0]` is the far left cell, and the `position` of the control does not matter then. A cell is 5 × 6.2 cm. Larger controls take several cells, the slot is their far left one; `REFERENCE.md` gives the sizes.
+- To keep things together, put them on a `table`: `"board": "table", "place": [right, back, turn]` in metres from the middle of its surface and degrees; `position` does not matter then. A `plate` with `"edge": "far"` (or `left`, `right`, `near`) and `"angle_deg": 45` is joined to the edge and makes a console that looks at the pilot; a `grid_panel` stands on it with `"board"` as well. `table.json` is an example.
 - Do not go further than 60 cm from the shoulders. Between handles held by hand leave at least 16 cm. Do not cover the sight and the instruments: looking straight ahead is height 0.
 - Make a panel for every group: weapons, targets, systems, radio, ship. `"params": {"label": "RADIO"}` writes its name on the bar of the panel. What is used in a fight goes near the throttle and in front, the rest to the side.
 - Colours: red for danger, yellow for menus, green for systems, blue for the ship. Labels of up to 5–6 capitals.
