@@ -44,6 +44,7 @@ public:
         ControlType type;
         nlohmann::json params;  // Placement::params
         Pose pose;  // relative to the seat
+        std::optional<Pose> seat;  // its own one, see Follow::seat
         int panel = -1;  // index of the panel it is fixed to
         Slot slot;
         int on = -1;  // index of the panel it stands on without a cell
@@ -102,7 +103,14 @@ public:
     void release_all();
 
     const std::vector<Instance>& instances() const { return instances_; }
-    Pose world(const Instance& i) const { return i.whole == 1 ? seat_ * i.pose : seat_ * i.pose * scaled(i.whole); }
+    Pose world(const Instance& i) const { 
+        const Pose at = i.seat.value_or(seat_) * i.pose;
+        return i.whole == 1 ? at : at * scaled(i.whole);
+    }
+    const Pose& seat() const { return seat_; }
+    int pressing_menu() const;  // the hand, or -1
+    // Where the control would have to be, relative to the seat, for its handle to lie in this hand as it is held now. nullopt: the hand is not seen.
+    std::optional<Pose> into_hand(int instance, int hand) const;
     int depth(int instance) const;  // how many panels it stands on, one on the other
     int pinched_by(int hand) const { return hands_[hand].pinching; }  // the same for the lever of a switch
     int held_by(int hand) const { return hands_[hand].holding; }  // index into instances(), -1 if none
@@ -130,6 +138,8 @@ private:
         int pinching = -1;     // the instance whose lever the trigger holds
         Vec3 pinch_tip;        // the fingertip then, relative to the palm: pulling the trigger must not move the lever
         Vec3 pinch_from;       // the same in the space of the control
+        bool resting = false;  // on a real joystick: whatever the fingers do there, they do to that
+        std::optional<Pose> palm;  // in this frame
         int moving = -1;       // in editing mode
         Pose grabbed;          // the moving control relative to the palm
         float hide_for = 0;  // seconds
@@ -141,6 +151,8 @@ private:
     int nearest(Vec3 palm, int hand) const;
     HandState local(const Instance& i, int hand, const HandState& world_state) const;
     void release(int hand);
+    void settle(Instance& i) const;
+    bool on_real(int hand, Vec3 palm) const;
     bool driving() const;  // a hand is on a control of a car
     void pass_pedals(const std::array<HandFrame, 2>& frames);
     void unpress(int hand);

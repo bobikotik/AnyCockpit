@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "core/math.h"
+
 namespace anycockpit {
 
 // One of them now, as Windows gives it.
@@ -34,8 +36,10 @@ nlohmann::json to_json(const Source& source);
 // "follows" in the params of a control: what of it follows what. The keys are those of IControl::followers().
 struct Follow {
     std::map<std::string, Source> sources;
+    std::optional<Pose> seat;  // the pose of the control is relative to this one, in the room, instead of the present one: the real joystick stands still
     float travel = 1;  // share of the way of a lever, if the real one goes less far
 };
+nlohmann::json seat_to_json(const Pose& seat);
 Follow follow_from(const nlohmann::json& params);  // throws std::runtime_error
 
 const RealDevice* find_device(const std::vector<RealDevice>& devices, const Source& source);  // nullptr: not connected

@@ -10,6 +10,7 @@ A virtual cockpit on top of any SteamVR game: joystick, throttle, steering wheel
 - **Everything is set up in the headset**: arrange, bind, tune the sensitivity, save a profile for each game.
 - **Two styles**: a hologram in any colour, or solid controls of steel, aluminium, carbon, wood and brass and other materials. Any transparency, up to invisible.
 - **A watch** on the wrist, if you like: the time and how long you have been flying.
+- **Beside a real HOTAS**: the virtual handles [follow the real ones](docs/MANUAL.md#with-a-real-joystick-or-throttle), your hands work the switches. New, not tried in a headset yet.
 - **Vibration and clicks**: your hand feels the stops, the detents and every press.
 - **Leaves the game alone**: nothing is injected into it.
 - **English and Russian** interface; another language takes one file.

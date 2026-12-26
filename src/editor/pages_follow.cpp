@@ -68,7 +68,8 @@ void Editor::follow_page() {
         };
         add_stepper(menu_, text - 1, tr("Travel, %"), number(std::round(i.follow.travel * 100)), by(-0.05f), by(0.05f));
     }
-    menu_.text(text, 0, 12, lost.empty() ? tr("The game gets the real one; this one only shows it") : tr("Not connected: {}", lost));
+    menu_.text(text, 0, 12, lost.empty() ? tr("Lay one hand on the real one, press with the other") : tr("Not connected: {}", lost));
+    menu_.button(last, 0, 6, tr("Put it into my hand"), [this] { put_into_hand(); });
     menu_.button(last, 6, 12, tr("Do not follow"), [this] {
         change([&](Profile& q) { q.controls[cockpit_.selected()].params.erase("follows"); });
     });
@@ -85,6 +86,18 @@ void Editor::set_source(const std::string& follower, const Source* source) {
         if (follow_from(params).sources.empty()) params.erase("follows");
     });
     follower_.clear(), search_.reset();
+}
+
+void Editor::put_into_hand() {
+    const int n = cockpit_.selected(), pressing = cockpit_.pressing_menu();
+    const auto pose = pressing < 0 ? std::nullopt : cockpit_.into_hand(n, 1 - pressing);
+    if (!pose) return say(tr("The other hand is not seen"));
+    change([&](Profile& q) {
+        Placement& c = q.controls[n];
+        c.pose = *pose;
+        c.panel.clear(), c.board.clear(), c.mount = {};  // the real one does not stand there
+        c.params["follows"]["seat"] = seat_to_json(cockpit_.seat());
+    });
 }
 
 void Editor::search() {

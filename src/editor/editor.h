@@ -121,6 +121,7 @@ private:
     void marks_page();
     void follow_page();
     void set_source(const std::string& follower, const Source* source);  // nullptr: none
+    void put_into_hand();  // the control, so that it lies where the real one is
     void search();  // while the player moves the real one
     void dress_page();  // of the selected control
     // The hologram and the materials. `pick` changes the cover that is shown as `now`; nullptr: none of them is.

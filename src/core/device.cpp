@@ -4,6 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "core/feel.h"
+
 namespace anycockpit {
 
 using nlohmann::json;
@@ -25,6 +27,11 @@ json to_json(const Source& s) {
     return j;
 }
 
+json seat_to_json(const Pose& seat) {
+    const auto rounded = [](float v) { return std::round(v * 1e4) / 1e4; };
+    return {rounded(seat.p.x), rounded(seat.p.y), rounded(seat.p.z), rounded(-attitude(seat).heading)};
+}
+
 Follow follow_from(const json& params) {
     Follow f;
     if (!params.contains("follows")) return f;
@@ -32,6 +39,11 @@ Follow follow_from(const json& params) {
         if (key == "travel") {
             f.travel = j.get<float>();
             if (!(f.travel >= 0.1f && f.travel <= 1)) throw std::runtime_error("follows: travel must be 0.1..1");
+            continue;
+        }
+        if (key == "seat") {
+            f.seat = rotation({0, 1, 0}, j.at(3).get<float>());
+            f.seat->p = {j.at(0).get<float>(), j.at(1).get<float>(), j.at(2).get<float>()};
             continue;
         }
         Source s{j.at("device").get<std::string>(), j.value("id", "")};

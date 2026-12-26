@@ -220,3 +220,60 @@ TEST_CASE("the check knows controls that follow") {
     CHECK(says("its bindings are not used"));
     CHECK(!says("unknown field"));
 }
+
+TEST_CASE("the handle is put into the hand and stays with the real joystick") {
+    Rig r;
+    r.open("stick");
+    r.tap("Roll: -");
+    r.move(0, 0, 1);
+    r.in.devices[0].axes[0] = 0;
+    r.step();
+
+    const Pose real = translation({0.3f, -0.4f, -0.5f});  // the palm on it
+    r.in.hands[1].state.palm = real;
+    r.in.hands[1].fingertip = real.p;
+    r.tap("Put it into my hand", 0);
+    const auto palm = [&] { return r.cockpit->world(r.at("stick")).apply(r.at("stick").control->hand_anchor(1).p); };
+    CHECK(length(palm() - real.p) < 0.001f);
+
+    // Whatever this hand does, it does to the real one.
+    r.in.hands[1].grip = r.in.hands[1].state.trigger = 1;
+    r.step(3);
+    CHECK(r.cockpit->held_by(1) < 0);
+    CHECK(r.cockpit->pointer(1).instance < 0);
+    CHECK(r.cockpit->hidden_from_game(1));
+
+    // It stays when the cockpit is moved, and the rest goes.
+    const auto throttle = [&] { return r.cockpit->world(r.at("throttle")).p; };
+    const Vec3 before = throttle();
+    r.cockpit->seat(translation({0.1f, 0.05f, 0}));
+    CHECK(length(palm() - real.p) < 0.001f);
+    CHECK(length(throttle() - before) > 0.1f);
+
+    // Moved by hand it stays where it is put.
+    r.away(1);
+    r.step(30);
+    r.cockpit->set_editing(true);
+    r.in.hands[1].state.palm = translation(r.cockpit->world(r.at("stick")).apply(r.at("stick").type.center));
+    r.step();
+    r.in.hands[1].grip = 1;
+    r.step();
+    r.in.hands[1].state.palm.p.y += 0.033f;
+    r.step();
+    r.in.hands[1].grip = 0;
+    r.step(2);
+    CHECK(palm().y == Approx(real.p.y + 0.033f).epsilon(0.01));
+    r.cockpit->set_editing(false);
+    r.cockpit->seat({});
+    CHECK(palm().y == Approx(real.p.y + 0.033f).epsilon(0.01));
+
+    // Saved and loaded.
+    const Profile again = parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true), r.cockpit->types());
+    Cockpit other(again, r.cockpit->types());
+    other.seat(translation({-0.2f, 0, 0.1f}));
+    CHECK(length(other.world(other.instances()[r.index("stick")]).apply(r.at("stick").control->hand_anchor(1).p) - palm()) < 0.001f);
+
+    // The room has jumped: it goes with the others.
+    r.cockpit->seat(translation({3, 0, 0}));
+    CHECK(palm().x > 3);
+}

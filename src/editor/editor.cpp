@@ -221,6 +221,7 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
             Placement& c = p.controls[moved];
             c.pose = pose, c.panel = panel, c.slot = slot;
             c.board = board, c.mount = board.empty() ? Mount{} : mount;
+            if (i.follow.seat) c.params["follows"]["seat"] = seat_to_json(cockpit_.seat());
         });
         // Taking hold of a control opens its page, unless the player is somewhere deeper in the menu.
         if (page_ <= Page::Add) go(Page::Control);

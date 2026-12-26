@@ -53,6 +53,10 @@ Not tried in a headset yet. You fly with a real HOTAS and use the cockpit for ev
 2. Choose a line, "Roll" for example, and do what the menu asks: lean the real stick to the right. Its axis and direction are found by themselves. The buttons on the handle light up with the real ones.
 3. If a real throttle goes less far, shorten the "Travel" on the same page. The angles of a joystick are in "Properties".
 
+4. Lay one hand on the real handle and press "Put it into my hand" with the other. The virtual handle comes into the palm. Correct height, tilt and rotation on the page of the control or with "Arrange controls". From then on it stays there: "Put the cockpit in front of me" moves only the rest. If the room itself has shifted, after a restart of the headset for example, put it into the hand again.
+
+A hand on the real handle works nothing in the cockpit: no fist, pinch or ray, and the game does not get them either. Take it away by a palm's width and it works switches again. While you arrange controls this does not hold, so keep the hand off the handle then.
+
 The game gets the real joystick directly, as without AnyCockpit. The control that follows sends nothing, no hand takes it, and its own bindings rest until you press "Do not follow". vJoy and the Xbox gamepad of AnyCockpit cannot be followed. `AnyCockpit-cli.exe --joysticks` names what is connected.
 
 ### All controls

@@ -16,6 +16,8 @@ constexpr float kBarReach = 0.06f;   // metres from the palm to the bar of the m
 constexpr float kHideAfter = 0.3f;  // buttons still down when a control is let go must not reach the game
 constexpr float kPedalFree = 0.05f;
 constexpr float kFullSink = 1;  // metres, i.e. to the end of any travel
+constexpr float kRests = 0.07f, kLeaves = 0.10f;  // metres from the palm to the handle of a real joystick
+constexpr float kMovedRoom = 0.5f, kTurnedRoom = 0.87f;  // metres; the cosine of 30 degrees
 constexpr float kSpot = 0.024f, kCellReach = 0.065f;  // the second is more than the way to a neighbouring cell
 constexpr float kOnBoard = 0.05f, kAtEdge = 0.07f;  // metres to the surface and to the edge of a board
 constexpr float kRayLength = 1.5f;
@@ -95,6 +97,7 @@ void Cockpit::apply(const Profile& profile) {
         fresh[n].slot = p.slot;
     }
     instances_ = std::move(fresh);
+    for (Instance& i : instances_) settle(i);
     hide_both_ = profile.hide_both_controllers;
     selected_ = moved_ = used_ = -1;
     for (size_t n = 0; n < instances_.size(); ++n)
@@ -307,7 +310,7 @@ void Cockpit::edit(int hand, const HandFrame& f, bool squeezed) {
         const Slot slot = i.slot;
         const int on = i.on;
         const Edge edge = i.mount.edge;
-        i.pose = snap_ ? snapped(wanted) : wanted;
+        i.pose = snap_ && !i.follows() ? snapped(wanted) : wanted;
         drop_into_cell(h.moving, wanted);
         drop_on_board(h.moving, wanted);
         if (i.on >= 0 && (i.on != on || i.mount.edge != edge)) h.haptic = strongest(h.haptic, haptic::kPress);
@@ -321,6 +324,7 @@ void Cockpit::edit(int hand, const HandFrame& f, bool squeezed) {
     if (squeezed && target >= 0 && hands_[1 - hand].moving != target) {
         unpress(hand);
         h.moving = selected_ = target;
+        if (Instance& i = instances_[target]; i.seat) i.pose = inverse(seat_) * *i.seat * i.pose, i.seat.reset();  // the editor gives it a new one
         h.grabbed = inverse(f.state.palm) * rigid(world(instances_[target]));
         h.haptic = haptic::kGrab;
         return;
@@ -337,6 +341,37 @@ void Cockpit::edit(int hand, const HandFrame& f, bool squeezed) {
 void Cockpit::seat(const Pose& head) {
     seat_ = rotation({0, 1, 0}, -attitude(head).heading);
     seat_.p = head.p;
+    for (Instance& i : instances_) settle(i);
+}
+
+// A real joystick stays where it is when the cockpit is put in front of the player. But after a jump of the whole room its place
+// says nothing any more, then it goes with the others until it is put into the hand again.
+void Cockpit::settle(Instance& i) const {
+    i.seat.reset();
+    if (!i.follows() || !i.follow.seat || i.panel >= 0 || i.on >= 0) return;
+    const Pose& own = *i.follow.seat;
+    if (length(own.p - seat_.p) < kMovedRoom && dot(own.rotate({0, 0, -1}), seat_.rotate({0, 0, -1})) > kTurnedRoom) i.seat = own;
+}
+
+bool Cockpit::on_real(int hand, Vec3 palm) const {
+    const float reach = hands_[hand].resting ? kLeaves : kRests;
+    return std::any_of(instances_.begin(), instances_.end(), [&](const Instance& i) {
+        return i.follows() && length(world(i).apply(i.control->hand_anchor(hand).p) - palm) < reach;
+    });
+}
+
+int Cockpit::pressing_menu() const {
+    for (int n = 0; n < 2; ++n)
+        if (hands_[n].pointer.pressed && hands_[n].pointer.instance == kMenu) return n;
+    return -1;
+}
+
+std::optional<Pose> Cockpit::into_hand(int n, int hand) const {
+    if (hand < 0 || !hands_[hand].palm) return std::nullopt;
+    const Instance& i = instances_[static_cast<size_t>(n)];
+    Pose at = rigid(world(i));
+    at.p = at.p + hands_[hand].palm->p - world(i).apply(i.control->hand_anchor(hand).p);
+    return inverse(seat_) * at;
 }
 
 HandState Cockpit::local(const Instance& i, int hand, const HandState& s) const {
@@ -386,7 +421,7 @@ void Cockpit::pass_pedals(const std::array<HandFrame, 2>& frames) {
         if (!f.valid && h.holding >= 0) continue;  // a short dropout
         const float pull = f.valid ? std::clamp(f.state.trigger, 0.0f, 1.0f) : 0.0f;
         const bool other = h.holding >= 0 && !instances_[h.holding].control->drives();  // its trigger belongs to that control
-        if (!on || other) h.pedal = false;
+        if (!on || other || h.resting) h.pedal = false;
         else if (pull < kPedalFree) h.pedal = true;
         h.pull = h.pedal ? pull : 0;
     }
@@ -579,16 +614,24 @@ void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
         Hand& h = hands_[n];
         const HandFrame& f = frames[n];
         h.near_control = false;
+        h.palm = f.valid ? std::optional(f.state.palm) : std::nullopt;
         if (!f.valid && h.holding >= 0 && (h.lost_for += dt) < (f.bare ? kBareLostTolerance : kLostTolerance)) continue;  // keep the last position
         h.lost_for = 0;
 
         const bool was = h.latch.held(), held = h.latch.update(f.valid, f.grip);
         if (!held) release(n);
+        h.resting = f.valid && !editing_ && h.holding < 0 && h.pinching < 0 && !h.pointer.pressed && carrying_ != n && on_real(n, f.state.palm.p);
         if (!f.valid) {
             unpress(n);
             h.had_tip = false;
             if (carrying_ == n) carrying_ = -1;
             if (h.moving >= 0) moved_ = std::exchange(h.moving, -1);
+            continue;
+        }
+        if (h.resting) {
+            unpress(n);
+            h.had_tip = false;
+            h.trigger = h.near_control = true;  // the fingers mean nothing to the game either, nor the bent index finger on leaving
             continue;
         }
         if (carry_menu(n, f, held && !was)) continue;
@@ -622,7 +665,7 @@ void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
     }
     if (menu_open())
         for (int n = 0; n < 2; ++n) {
-            if (!frames[n].valid || hands_[n].holding >= 0 || hands_[n].moving >= 0) continue;
+            if (!frames[n].valid || hands_[n].holding >= 0 || hands_[n].moving >= 0 || hands_[n].resting) continue;
             menu_->scroll(n, frames[n].state.stick_y, dt);
             hands_[n].haptic = strongest(hands_[n].haptic, menu_->take_haptic(n));
         }

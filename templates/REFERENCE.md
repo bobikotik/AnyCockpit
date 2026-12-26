@@ -647,7 +647,7 @@ A joystick, throttle or collective of the cockpit can repeat a real one. Then th
 "follows": {"x": {"device": "Name in Windows", "axis": "X"}, "y": {"device": "Name in Windows", "axis": "Y", "invert": true}, "trigger": {"device": "Name in Windows", "button": 1}}
 ```
 
-Axes: `X` `Y` `Z` `RX` `RY` `RZ` `SL0` `SL1`, buttons from 1. `id` is written by the menu and tells two devices of one name apart. `"travel": 0.6` beside them: the real lever goes 60 % of the way of this one. `AnyCockpit-cli.exe --joysticks` names the connected ones.
+Axes: `X` `Y` `Z` `RX` `RY` `RZ` `SL0` `SL1`, buttons from 1. `id` is written by the menu and tells two devices of one name apart. `"travel": 0.6` beside them: the real lever goes 60 % of the way of this one. `seat` is written by "Put it into my hand": the place of the player's head then, so that the control stays with the real one when the cockpit is moved. `AnyCockpit-cli.exe --joysticks` names the connected ones.
 
 ## Targets (`target`)
 
