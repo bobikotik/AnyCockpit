@@ -97,7 +97,7 @@ Profile `helicopter`: the collective at the left hip and a floor joystick as the
 Not tried in a headset yet. For light aircraft and airliners: profile `yoke` (with a throttle on the right and a panel with flaps, trim and gear), or "Add a control" → "Yoke". Each hand takes its own grip, one hand is enough.
 
 - **Turn** it for the roll, 90° to a side normally. **Pull and push** it along its shaft for the pitch, 7 cm each way. The tilt of the wrists does not matter. The hands are fast to the grips: straight hands where you took it are always the middle.
-- **Triggers** are buttons, or the rudder: "Properties" → "Triggers" → "rudder" makes the right one the right pedal and the left one the left pedal, smoothly. The profile `yoke` has it so. This is for those without real pedals.
+- **Yaw without pedals** is on the triggers: the right one is the right pedal, the left one the left pedal, smoothly. The profile `yoke` has it so. On a yoke that you add from the menu the triggers are buttons at first: turn it on with "Properties" → "Triggers" → "rudder", then bind the rudder on the page "Bindings".
 - **Properties**: the way from stop to stop, how far it is pulled and pushed, return to the centre, thumbsticks.
 - Channels: `x`, `y`, `rudder`; the buttons of the hands are separate: `yoke.left.lower`, `yoke.right.lower` and so on. In the game bind roll and pitch to X and Y, the throttle to Z, the rudder to RZ.
 - It can also [follow a real yoke](#with-a-real-joystick-or-throttle).
@@ -289,7 +289,7 @@ Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 
 
 Your profiles are in the folder `profiles`. At the first start it is filled with the ready ones from `templates`; later only new ones are added. To get an original profile back, copy its `.json` from `templates` to `profiles`.
 
-Ready sets: `hotas` (joystick and throttle), `table` (the same on a table with angled consoles), `hosas` (two joysticks: the right one is the first vJoy device, the left one the second), `xbox` (gamepad: the middle of the throttle is neutral, forward is the right trigger, back the left one), `helicopter` (collective and cyclic), `yoke` (yoke, throttle, flaps, trim), `car` and `car-xbox` (steering wheel and gear shifter, for driving simulators and for games with a gamepad). On the tab "Profile" you can also start with an empty one.
+Ready sets: `hotas` (joystick and throttle), `table` (the same on a table with angled consoles), `hosas` (two joysticks: the right one is the first vJoy device, the left one the second), `xbox` (gamepad: the middle of the throttle is neutral, forward is the right trigger, back the left one), `helicopter` (collective and cyclic), `yoke` (yoke, throttle, flaps, trim), `car` and `car-xbox` (steering wheel, gear shifter, handbrake, for driving simulators and for games with a gamepad). On the tab "Profile" you can also start with an empty one.
 
 While a game is running, "Copy for …" saves the current set under its name, and "Keep for …" ties the open profile to it. From then on it loads by itself as soon as AnyCockpit sees that game, unless there are unsaved changes. AnyCockpit itself is only started by hand.
 
