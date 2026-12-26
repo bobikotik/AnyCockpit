@@ -38,6 +38,7 @@ struct ScenePanel {
     int layer = 0;     // SteamVR draws a lower one first, see core/order.h
     int hand = -1;     // attached to this controller: follows it without lag
     std::vector<Item> items;
+    std::vector<Item> hiding;  // of pictures that are drawn first: SteamVR would lay this one over them also where they are nearer
     bool live = false;  // changes in ways that the items do not show, like the fingers of a hand
 };
 

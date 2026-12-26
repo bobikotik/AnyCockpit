@@ -30,12 +30,16 @@ int against(const Seen::Flat& panel, const Seen::Flat& o, Vec3 eye) {
 }
 int against(const Seen& panel, const Seen& o, Vec3 eye) { return !panel.flat ? 0 : o.flat ? against(*panel.flat, *o.flat, eye) : against(*panel.flat, o.center, eye); }
 
+}  // namespace
+
 bool overlap(const Seen& a, const Seen& b, Vec3 eye) {
     const Vec3 to_a = a.center - eye, to_b = b.center - eye;
     const float da = length(to_a), db = length(to_b);
     if (da <= a.radius || db <= b.radius) return true;
     return std::acos(std::clamp(dot(to_a, to_b) / (da * db), -1.0f, 1.0f)) < std::asin(a.radius / da) + std::asin(b.radius / db);
 }
+
+namespace {
 
 // > 0: b covers a. The size says how sure that is.
 int covers(const Seen& a, const Seen& b, Vec3 eye) {

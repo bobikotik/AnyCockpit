@@ -18,6 +18,7 @@ struct Seen {
     };
     std::optional<Flat> flat = {};
 };
+bool overlap(const Seen& a, const Seen& b, Vec3 eye);  // in what the eye sees
 // For every one of them its place in the order, 0 is drawn first.
 std::vector<int> drawing_order(const std::vector<Seen>& all, Vec3 eye);
 

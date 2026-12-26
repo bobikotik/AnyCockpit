@@ -16,6 +16,7 @@ namespace anycockpit {
 namespace {
 
 constexpr float kNear = 0.03f, kFar = 50.0f;
+constexpr float kBehind = 1.012f;  // what hides others is taken to be that much farther away, or it would eat what lies on it
 
 const char kShader[] = R"(
 cbuffer C : register(b0) { row_major float4x4 mvp; row_major float4x4 model; float4 color; float4 eye; float4 tint; float4 look; float4 surface; };
@@ -476,26 +477,30 @@ void Renderer::begin_target(int target, Color color) {
 
 }
 
-void Renderer::draw_eye(int eye, const PanelView& panel_view, const std::vector<Item>& items) {
+void Renderer::next_layer() { context_->ClearDepthStencilView(surfaces_[targets_[target_].surface].dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0); }
+
+void Renderer::draw_eye(int eye, const PanelView& panel_view, const std::vector<Item>& items, const std::vector<Item>& hiding) {
     const float size = static_cast<float>(surfaces_[targets_[target_].surface].size);
     const D3D11_VIEWPORT viewport{eye * size, 0, size, size, 0, 1};
     context_->RSSetViewports(1, &viewport);
-    float proj[16], view[16], view_proj[16];
+    float proj[16], view[16], view_proj[16], view_behind[16];
     projection(panel_view.fov, proj);
     to_matrix(inverse(panel_view.camera), {1, 1, 1}, view);
     multiply(proj, view, view_proj);
+    proj[11] /= kBehind;
+    multiply(proj, view, view_behind);
     context_->OMSetDepthStencilState(depth_equal_.Get(), 0);
     // A translucent model would show its own far side; laying down depth first leaves only the nearest surface.
-    // Veils come afterwards in the same two steps.
-    for (int pass = 0; pass < 4; ++pass) {
-    const bool depth_only = pass % 2 == 0;
+    // Veils come afterwards in the same two steps. What hides something in another picture comes first.
+    for (int pass = -1; pass < 4; ++pass) {
+    const bool depth_only = pass % 2 == 0 || pass < 0;
     context_->OMSetBlendState(depth_only ? no_color_.Get() : blend_.Get(), nullptr, 0xFFFFFFFF);
-    for (const Item& item : items) {
-        if ((depth_only && item.text) || item.veil != (pass >= 2)) continue;
+    for (const Item& item : pass < 0 ? hiding : items) {
+        if ((depth_only && item.text) || (pass >= 0 && item.veil != (pass >= 2))) continue;
         Constants c{};
         float model[16];
         to_matrix(item.pose, item.scale, model);
-        multiply(view_proj, model, c.mvp);
+        multiply(pass < 0 ? view_behind : view_proj, model, c.mvp);
         to_matrix(item.pose, item.scale, c.model);
         const Vec3 eye_position = panel_view.camera.p;
         c.eye[0] = eye_position.x, c.eye[1] = eye_position.y, c.eye[2] = eye_position.z, c.eye[3] = item.picture ? 2.0f : item.text ? 1.0f : 0.0f;

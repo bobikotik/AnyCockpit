@@ -107,11 +107,16 @@ public:
             if (close_up_ == 2) view.camera = translation({-0.05f, 0.87f, -0.46f}) * rotation(kY, -90);  // the right grip from the left
         }
         if (camera_) view = *camera_;
-        std::vector<Item> items;
-        for (const auto& p : panels) items.insert(items.end(), p.items.begin(), p.items.end());
+        // Picture over picture, as SteamVR does it.
+        std::vector<const ScenePanel*> order;
+        for (const auto& p : panels) order.push_back(&p);
+        std::stable_sort(order.begin(), order.end(), [](const ScenePanel* a, const ScenePanel* b) { return a->layer < b->layer; });
         renderer.begin_frame();
         renderer.begin_target(target_, {0.10f, 0.13f, 0.17f, 1});
-        renderer.draw_eye(0, view, items);
+        for (const ScenePanel* p : order) {
+            renderer.next_layer();
+            renderer.draw_eye(0, view, p->items, p->hiding);
+        }
         renderer.end_target();
         renderer.end_frame();
         if (!shot_.empty()) {

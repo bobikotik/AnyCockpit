@@ -15,6 +15,7 @@ constexpr int kMenuPanel = 900, kWristPanel = 901, kHandPanel = 1000;  // panel 
 constexpr float kHandRadius = 0.17f;
 constexpr float kRayGap = 0.012f, kRayShown = 0.045f;  // metres before the fingertip
 constexpr float kNearGlow = 0.45f, kPointedGlow = 0.7f, kGlowSeconds = 0.08f, kPinchSeconds = 0.05f;
+constexpr float kHides = 0.5f;  // opacity; what is behind a fainter thing is seen through it
 constexpr float kRevealed = 0.7f, kInvisible = 0.02f;
 constexpr const char* kBlockNode = "block";  // half extents 1
 const Color kHandColor{0.16f, 0.17f, 0.19f, 1};
@@ -308,6 +309,8 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         for (Item& item : panel.items) item.night = backlight;
         if (const int onto = i.panel >= 0 ? picture[i.panel] : -1; onto >= 0) {
             auto& items = panels[onto].items;
+            // A stick reaches farther than a small panel; what is outside of the picture is not seen.
+            panels[onto].radius = std::max(panels[onto].radius, length(panel.center - panels[onto].center) + panel.radius);
             items.insert(items.end(), panel.items.begin(), panel.items.end());
             continue;
         }
@@ -370,7 +373,17 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
     std::vector<Seen> seen;
     for (size_t k = 0; k < panels.size(); ++k) seen.push_back({flat[k] ? flat[k]->pose.p : panels[k].center, panels[k].radius, flat[k]});
     const std::vector<int> layers = drawing_order(seen, vr.head().p);
-    for (size_t k = 0; k < panels.size(); ++k) panels[k].layer = layers[k];
+    const Vec3 eye = vr.head().p;
+    for (size_t k = 0; k < panels.size(); ++k) {
+        panels[k].layer = layers[k];
+        if (panels[k].id >= kMenuPanel) continue;  // hands and the menu are always seen as a whole
+        for (size_t o = 0; o < panels.size(); ++o) {
+            const bool behind = length(seen[o].center - eye) - seen[o].radius >= length(seen[k].center - eye) + seen[k].radius;
+            if (panels[o].id >= kMenuPanel || layers[o] >= layers[k] || behind || !overlap(seen[o], seen[k], eye)) continue;
+            for (const Item& item : panels[o].items)
+                if (!item.text && item.opacity >= kHides) panels[k].hiding.push_back(item);
+        }
+    }
     return panels;
 }
 

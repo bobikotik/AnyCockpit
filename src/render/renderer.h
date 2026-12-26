@@ -62,7 +62,9 @@ public:
 
     void begin_frame();
     void begin_target(int target, Color clear = {0, 0, 0, 0});
-    void draw_eye(int eye, const PanelView& view, const std::vector<Item>& items);
+    // `hiding` is not seen, but what is behind it is left out, see ScenePanel::hiding.
+    void draw_eye(int eye, const PanelView& view, const std::vector<Item>& items, const std::vector<Item>& hiding = {});
+    void next_layer();  // what is drawn from now on lies over the rest, however near that is
     void end_target();
     void end_frame();  // flushes; the textures may then be handed to SteamVR
 

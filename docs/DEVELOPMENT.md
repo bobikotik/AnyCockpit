@@ -20,7 +20,7 @@ Hand → control (`IControl`) → named channels → bindings of the profile →
 - **A new behaviour**: a class `IControl` and beside it its `Behavior`: settings, group in the menu, lines for the reference; then a line in `src\controls\factory.cpp`.
 - **A new output**: a class `IOutput` and a line in `make_outputs()`.
 
-Every control is drawn on its own stereo panel (`src\core\panel.h`), which SteamVR holds in its place in the world. The picture is drawn again only when the control has changed or when it would be off by more than a pixel because the head has moved (`src\vr\picture.h`); what is out of view is not drawn. Common projection overlays did not work out: SteamVR compensates them for the turning of the head but not for its shifting. The model of the hands is taken from the installed SteamVR.
+Every control is drawn on its own stereo panel (`src\core\panel.h`), which SteamVR holds in its place in the world. The picture is drawn again only when the control has changed or when it would be off by more than a pixel because the head has moved (`src\vr\picture.h`); what is out of view is not drawn. SteamVR lays whole pictures over each other, in the order of `src\core\order.h`; where one that comes later is behind an earlier one, it is left out (`ScenePanel::hiding`). `--picture` puts them together in the same way. Common projection overlays did not work out: SteamVR compensates them for the turning of the head but not for its shifting. The model of the hands is taken from the installed SteamVR.
 
 ### A profile for a new game
 
