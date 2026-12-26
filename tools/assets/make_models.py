@@ -593,6 +593,24 @@ def handlebar_sport():
     write_handlebar("handlebar_sport", control, base, top + dash + arm + mirrored(arm), held, lever)
 
 
+def yoke():
+    """A shaft out of a box, and on it a hub with a horn for each hand: they go out low and rise into the lower ends of the grips."""
+    control = read_control("yoke_basic")
+    end = spots(control, 1, [(0, 0, .149), (0, 0, .160)])  # of the right grip, and on past it
+    horn = [(pipe(curve([(.030, -.020, -.040), (.075, -.050, -.036), (.118, -.0830, end[1][2] - .008), (end[1][0] - .006, end[1][1] - .006, end[1][2] - .001), end[0]]),
+                  [.0135] * 18 + [.0125] * 6 + [.0120]), METAL)]
+    stay = [(pipe(curve([(.040, .012, -.040), (.075, .006, -.038), (.098, -.022, -.034), (.112, -.075, -.024)]), .0075), METAL)]
+    hub = [(loft([(-.066, .040, .036, 0, 0), (-.056, .056, .046, 0, 0), (-.030, .056, .046, 0, 0), (-.022, .048, .038, 0, 0)], axis="z", cut=.45), BODY),
+           (loft([(-.0222, .030, .022, 0, 0), (-.0208, .030, .022, 0, 0)], axis="z", cut=.3), LIGHT), (loft([(-.0220, .028, .020, 0, 0), (-.0200, .028, .020, 0, 0)], axis="z", cut=.3), RUBBER),
+           (slab(.0455, .0475, .0028, .012, 0, -.043, cut=.5), LIGHT),  # shows how far it is turned
+           (loft([(-.330, .0150, .0150, 0, 0), (-.060, .0150, .0150, 0, 0)], axis="z"), METAL), (loft([(-.074, .024, .024, 0, 0), (-.064, .024, .024, 0, 0)], axis="z"), RUBBER)]
+    base = [(loft([(-.345, .058, .046, 0, 0), (-.335, .066, .054, 0, 0), (-.165, .066, .054, 0, 0), (-.155, .058, .046, 0, 0)], axis="z", cut=.35), BODY),
+            (loft([(-.1552, .031, .031, 0, 0), (-.1525, .029, .029, 0, 0)], axis="z"), LIGHT), (loft([(-.1550, .027, .027, 0, 0), (-.1505, .023, .023, 0, 0)], axis="z"), RUBBER),
+            (loft([(-.166, .060, .075, 0, -.245), (-.156, .054, .069, 0, -.245), (-.150, .034, .052, 0, -.245), (-.050, .034, .052, 0, -.245)], cut=.35), METAL)]
+    parts = hub + horn + stay + mirrored(horn + stay) + seated(grip(), control["head"], 1) + seated(grip(), control["head"], -1)
+    write("yoke_basic", set_up({"base": base, "yoke": parts, **two_heads(control["head"])}, control, 0))
+
+
 def shifter():
     control = read_control("shifter_basic")
     top, y, r = control["plate_height"], control["grip"]["center"][1], .023
@@ -673,7 +691,7 @@ def grid():
         write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
-MAKERS = [stick, stick_center, throttle, throttle_flat, collective, wheel, wheel_formula, handlebar, handlebar_sport, shifter, button, toggle, knob_round, selector, slider, keyboard, grid]
+MAKERS = [stick, stick_center, throttle, throttle_flat, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, button, toggle, knob_round, selector, slider, keyboard, grid]
 for make in MAKERS:  # or only those named on the command line
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
         make()

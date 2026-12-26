@@ -639,9 +639,53 @@ Settings in `params`:
 - `fps` — Pictures a second: `5` (5), `15` (15), `30` (30); normally `15`
 - `window` — what is shown: the program that the window belongs to, `"Discord.exe"`, or a whole screen, `"screen:1"`. The shape `auto` is that of the window, and `width` its longer side; another one leaves dark bars.
 
+## `yoke_basic` — Yoke
+
+Held by the hand. Takes 4 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.29 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `x` | axis | Roll |
+| `y` | axis | Pitch |
+| `rudder` | axis | Rudder (with another setting) |
+| `right.mini_x` | axis | R: Thumbstick: sideways (with another setting) |
+| `right.mini_y` | axis | R: Thumbstick: up (with another setting) |
+| `right.trigger` | button | R: Trigger |
+| `right.lower` | button | R: Button A/X |
+| `right.upper` | button | R: Button B/Y |
+| `right.click` | button | R: Stick click |
+| `right.hat_up` | button | R: Hat up |
+| `right.hat_right` | button | R: Hat right |
+| `right.hat_down` | button | R: Hat down |
+| `right.hat_left` | button | R: Hat left |
+| `right.rest_tap` | button | R: Tap on the rest |
+| `right.rest` | button | R: Thumb on the rest |
+| `left.mini_x` | axis | L: Thumbstick: sideways (with another setting) |
+| `left.mini_y` | axis | L: Thumbstick: up (with another setting) |
+| `left.trigger` | button | L: Trigger |
+| `left.lower` | button | L: Button A/X |
+| `left.upper` | button | L: Button B/Y |
+| `left.click` | button | L: Stick click |
+| `left.hat_up` | button | L: Hat up |
+| `left.hat_right` | button | L: Hat right |
+| `left.hat_down` | button | L: Hat down |
+| `left.hat_left` | button | L: Hat left |
+| `left.rest_tap` | button | L: Tap on the rest |
+| `left.rest` | button | L: Thumb on the rest |
+
+Settings in `params`:
+
+- `range_deg` — Stop to stop, °: 90..270; normally `180`
+- `travel_cm` — Push and pull, cm: 8..16; normally `14`
+- `returns` — Returns to centre: `true` (yes), `false` (no); normally `true`
+- `triggers` — Triggers: `"buttons"` (buttons), `"rudder"` (rudder); normally `"buttons"`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
+- `follows` — repeats a real joystick, see below; what can follow: `x`, `y`
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `x` (0.04, 1.2, 1, 0), `y` (0.04, 1.2, 1, 0)
+
 ## A real joystick (`follows`)
 
-A joystick, throttle or collective of the cockpit can repeat a real one. Then the game gets nothing from it, no hand takes it, and its `bindings` rest. It is easiest set in the menu, by moving the real one. In `params`:
+A joystick, throttle, collective or yoke of the cockpit can repeat a real one. Then the game gets nothing from it, no hand takes it, and its `bindings` rest. It is easiest set in the menu, by moving the real one. In `params`:
 
 ```json
 "follows": {"x": {"device": "Name in Windows", "axis": "X"}, "y": {"device": "Name in Windows", "axis": "Y", "invert": true}, "trigger": {"device": "Name in Windows", "button": 1}}

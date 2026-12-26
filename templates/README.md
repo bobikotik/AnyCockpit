@@ -44,6 +44,7 @@ Everything needed to make a profile without a headset and without reading the co
 | Only a gamepad | `blank/xbox.json` | nothing to set up in the game |
 | The same, on a table with consoles | `table.json` | everything is moved as one |
 | Driving simulator | `car.json`, `car-xbox.json` | steering wheel and gear shifter |
+| Light aircraft, airliners | `yoke.json` | yoke with the rudder on its triggers, throttle, flaps, trim |
 | Helicopters | `helicopter.json` | collective and a cyclic that stays where it is let go |
 
 Actions that a gamepad does not have are bound to keys. Do not mix `vjoy` and `xbox` without need: the game will see two devices.
@@ -104,6 +105,7 @@ Places tried in the headset are in the templates:
 | Joystick from the floor, `stick_center` (not tried in the headset) | `[0, -0.88, -0.43]` | `[0, 0, 0]` |
 | Collective (not tried in the headset) | `[-0.3, -0.74, -0.1]` | `[0, 0, 0]` |
 | Handlebar, `handlebar_sport` (not tried in the headset) | `[0, -0.47, -0.52]` | `[0, 0, 0]` |
+| Yoke (not tried in the headset) | `[0, -0.36, -0.42]` | `[0, 0, 0]` |
 | Panel in the centre | `[0.03, -0.43, -0.415]` | `[-5, 55, 0]` |
 
 - Put buttons, and any other control that belongs with them, on a `grid_panel`, `"panel": "id of the panel", "slot": [column, row]`: `[0, 0]` is the far left cell, and the `position` of the control does not matter then. A cell is 5 × 6.2 cm. Larger controls take several cells, the slot is their far left one; `REFERENCE.md` gives the sizes.

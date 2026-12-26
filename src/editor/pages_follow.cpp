@@ -11,7 +11,8 @@ namespace anycockpit {
 
 namespace {
 // What to do with the real one, so that the direction comes out right too.
-std::string request(const std::string& follower) {
+std::string request(const std::string& follower, bool yoke) {
+    if (yoke) return follower == "x" ? tr("Turn the real yoke to the right") : tr("Pull the real yoke towards you");
     if (follower == "x") return tr("Lean the real stick to the right");
     if (follower == "y") return tr("Pull the real stick towards you");
     if (follower == "twist") return tr("Twist the real stick clockwise");
@@ -41,7 +42,7 @@ void Editor::follow_page() {
     add_list(menu_, entries, 2, kFirstRow, rows);
     const int text = kFirstRow + kRows - 2, last = text + 1;
     if (!follower_.empty()) {
-        menu_.text(text, 0, 12, request(follower_));
+        menu_.text(text, 0, 12, request(follower_, i.control->two_handed()));
         const auto s = sources.find(follower_);
         const bool given = s != sources.end();
         menu_.button(last, 0, 4, tr("Other way round"), !given ? nullptr : Menu::Action([this, turned = given ? s->second : Source{}]() mutable {

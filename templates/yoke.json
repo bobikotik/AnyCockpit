@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "name": "Yoke",
+  "haptics": 1.0,  // strength of the vibration: 0 off .. 2
+  "sound": 0.3,  // volume of the clicks: 0 off .. 1
+  "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it
+  "controls": [
+    {"id": "yoke", "type": "yoke_basic", "position": [0, -0.36, -0.42], "rotation": [0, 0, 0], "params": {"triggers": "rudder"}},
+    {"id": "throttle", "type": "throttle_flat", "position": [0.38, -0.505, -0.375], "rotation": [0, 0, 0], "params": {"mode": "one-sided", "middle_zone": 0}},
+    {"id": "panel", "type": "grid_panel", "position": [-0.375, -0.435, -0.43], "rotation": [10, 60, -5], "params": {"columns": 4, "rows": 2, "label": "AIRCRAFT"}},
+    {"id": "flaps", "type": "slider_panel", "position": [-0.375, -0.435, -0.43], "rotation": [10, 60, -5], "panel": "panel", "slot": [0, 0], "params": {"label": "FLAPS", "steps": 3}},
+    {"id": "trim", "type": "slider_panel", "position": [-0.375, -0.435, -0.43], "rotation": [10, 60, -5], "panel": "panel", "slot": [1, 0], "params": {"label": "TRIM", "middle": true}},
+    {"id": "gear", "type": "toggle", "position": [-0.375, -0.435, -0.43], "rotation": [10, 60, -5], "panel": "panel", "slot": [2, 0], "params": {"label": "GEAR"}},
+    {"id": "light", "type": "toggle", "position": [-0.375, -0.435, -0.43], "rotation": [10, 60, -5], "panel": "panel", "slot": [3, 0], "params": {"label": "LIGHT"}},
+    {"id": "brake", "type": "toggle", "position": [-0.375, -0.435, -0.43], "rotation": [10, 60, -5], "panel": "panel", "slot": [2, 1], "params": {"label": "BRAKE"}},
+    {"id": "autopilot", "type": "button_round", "position": [-0.375, -0.435, -0.43], "rotation": [10, 60, -5], "panel": "panel", "slot": [3, 1], "params": {"label": "AP", "color": [0.03, 0.55, 0.1]}}
+  ],
+  "bindings": [
+    {"channel": "yoke.x", "target": "vjoy:1:axis:X"},
+    {"channel": "yoke.y", "target": "vjoy:1:axis:Y"},
+    {"channel": "yoke.rudder", "target": "vjoy:1:axis:RZ"},  // the triggers: right and left pedal
+    {"channel": "throttle.value", "target": "vjoy:1:axis:Z"},
+    {"channel": "flaps.level", "target": "vjoy:1:axis:SL0"},
+    {"channel": "trim.level", "target": "vjoy:1:axis:SL1"},
+    {"channel": "yoke.right.lower", "target": "vjoy:1:button:1"},
+    {"channel": "yoke.right.upper", "target": "vjoy:1:button:2"},
+    {"channel": "yoke.right.click", "target": "vjoy:1:button:3"},
+    {"channel": "yoke.right.rest_tap", "target": "vjoy:1:button:4"},
+    {"channel": "yoke.right.hat_up", "target": "vjoy:1:button:5"},
+    {"channel": "yoke.right.hat_right", "target": "vjoy:1:button:6"},
+    {"channel": "yoke.right.hat_down", "target": "vjoy:1:button:7"},
+    {"channel": "yoke.right.hat_left", "target": "vjoy:1:button:8"},
+    {"channel": "yoke.left.lower", "target": "vjoy:1:button:9"},
+    {"channel": "yoke.left.upper", "target": "vjoy:1:button:10"},
+    {"channel": "yoke.left.click", "target": "vjoy:1:button:11"},
+    {"channel": "yoke.left.rest_tap", "target": "vjoy:1:button:12"},
+    {"channel": "yoke.left.hat_up", "target": "vjoy:1:button:13"},
+    {"channel": "yoke.left.hat_right", "target": "vjoy:1:button:14"},
+    {"channel": "yoke.left.hat_down", "target": "vjoy:1:button:15"},
+    {"channel": "yoke.left.hat_left", "target": "vjoy:1:button:16"},
+    {"channel": "throttle.trigger", "target": "vjoy:1:button:17"},
+    {"channel": "throttle.lower", "target": "vjoy:1:button:18"},
+    {"channel": "throttle.upper", "target": "vjoy:1:button:19"},
+    {"channel": "throttle.click", "target": "vjoy:1:button:20"},
+    {"channel": "throttle.rest_tap", "target": "vjoy:1:button:21"},
+    {"channel": "throttle.mini_x", "target": "vjoy:1:axis:RX"},
+    {"channel": "throttle.mini_y", "target": "vjoy:1:axis:RY", "invert": true},
+    {"channel": "gear.up", "target": "vjoy:1:button:22"},
+    {"channel": "gear.down", "target": "vjoy:1:button:23"},
+    {"channel": "light.up", "target": "vjoy:1:button:24"},
+    {"channel": "light.down", "target": "vjoy:1:button:25"},
+    {"channel": "brake.up", "target": "vjoy:1:button:26"},
+    {"channel": "brake.down", "target": "vjoy:1:button:27"},
+    {"channel": "autopilot.press", "target": "vjoy:1:button:28"}
+  ]
+}

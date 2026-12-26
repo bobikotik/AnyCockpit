@@ -14,6 +14,7 @@ Behavior collective_behavior();  // a lever that rises about an axis
 Behavior mode_lever_behavior();
 Behavior wheel_behavior();
 Behavior handlebar_behavior();
+Behavior yoke_behavior();
 Behavior shifter_behavior();
 Behavior button_behavior();
 Behavior switch_behavior();

@@ -293,7 +293,7 @@ std::string describe(const std::map<std::string, ControlType>& types) {
         s << "\n";
     };
     s << "\n## A real joystick (`follows`)\n\n"
-         "A joystick, throttle or collective of the cockpit can repeat a real one. Then the game gets nothing from it, no hand takes it, and its `bindings` rest. "
+         "A joystick, throttle, collective or yoke of the cockpit can repeat a real one. Then the game gets nothing from it, no hand takes it, and its `bindings` rest. "
          "It is easiest set in the menu, by moving the real one. In `params`:\n\n"
          "```json\n\"follows\": {\"x\": {\"device\": \"Name in Windows\", \"axis\": \"X\"}, \"y\": {\"device\": \"Name in Windows\", \"axis\": \"Y\", \"invert\": true}, \"trigger\": {\"device\": \"Name in Windows\", \"button\": 1}}\n```\n\n"
          "Axes: ";
