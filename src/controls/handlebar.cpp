@@ -34,7 +34,7 @@ public:
           reach_(p.at("grip").at("radius").get<float>()),
           stop_at_(p.value("range_deg", 70.0f) / 2),
           throttle_deg_(p.value("throttle_deg", 50.0f)),
-          along_(rotation(kUp, -p.value("sweep_deg", 0.0f)).rotate({1, 0, 0})),
+          along_((rotation(kUp, -p.value("sweep_deg", 0.0f)) * rotation({0, 0, 1}, -p.value("drop_deg", 0.0f))).rotate({1, 0, 0})),
           steer_(response_from(p, "steer", {p.value("deadzone", 0.04f), p.value("curve", 1.0f)})),
           gas_response_(response_from(p, "gas", {0.05f, 1})),
           hands_{Hand{p}, Hand{p}} {
@@ -84,9 +84,7 @@ public:
         for (Hand& each : hands_)
             if (each.on) each.haptic = strongest(each.haptic, felt);
         if (s.hand == 1 && twist_) h.haptic = strongest(h.haptic, roll(s));
-        HandState rest = s;
-        rest.trigger = 0;  // a lever, not a button
-        h.haptic = strongest(h.haptic, h.buttons.update(rest));
+        h.haptic = strongest(h.haptic, h.buttons.update(s, true));  // the trigger is a lever, not a button
     }
     void release(int hand) override {
         hands_[hand].on = false;
@@ -125,13 +123,18 @@ public:
     }
     Pose part(const std::string& node) const override {
         Pose own;
-        if (node == "throttle") own = translation(grip_) * roll_pose() * translation(grip_ * -1.0f);
+        if (node == "throttle") own = sleeve();
         else if (node == "brake_lever") own = swing(1);
         else if (node == "clutch_lever") own = swing(0);
+        else if (node.ends_with("_left")) own = hands_[0].buttons.part(node).value_or(Pose{});
+        else if (node.ends_with("_right")) own = sleeve() * hands_[1].buttons.part(node).value_or(Pose{});  // under the thumb, whatever the wrist does
         else if (node != "bar") return {};
         return bar() * own * inverse(frame_);
     }
+    bool lit(const std::string& node) const override { return hands_[node.ends_with("_left") ? 0 : 1].buttons.lit(node); }
+    bool seats_hand() const override { return hands_[0].buttons.palm(0).has_value(); }
     Pose hand_anchor(int hand) const override {
+        if (const auto palm = hands_[hand].buttons.palm(hand)) return bar() * (hand == 1 ? sleeve() : Pose{}) * *palm;
         const Pose at = bar() * translation(mirrored(grip_, hand));
         return hand == 1 ? at * roll_pose() : at;
     }
@@ -150,6 +153,7 @@ private:
     bool held() const { return hands_[0].on || hands_[1].on; }
     Pose bar() const { return frame_ * rotation(kUp, -angle_); }
     Pose roll_pose() const { return rotation(along_, rolled_ * throttle_deg_); }
+    Pose sleeve() const { return translation(grip_) * roll_pose() * translation(grip_ * -1.0f); }
     Pose swing(int hand) const {
         const Vec3 pivot = mirrored(lever_, hand);
         return translation(pivot) * rotation(kUp, (hand ? -kLeverSwing : kLeverSwing) * pull_[hand]) * translation(pivot * -1.0f);

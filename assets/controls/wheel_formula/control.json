@@ -1,0 +1,21 @@
+{
+  "name": "Steering wheel, racing",
+  "variant": "racing",
+  "variant_of": "wheel_basic",
+  "behavior": "wheel",
+  "bounds": {"center": [0, 0, 0], "radius": 0.25},
+  "cells": [4, 3],
+  "mount": [0, -0.175, -0.04],
+  "moving_node": "wheel",
+  "center": [0, 0, 0],
+  "rake_deg": 15,
+  "rim": 0.135,
+  "held": "sides",
+  "grip_radius": 0.1,
+  "head": {"position": [0, 0.0913, -0.0328], "tilt_deg": 72, "apart": 0.135},
+  "paddle_pivot": [0.045, 0.045, -0.05],
+  "range_deg": 270,
+  "curve": 1,
+  "returns": true,
+  "ministick": "hat"
+}

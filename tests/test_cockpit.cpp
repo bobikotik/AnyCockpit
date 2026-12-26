@@ -711,7 +711,7 @@ TEST_CASE("size: what is pressed changes as a whole, with the panel it stands on
 
 TEST_CASE("size: a held control keeps its handle, and the hand its size") {
     const auto types = load_control_types(kRoot / "assets/controls");
-    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "throttle_flat", "collective_basic", "mode_lever", "mode_lever_flat", "wheel_basic", "handlebar_basic", "shifter_basic", "knob_round", "selector_dial"}) {
+    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "throttle_flat", "collective_basic", "mode_lever", "mode_lever_flat", "wheel_basic", "wheel_formula", "handlebar_basic", "handlebar_sport", "shifter_basic", "knob_round", "selector_dial"}) {
         for (const float size : {0.6f, 1.3f}) {
             CAPTURE(type);
             CAPTURE(size);
@@ -719,7 +719,8 @@ TEST_CASE("size: a held control keeps its handle, and the hand its size") {
             p.controls = {{"c", type, translation({0.1f, -0.4f, -0.4f}), {{"size", size}}}};
             Cockpit c(p, types);
             const auto& i = find(c, "c");
-            CHECK((i.whole == 1) == types.at(type).params.contains("head"));
+            const auto& given = types.at(type).params;
+            CHECK((i.whole == 1) == (given.contains("head") && !given["head"].contains("apart")));
             std::array<HandFrame, 2> hands{};
             const auto at = [&](float grip, Vec3 by) {
                 HandFrame f;

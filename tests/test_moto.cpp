@@ -141,6 +141,35 @@ TEST_CASE("handlebar: the triggers are the levers") {
     CHECK_THROWS(Moto(json{{"throttle", "pedal"}}));
 }
 
+TEST_CASE("handlebar: the buttons sit at the thumbs and turn with the throttle") {
+    for (const char* type : {"handlebar_basic", "handlebar_sport"}) {
+        CAPTURE(type);
+        const auto types = load_control_types(kRoot / "assets/controls");
+        Profile p;
+        p.controls = {{"bar", type, {}}};
+        Cockpit c(p, types);
+        const IControl& bar = *c.instances()[0].control;
+        REQUIRE(bar.seats_hand());
+        for (int hand = 0; hand < 2; ++hand) {
+            const Pose palm = bar.hand_anchor(hand);
+            CHECK(length(palm.p - bar.grip_near({}, hand).center) < 0.001f);
+            CHECK(palm.rotate({0, 0, -1}).x * (hand ? -1 : 1) > 0.5f);  // the hands point inwards
+            CHECK(palm.rotate({hand ? 1.0f : -1.0f, 0, 0}).y > 0.8f);   // the backs of the hands look up
+        }
+    }
+    Moto moto;
+    const IControl& bar = *moto.c->instances()[0].control;
+    moto.take(1);
+    moto.put(1, 0, 25);
+    moto.hands[1].state.upper = true;
+    moto.step(2);
+    CHECK(bar.lit("upper_right"));
+    CHECK(!bar.lit("upper_left"));
+    CHECK(length(bar.part("handle_right").p - bar.part("throttle").p) < 0.0001f);
+    CHECK(length(bar.part("handle_right").p) > 0.005f);
+    CHECK(length(bar.part("handle_left").p) < 0.0001f);
+}
+
 TEST_CASE("handlebar: each hand has its own grip") {
     Moto m;
     m.hands[0].state.palm = m.hands[1].state.palm;  // the left hand at the throttle

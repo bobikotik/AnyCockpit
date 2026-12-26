@@ -1,0 +1,23 @@
+{
+  "name": "Handlebar, sport",
+  "variant": "sport",
+  "variant_of": "handlebar_basic",
+  "behavior": "handlebar",
+  "place": [0, -0.47, -0.52],
+  "bounds": {"center": [0, 0, 0], "radius": 0.35},
+  "cells": [4, 2],
+  "mount": [0, -0.112, -0.024],
+  "center": [0, 0, 0],
+  "rake_deg": 24,
+  "grip": {"center": [0.235, -0.012, 0.045], "radius": 0.1},
+  "sweep_deg": 28,
+  "drop_deg": 9,
+  "head": {"position": [0, -0.0048, -0.0518], "tilt_deg": 6, "roll_deg": 80, "yaw_deg": 38, "apart": 0.235},
+  "lever_pivot": [0.158, 0.002, -0.042],
+  "range_deg": 50,
+  "throttle": "twist",
+  "throttle_deg": 40,
+  "deadzone": 0.03,
+  "curve": 1.2,
+  "ministick": "hat"
+}

@@ -24,14 +24,15 @@ const Vec3 kPalm{0, 0.003f, 0.097f}, kTriggerPivot{0, -0.0287f, 0.0406f};
 const Vec3 kStickPivot{0.0052f, -0.0077f, 0.0450f};  // right hand
 constexpr float kPalmTilt = 5.0f, kTriggerSwing = 16, kStickSwing = 20, kTravel = 0.0015f;
 
-// "roll_deg" turns the hand about the forearm until it lies on top, "yaw_deg" the elbow outwards; so it is another head for each hand.
+// "roll_deg" turns the hand about the forearm until it lies on top, "yaw_deg" the elbow outwards; "apart" puts each hand on its own
+// side of the middle, for what is held by both. So it is another head for each hand.
 std::optional<std::array<Pose, 2>> heads_of(const nlohmann::json& params) {
     if (!params.contains("head")) return std::nullopt;
     const auto& h = params.at("head");
     const Pose tilt = rotation({1, 0, 0}, h.at("tilt_deg").get<float>());
     const Vec3 palm = vec3(h.at("position")) + tilt.apply(kPalm);  // stays where it is
     const auto turned = [&](float side) {
-        return translation(palm) * rotation({0, 1, 0}, side * h.value("yaw_deg", 0.0f)) * tilt * rotation({0, 0, 1}, side * h.value("roll_deg", 0.0f)) * translation(kPalm * -1.0f);
+        return translation(palm + Vec3{side * h.value("apart", 0.0f), 0, 0}) * rotation({0, 1, 0}, side * h.value("yaw_deg", 0.0f)) * tilt * rotation({0, 0, 1}, side * h.value("roll_deg", 0.0f)) * translation(kPalm * -1.0f);
     };
     return std::array{turned(-1), turned(1)};
 }

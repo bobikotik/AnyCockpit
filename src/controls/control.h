@@ -88,7 +88,7 @@ struct Screen {
 };
 std::string screen_name(const WindowName& source);  // for people
 
-// A node named "..._left" or "..._right" is shown only for that hand. Returns the name without the ending.
+// A node named "..._left" or "..._right" is shown only for that hand, unless both may hold the control. Returns the name without the ending.
 std::string without_side(const std::string& node);
 
 class IControl {
@@ -155,6 +155,7 @@ public:
 // A model may carry the head of a Quest 3 controller. "head": {"position": [x, y, z], "tilt_deg": n} is where the
 // controller itself would be, its handle hanging down at n = 90. Then the nodes trigger, lower, upper, ministick and
 // rest move and light up with the real buttons, and the hand is drawn exactly where it holds the controller.
+// What two hands hold has a head for each, "apart" metres to either side of the middle.
 class HeldButtons {
 public:
     explicit HeldButtons(const nlohmann::json& params);

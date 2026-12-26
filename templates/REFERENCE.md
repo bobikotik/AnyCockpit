@@ -99,6 +99,47 @@ Settings in `params`:
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0.04, 1.2, 1, 0), `gas` (0.05, 1, 1, 0)
 
+## `handlebar_sport` — Handlebar, sport
+
+Held by the hand. Takes 4 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.35 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `steer` | axis | Steering |
+| `gas` | slider | Gas |
+| `brake` | slider | Brake |
+| `clutch` | slider | Clutch |
+| `right.mini_x` | axis | R: Thumbstick: sideways (with another setting) |
+| `right.mini_y` | axis | R: Thumbstick: up (with another setting) |
+| `right.lower` | button | R: Button A/X |
+| `right.upper` | button | R: Button B/Y |
+| `right.click` | button | R: Stick click |
+| `right.hat_up` | button | R: Hat up |
+| `right.hat_right` | button | R: Hat right |
+| `right.hat_down` | button | R: Hat down |
+| `right.hat_left` | button | R: Hat left |
+| `right.rest_tap` | button | R: Tap on the rest |
+| `right.rest` | button | R: Thumb on the rest |
+| `left.mini_x` | axis | L: Thumbstick: sideways (with another setting) |
+| `left.mini_y` | axis | L: Thumbstick: up (with another setting) |
+| `left.lower` | button | L: Button A/X |
+| `left.upper` | button | L: Button B/Y |
+| `left.click` | button | L: Stick click |
+| `left.hat_up` | button | L: Hat up |
+| `left.hat_right` | button | L: Hat right |
+| `left.hat_down` | button | L: Hat down |
+| `left.hat_left` | button | L: Hat left |
+| `left.rest_tap` | button | L: Tap on the rest |
+| `left.rest` | button | L: Thumb on the rest |
+
+Settings in `params`:
+
+- `range_deg` — Lock to lock, °: 30..110; normally `50`
+- `throttle` — Gas: `"twist"` (twist grip), `"trigger"` (trigger); normally `"twist"`
+- `throttle_deg` — Grip travel, °: 30..90; normally `40`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0.03, 1.2, 1, 0), `gas` (0.05, 1, 1, 0)
+
 ## `keyboard_basic` — Keyboard
 
 Pressed with a finger or the ray. Takes 8 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.21 m.
@@ -530,6 +571,47 @@ Settings in `params`:
 - `range_deg` — Lock to lock, °: 180..1080; normally `540`
 - `returns` — Returns to centre: `true` (yes), `false` (no); normally `true`
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
+- `held`: `"rim"`, the hands may take it anywhere and slide; `"sides"`, each hand has its own grip and stays on it. It belongs to the model.
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0, 1, 1, 0)
+
+## `wheel_formula` — Steering wheel, racing
+
+Held by the hand. Takes 4 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.25 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `steer` | axis | Steering |
+| `gas` | slider | Gas |
+| `brake` | slider | Brake |
+| `right.mini_x` | axis | R: Thumbstick: sideways (with another setting) |
+| `right.mini_y` | axis | R: Thumbstick: up (with another setting) |
+| `right.lower` | button | R: Button A/X |
+| `right.upper` | button | R: Button B/Y |
+| `right.click` | button | R: Stick click |
+| `right.hat_up` | button | R: Hat up |
+| `right.hat_right` | button | R: Hat right |
+| `right.hat_down` | button | R: Hat down |
+| `right.hat_left` | button | R: Hat left |
+| `right.rest_tap` | button | R: Tap on the rest |
+| `right.rest` | button | R: Thumb on the rest |
+| `left.mini_x` | axis | L: Thumbstick: sideways (with another setting) |
+| `left.mini_y` | axis | L: Thumbstick: up (with another setting) |
+| `left.lower` | button | L: Button A/X |
+| `left.upper` | button | L: Button B/Y |
+| `left.click` | button | L: Stick click |
+| `left.hat_up` | button | L: Hat up |
+| `left.hat_right` | button | L: Hat right |
+| `left.hat_down` | button | L: Hat down |
+| `left.hat_left` | button | L: Hat left |
+| `left.rest_tap` | button | L: Tap on the rest |
+| `left.rest` | button | L: Thumb on the rest |
+
+Settings in `params`:
+
+- `range_deg` — Lock to lock, °: 180..1080; normally `270`
+- `returns` — Returns to centre: `true` (yes), `false` (no); normally `true`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
+- `held`: `"rim"`, the hands may take it anywhere and slide; `"sides"`, each hand has its own grip and stays on it. It belongs to the model.
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0, 1, 1, 0)
 
 ## `window_panel` — Desktop window

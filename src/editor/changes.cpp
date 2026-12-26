@@ -96,7 +96,10 @@ std::vector<std::string> models_of(const std::string& type, const ControlTypes& 
 }
 
 void put_model(Placement& c, const std::string& type, const ControlTypes& types) {
-    const auto grip = [&](const std::string& id) { return make_control(types.at(id).behavior, sized(types.at(id).params, size_of(c.params)).params)->grip().center; };
+    const auto grip = [&](const std::string& id) {
+        const auto control = make_control(types.at(id).behavior, sized(types.at(id).params, size_of(c.params)).params);
+        return control->two_handed() ? (control->grip_near({-1, 0, 0}, 0).center + control->grip_near({1, 0, 0}, 1).center) * 0.5f : control->grip().center;
+    };
     const Pose was = usual_place(types.at(c.type));
     Pose fresh = usual_place(types.at(type));
     fresh.p.x = c.pose.p.x;

@@ -153,6 +153,81 @@ TEST_CASE("wheel: the hand is drawn on the rim") {
         CHECK(length(car.c->shown_palm(hand).p - car.hands[hand].state.palm.p) < 0.003f);
 }
 
+TEST_CASE("wheel: the heads with the buttons go along the rim with the hands and back") {
+    Car car;
+    const auto& wheel = *car.c->instances()[0].control;
+    const auto moved = [&](const char* node) { return angles(rotation({1, 0, 0}, 20) * wheel.part(node) * rotation({1, 0, 0}, -20)).roll; };  // about the axis of the wheel
+    const auto near = [](float a, float b) { return std::fabs(std::remainder(a - b, 360.0f)) < 0.5f; };
+    CHECK(near(moved("handle_right"), 0));
+    car.take(1, 60);
+    CHECK(near(moved("handle_right"), 60));
+    CHECK(near(moved("handle_left"), 0));
+    car.turn(90, false, true);
+    CHECK(near(moved("handle_right"), -30));
+    CHECK(near(moved("handle_left"), -90));  // where it was on the wheel
+    CHECK(near(moved("wheel"), -90));
+    car.hands[1].state.lower = true;
+    car.step();
+    CHECK(wheel.lit("lower_right"));
+    CHECK(!wheel.lit("lower_left"));
+    car.hands[1].grip = 0;
+    car.step();
+    CHECK(!near(moved("handle_right"), -90));  // on its way, not there at once
+    car.step(200);
+    CHECK(near(moved("handle_right"), 0));
+    CHECK(near(moved("wheel"), 0));
+}
+
+TEST_CASE("racing wheel: each hand stays on its grip, the way past a stop has to be undone") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    Profile p;
+    p.controls = {{"w", "wheel_formula", translation({0, -0.35f, -0.45f})}};
+    Cockpit c(p, types);
+    c.seat({});
+    std::array<HandFrame, 2> hands{};
+    const auto put = [&](int hand, float clockwise, float grip) {
+        hands[hand].valid = true;
+        hands[hand].grip = grip;
+        hands[hand].state.palm = c.world(c.instances()[0]) * rotation({1, 0, 0}, -15) * rotation({0, 0, 1}, -clockwise) * translation({hand ? 0.135f : -0.135f, 0, 0});
+    };
+    const auto steer = [&] { return c.channels().at("w.steer").value; };
+    const auto turn = [&](float from, float to, bool left, bool right) {
+        for (int i = 1; i <= 40; ++i) {
+            const float at = from + (to - from) * static_cast<float>(i) / 40;
+            if (left) put(0, at, 1);
+            if (right) put(1, at, 1);
+            c.update(hands, kDt);
+        }
+    };
+    put(0, 0, 0), put(1, 0, 0);
+    c.update(hands, kDt);
+    put(0, 0, 1), put(1, 0, 1);
+    c.update(hands, kDt);
+    REQUIRE(c.held_by(0) == 0);
+    REQUIRE(c.held_by(1) == 0);
+    turn(0, 67.5f, true, true);
+    CHECK(steer() == Approx(0.5f).epsilon(0.01));
+    for (int hand = 0; hand < 2; ++hand) CHECK(length(c.shown_palm(hand).p - hands[hand].state.palm.p) < 0.003f);
+    turn(67.5f, 160, true, true);
+    CHECK(steer() == 1);
+    turn(160, 67.5f, true, true);
+    CHECK(steer() == Approx(0.5f).epsilon(0.01));
+    // One hand goes on alone, without a jump.
+    put(0, 67.5f, 0);
+    c.update(hands, kDt);
+    CHECK(steer() == Approx(0.5f).epsilon(0.01));
+    turn(67.5f, 0, false, true);
+    CHECK(steer() == Approx(0).epsilon(0.01));
+    // The paddles show the pedals.
+    CHECK(c.instances()[0].control->part("paddle_right").m[0][2] == Approx(0).epsilon(0.001));
+    hands[1].state.trigger = 1;
+    c.update(hands, kDt);
+    CHECK(std::fabs(c.instances()[0].control->part("paddle_right").m[0][2]) > 0.05f);
+
+    p.controls[0].params = {{"held", "nowhere"}};
+    CHECK_THROWS(Cockpit(p, types));
+}
+
 TEST_CASE("pedals: the triggers of both hands, whatever the other one does") {
     Car car;
     car.hands[1].state.trigger = 0.5f;

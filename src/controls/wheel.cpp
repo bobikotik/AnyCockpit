@@ -1,4 +1,5 @@
-// Steering wheel: held anywhere on the rim by one hand or both, turns as often as its range allows.
+// Steering wheel, held by one hand or both. "held": "rim": anywhere on it, the hands may slide and it turns as often as its
+// range allows; the heads with the buttons go along the rim with the hands. "sides": each hand on its own grip, as in a racing car.
 #include "controls/behaviors.h"
 
 #include <algorithm>
@@ -14,6 +15,8 @@ namespace {
 
 constexpr float kDeadHub = 0.25f;  // share of the rim's radius: closer to the hub the angle of a hand means nothing
 constexpr float kReturnRate = 3, kReturnLeast = 60;  // 1/s, degrees/s
+constexpr float kParkRate = 8;       // 1/s, of a head whose hand has let go
+constexpr float kPaddleSwing = 7;    // degrees
 
 float wrapped(float degrees) { return std::remainder(degrees, 360.0f); }
 
@@ -27,16 +30,20 @@ public:
           stop_at_(p.value("range_deg", 540.0f) / 2),
           response_(response_from(p, "steer", {0, p.value("curve", 1.0f)})),
           returns_(p.value("returns", true)),
+          sides_(p.value("held", "rim") == "sides"),
+          paddle_(p.contains("paddle_pivot") ? vec3(p.at("paddle_pivot")) : Vec3{}),
           hands_{Hand{p}, Hand{p}} {
         if (!(rim_ > 0.02f) || !(stop_at_ > 0)) throw std::runtime_error("wheel: rim and range_deg must be positive");
+        if (!sides_ && p.value("held", "rim") != "rim") throw std::runtime_error("wheel: held must be \"rim\" or \"sides\"");
     }
 
     bool two_handed() const override { return true; }
     bool drives() const override { return true; }
     void pedals(float left, float right) override { brake_ = left, gas_ = right; }
 
-    GripPoint grip() const override { return {frame_.apply({0, -rim_, 0}), reach_}; }
-    GripPoint grip_near(Vec3 palm, int) const override {
+    GripPoint grip() const override { return sides_ ? grip_near({}, 1) : GripPoint{frame_.apply({0, -rim_, 0}), reach_}; }
+    GripPoint grip_near(Vec3 palm, int hand) const override {
+        if (sides_) return {turned(-angle_ + side(hand)).apply({rim_, 0, 0}), reach_};
         Vec3 v = inverse(frame_).apply(palm);
         v.z = 0;
         const float r = length(v);
@@ -53,30 +60,38 @@ public:
         h.on = true;
         h.at = angle_of(s.palm.p).value_or(-90);
         h.haptic = {};
+        settle();
         hold(s);
     }
     // Each hand turns the wheel by its own way round the hub, two hands by the mean of theirs. The hands themselves are
-    // free to slide along the rim, so pushing on past the end stop does not have to be undone.
+    // free to slide along the rim, so pushing on past the end stop does not have to be undone. On side grips they are fast.
     void hold(const HandState& s) override {
         Hand& h = hands_[s.hand];
         if (const auto at = angle_of(s.palm.p)) {
             const float moved = wrapped(*at - h.at);
             h.at = *at;
-            angle_ = std::clamp(angle_ - (hands_[1 - s.hand].on ? moved / 2 : moved), -stop_at_, stop_at_);
+            h.wants -= moved;
+            const Hand& other = hands_[1 - s.hand];
+            const float wanted = !sides_ ? angle_ - (other.on ? moved / 2 : moved) : other.on ? (h.wants + other.wants) / 2 : h.wants;
+            angle_ = std::clamp(wanted, -stop_at_, stop_at_);
         }
-        HandState rest = s;
-        rest.trigger = 0;  // a pedal, not a button
-        h.haptic = strongest(h.haptic, h.buttons.update(rest));
+        h.haptic = strongest(h.haptic, h.buttons.update(s, true));  // the trigger is a pedal, not a button
         const Haptic felt = movement();
         for (Hand& each : hands_)
             if (each.on) each.haptic = strongest(each.haptic, felt);
     }
     void release(int hand) override {
-        hands_[hand].on = false;
-        hands_[hand].buttons.clear();
+        Hand& h = hands_[hand];
+        h.on = false;
+        h.buttons.clear();
+        h.slid = wrapped(h.at - side(hand) + angle_);
+        settle();
     }
     void tick(float dt) override {
-        for (Hand& h : hands_) h.buttons.tick(dt);
+        for (Hand& h : hands_) {
+            h.buttons.tick(dt);
+            h.slid = std::fabs(h.slid) < 0.1f ? 0 : h.slid * std::exp(-kParkRate * dt);
+        }
         if (!returns_ || held()) return;
         const float step = std::max(std::fabs(angle_) * kReturnRate, kReturnLeast) * dt;
         angle_ = std::fabs(angle_) <= step ? 0 : angle_ - std::copysign(step, angle_);
@@ -103,9 +118,22 @@ public:
         return all;
     }
     Pose part(const std::string& node) const override {
-        return node == node_ ? frame_ * rotation({0, 0, 1}, -angle_) * inverse(frame_) : Pose{};
+        if (node == node_) return turned(-angle_) * inverse(frame_);
+        const int hand = node.ends_with("_left") ? 0 : node.ends_with("_right") ? 1 : -1;
+        if (hand < 0) return {};
+        if (without_side(node) == "paddle") {
+            const Vec3 pivot{hand ? paddle_.x : -paddle_.x, paddle_.y, paddle_.z};
+            const float pull = hand ? gas_ : brake_;
+            return turned(-angle_) * translation(pivot) * rotation({0, 1, 0}, (hand ? -kPaddleSwing : kPaddleSwing) * pull) * translation(pivot * -1.0f) * inverse(frame_);
+        }
+        return turned(head_at(hand)) * hands_[hand].buttons.part(node).value_or(Pose{}) * inverse(frame_);
     }
-    Pose hand_anchor(int hand) const override { return frame_ * rotation({0, 0, 1}, hands_[hand].at) * translation({rim_, 0, 0}); }
+    bool lit(const std::string& node) const override { return node != node_ && hands_[node.ends_with("_left") ? 0 : 1].buttons.lit(node); }
+    bool seats_hand() const override { return hands_[0].buttons.palm(0).has_value(); }
+    Pose hand_anchor(int hand) const override {
+        if (const auto palm = hands_[hand].buttons.palm(hand)) return turned(head_at(hand)) * *palm;
+        return turned(sides_ ? side(hand) - angle_ : hands_[hand].at) * translation({rim_, 0, 0});
+    }
     Haptic take_haptic(int hand) override { return std::exchange(hands_[hand].haptic, {}); }
 
 private:
@@ -113,11 +141,23 @@ private:
         explicit Hand(const nlohmann::json& params) : buttons(params) {}
         bool on = false;
         float at = 0;  // where it is on the rim: degrees, counterclockwise from the right
+        float wants = 0;  // the angle of the wheel by this hand alone, also past the stops
+        float slid = 0;   // how far its head still is from its place on the wheel, after letting go
         Haptic haptic;
         HeldButtons buttons;
     };
 
     bool held() const { return hands_[0].on || hands_[1].on; }
+    static float side(int hand) { return hand ? 0.0f : 180.0f; }
+    Pose turned(float degrees) const { return frame_ * rotation({0, 0, 1}, degrees); }
+    // By how much the head of a hand is turned from where it is in the model.
+    float head_at(int hand) const {
+        const Hand& h = hands_[hand];
+        return h.on && !sides_ ? h.at - side(hand) : (sides_ ? 0 : h.slid) - angle_;
+    }
+    void settle() {  // a hand that comes or goes does not turn it
+        for (Hand& h : hands_) h.wants = angle_;
+    }
     std::optional<float> angle_of(Vec3 palm) const {
         const Vec3 v = inverse(frame_).apply(palm);
         if (std::hypot(v.x, v.y) < rim_ * kDeadHub) return std::nullopt;
@@ -142,7 +182,8 @@ private:
     Pose frame_;  // of the rim: it lies in the XY plane and +Z looks at the driver
     float rim_, reach_, stop_at_;
     Response response_;
-    bool returns_;
+    bool returns_, sides_;
+    Vec3 paddle_;  // the axis of the right paddle, in the frame of the rim
     std::array<Hand, 2> hands_;
     float angle_ = 0;  // degrees, + right
     float gas_ = 0, brake_ = 0;
@@ -158,7 +199,8 @@ Behavior wheel_behavior() {
             .settings = {{"range_deg", "Lock to lock, °", 180, 1080, 90},
                          {"returns", "Returns to centre", 0, 0, 0, {{"yes", true}, {"no", false}}},
                          ministick_setting()},
-            .more = {"curve"}};
+            .more = {"curve", "held", "paddle_pivot"},
+            .reference = "- `held`: `\"rim\"`, the hands may take it anywhere and slide; `\"sides\"`, each hand has its own grip and stays on it. It belongs to the model.\n"};
 }
 
 }  // namespace anycockpit

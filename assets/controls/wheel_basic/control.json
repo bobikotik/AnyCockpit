@@ -9,6 +9,7 @@
   "rake_deg": 20,
   "rim": 0.165,
   "grip_radius": 0.09,
+  "head": {"position": [0, 0.0934, -0.0264], "tilt_deg": 76, "apart": 0.165},  // where the buttons wait while nobody holds the rim there
   "range_deg": 540,
   "curve": 1,
   "returns": true,

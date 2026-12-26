@@ -1,12 +1,15 @@
 """Generates the built-in control models: assets/controls/<type>/model.glb.
 
 Any glTF 2.0 binary with the same node names can replace them, e.g. one exported from Blender.
+make_models.py [wheel handlebar ...]: only these functions.
 Metres, +Y up, -Z away from the pilot. Every mesh node becomes a part that the control can move.
 """
 import json
 import math
 import pathlib
+import re
 import struct
+import sys
 
 import numpy as np
 
@@ -78,6 +81,11 @@ def shaded(p, tri, crease=40):
                 nrm.append(normal)
             idx.append(seen[key])
     return np.array(pos, "f4"), np.array(nrm, "f4"), np.array(idx, "u4")
+
+
+def read_control(type_name):
+    text = (OUT / type_name / "control.json").read_text(encoding="utf-8")
+    return json.loads(re.sub(r"//.*", "", text))
 
 
 def rotate_x(mesh, degrees, about):
@@ -195,26 +203,41 @@ def grip():
     return parts
 
 
+def seated(parts, at, sx=0):
+    """Parts from the controller's space to where "head" in control.json says, for one hand: sx = 1 right, -1 left."""
+    zero, palm, out = np.zeros(3), np.array([0, .003, .097]), []  # as in held_buttons.cpp
+    there = rotate_x((palm[None], None), at["tilt_deg"], zero)[0][0] + at["position"] + (sx * at.get("apart", 0), 0, 0)
+    for (p, tri), colour in parts:
+        mesh = rotate_x(rotate_z((p - palm, tri), sx * at.get("roll_deg", 0)), at["tilt_deg"], zero)
+        p, tri = rotate_y(mesh, sx * at.get("yaw_deg", 0))
+        out.append(((p + there, tri), colour))
+    return out
+
+
+def two_heads(at):
+    return {f"{name}_{side}": seated(parts, at, sx) for side, sx in (("right", 1), ("left", -1)) for name, parts in head(sx).items()}
+
+
+def set_up(nodes, control, lean):
+    """Whole nodes from the space of a wheel or a bar to that of the control, and whether they stay inside its bounds."""
+    nodes = {name: [((lambda m: (m[0] + control["center"], m[1]))(rotate_x(mesh, lean, np.zeros(3))), colour) for mesh, colour in parts] for name, parts in nodes.items()}
+    reach = max(np.linalg.norm(m[0] - control["bounds"]["center"], axis=1).max() for parts in nodes.values() for m, _ in parts)
+    print(f"  reaches {reach:.3f} of {control['bounds']['radius']} m")
+    assert reach < control["bounds"]["radius"]
+    return nodes
+
+
 def with_head(type_name, base, handle):
     """Puts the grip and both heads where control.json says and writes the model."""
-    control = json.loads((OUT / type_name / "control.json").read_text(encoding="utf-8"))
+    control = read_control(type_name)
     at = control["head"]
 
-    def placed(parts, sx=0):
-        zero, palm, out = np.zeros(3), np.array([0, .003, .097]), []  # as in held_buttons.cpp
-        there = rotate_x((palm[None], None), at["tilt_deg"], zero)[0][0] + at["position"]
-        for (p, tri), colour in parts:
-            mesh = rotate_x(rotate_z((p - palm, tri), sx * at.get("roll_deg", 0)), at["tilt_deg"], zero)
-            p, tri = rotate_y(mesh, sx * at.get("yaw_deg", 0))
-            out.append(((p + there, tri), colour))
-        return out
-
     rolled = "roll_deg" in at  # then the whole handle is another one for each hand: `handle` is that for the right
-    nodes = {"base": base} if rolled else {"base": base, "handle": handle + placed(grip())}
-    for side, sx in (("right", 1), ("left", -1)):
-        nodes.update({f"{name}_{side}": placed(parts, sx) for name, parts in head(sx).items()})
-        if rolled:
-            nodes[f"handle_{side}"] += (handle if sx > 0 else mirrored(handle)) + placed(grip(), sx)
+    nodes = {"base": base} if rolled else {"base": base, "handle": handle + seated(grip(), at)}
+    nodes.update(two_heads(at))
+    if rolled:
+        for side, sx in (("right", 1), ("left", -1)):
+            nodes[f"handle_{side}"] += (handle if sx > 0 else mirrored(handle)) + seated(grip(), at, sx)
     write(type_name, nodes)
     # The model must stay inside its bounds in every position.
     center, moving = np.array(control["bounds"]["center"]), np.concatenate([m[0] for n, parts in nodes.items() if n != "base" for m, _ in parts])
@@ -312,7 +335,7 @@ def throttle_flat():
 
 def collective():
     """Lies beside the seat with its axis behind the hand; drawn at the bottom of its travel."""
-    control = json.loads((OUT / "collective_basic" / "control.json").read_text(encoding="utf-8"))
+    control = read_control("collective_basic")
     at, (_, y, z) = control["head"], control["pivot"]
 
     def placed(mesh):  # from the space of the controller, whose handle points straight at the axis
@@ -355,7 +378,7 @@ def rotate_z(mesh, degrees):
 
 
 def wheel():
-    control = json.loads((OUT / "wheel_basic" / "control.json").read_text(encoding="utf-8"))
+    control = read_control("wheel_basic")
     rim = control["rim"]
     hub = -.030  # the hub lies deeper than the rim
     p, tri = torus(rim, .0011, .0011, sides=12)
@@ -372,13 +395,35 @@ def wheel():
     parts += [(loft([(hub - .012, .046, .046, 0, 0), (hub + .008, .046, .046, 0, 0), (hub + .014, .036, .036, 0, 0)], axis="z", cut=.5), BODY),
               (loft([(hub + .0142, .024, .024, 0, 0), (hub + .0150, .024, .024, 0, 0)], axis="z", cut=.5), LIGHT),
               (loft([(hub + .0142, .021, .021, 0, 0), (hub + .0156, .021, .021, 0, 0)], axis="z", cut=.5), BODY)]
-    column = [(loft([(-.150, .026, .026, 0, 0), (-.050, .032, .032, 0, 0)], axis="z", cut=.5), BODY),
-              (loft([(-.0485, .036, .036, 0, 0), (-.0460, .036, .036, 0, 0)], axis="z", cut=.5), LIGHT)]
+    write("wheel_basic", set_up({"base": column(), "wheel": parts, **two_heads(control["head"])}, control, -control["rake_deg"]))
 
-    def placed(some):
-        return [((lambda m: (m[0] + control["center"], m[1]))(rotate_x(mesh, -control["rake_deg"], np.zeros(3))), colour) for mesh, colour in some]
 
-    write("wheel_basic", {"base": placed(column), "wheel": placed(parts)})
+def column():
+    return [(loft([(-.150, .026, .026, 0, 0), (-.050, .032, .032, 0, 0)], axis="z", cut=.5), BODY),
+            (loft([(-.0485, .036, .036, 0, 0), (-.0460, .036, .036, 0, 0)], axis="z", cut=.5), LIGHT)]
+
+
+def wheel_formula():
+    """A racing car: no rim, a grip for each hand on a box between them, paddles behind it for the gas and the brake."""
+    control = read_control("wheel_formula")
+    rim, (px, py, pz) = control["rim"], control["paddle_pivot"]
+
+    def plate(z1, z2, a, b, y=0, x=0, cut=.3):
+        return loft([(z1, a, b, x, -y), (z2, a, b, x, -y)], axis="z", cut=cut)
+
+    parts = [(loft([(-.036, .070, .040, 0, 0), (-.026, .092, .058, 0, 0), (-.010, .096, .062, 0, 0), (-.004, .088, .054, 0, 0)], axis="z", cut=.45), BODY),
+             (plate(-.0042, -.0030, .058, .031, -.002, cut=.2), LIGHT), (plate(-.0040, -.0022, .0555, .0285, -.002, cut=.2), RUBBER)]  # a dark screen
+    for i in range(-4, 5):  # lights over it, the middle one marks straight ahead
+        parts.append((plate(-.0042, -.0026, .0032, .0042 if i == 0 else .0022, .041, i * .012), LIGHT))
+    arms = [(loft([(x, h, d, -y, z) for x, h, d, y, z in way], axis="x", cut=.5), METAL) for way in (
+        ((.080, .013, .0070, .036, -.020), (.112, .010, .0065, .036, -.012), (rim, .008, .0060, .030, -.003)),
+        ((.080, .013, .0070, -.040, -.020), (.112, .010, .0065, -.047, -.012), (rim, .008, .0060, -.050, -.003)))]
+    parts += arms + mirrored(arms) + seated(grip(), control["head"], 1) + seated(grip(), control["head"], -1)
+    parts += [(loft([(-.046, .036, .036, 0, 0), (-.035, .036, .036, 0, 0)], axis="z", cut=.5), METAL)]  # the quick release
+    paddle = [(loft([(px, .012, .0016, -py, pz), (px + .030, .016, .0016, -py, pz), (px + .080, .019, .0016, -py - .004, pz + .003)], axis="x", cut=.5), METAL),
+              (loft([(px + .070, .013, .0004, -py - .004, pz + .0046), (px + .073, .013, .0004, -py - .004, pz + .0046)], axis="x"), LIGHT)]
+    nodes = {"base": column(), "wheel": parts, "paddle_right": paddle, "paddle_left": mirrored(paddle), **two_heads(control["head"])}
+    write("wheel_formula", set_up(nodes, control, -control["rake_deg"]))
 
 
 def rotate_y(mesh, degrees):
@@ -387,55 +432,76 @@ def rotate_y(mesh, degrees):
     return p @ np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]).T, tri
 
 
-def handlebar():
-    control = json.loads((OUT / "handlebar_basic" / "control.json").read_text(encoding="utf-8"))
-    center, sweep, pivot = np.array(control["grip"]["center"]), control["sweep_deg"], np.array(control["lever_pivot"])
+def handlebar_ends(control):
+    """What both handlebars have at the hands, for the right one: the grip that turns, the lever, and a way to put more on the grip."""
+    center, sweep, drop, pivot = np.array(control["grip"]["center"]), control["sweep_deg"], control.get("drop_deg", 0), np.array(control["lever_pivot"])
 
     def on_grip(mesh):  # from the grip's own space: +X outwards
-        p, tri = rotate_y(mesh, -sweep)
+        p, tri = rotate_y(rotate_z(mesh, -drop), -sweep)
         return p + center, tri
-
-    def left(parts):
-        return [((mesh[0] * (-1, 1, 1), mesh[1][:, ::-1]), colour) for mesh, colour in parts]
 
     def tube(x1, x2, r, cut=None):
         return loft([(x1, r, r, 0, 0), (x2, r, r, 0, 0)], axis="x", cut=cut)
 
-    inner = on_grip((np.array([[-.058, 0, 0]]), None))[0][0]
-    arm = [(loft([(.020, .0100, .0100, .004, -.004), (.075, .0100, .0100, -.004, -.004), (.135, .0095, .0095, -.016, .010),
-                  (inner[0], .0090, .0090, -inner[1], inner[2])], axis="x"), METAL),
-           (on_grip(tube(-.088, -.064, .0165, cut=.5)), BODY),   # the switches
-           (on_grip(tube(-.0735, -.0715, .0172, cut=.5)), LIGHT),
-           (on_grip(loft([(-.045, .0060, .0050, -.0905, -.002), (-.010, .0080, .0075, -.0790, 0)], axis="z", cut=.5)), METAL),  # holds the lever
-           (on_grip(tube(.0600, .0740, .0135, cut=.4)), METAL)]  # the weight at the end
-    held = [(on_grip(tube(-.058, .058, .0160)), RUBBER), (on_grip(tube(-.0600, -.0565, .0215)), BODY),
-            (on_grip(tube(.0540, .0560, .0172)), LIGHT)]
+    held = [(on_grip(tube(-.030, .058, .0160)), RUBBER), (on_grip(tube(-.0335, -.0295, .0205)), BODY), (on_grip(tube(.0540, .0560, .0172)), LIGHT)]
     for degrees in range(0, 360, 60):  # ribs; the light one on top shows how far the throttle is open
-        p, tri = loft([(-.050, .0009, .0016, -.0163, 0), (.050, .0009, .0016, -.0163, 0)], axis="x")
-        held.append((on_grip(rotate_x((p, tri), degrees, np.zeros(3))), METAL if degrees else LIGHT))
+        mesh = loft([(-.024, .0009, .0016, -.0163, 0), (.050, .0009, .0016, -.0163, 0)], axis="x")
+        held.append((on_grip(rotate_x(mesh, degrees, np.zeros(3))), METAL if degrees else LIGHT))
     lever = [(loft([(x, .0045, w, 0, z) for x, w, z in ((-.010, .0080, .004), (.012, .0075, -.004), (.050, .0060, -.012), (.110, .0055, -.012), (.138, .0050, -.006))],
                    axis="x", cut=.5), METAL),
              (loft([(x, .0048, .0010, 0, z) for x, z in ((.040, -.0105), (.110, -.012))], axis="x"), LIGHT)]
-    lever = [((lambda m: (m[0] + pivot, m[1]))(rotate_y(mesh, -sweep)), colour) for mesh, colour in lever]
+    lever = [((lambda m: (m[0] + pivot, m[1]))(rotate_y(rotate_z(mesh, -drop), -sweep)), colour) for mesh, colour in lever]
+    weight = (on_grip(tube(.0600, .0740, .0135, cut=.4)), METAL)  # at the end
+    return on_grip, tube, held, lever, weight
+
+
+def write_handlebar(type_name, control, base, bar, held, lever):
+    heads = two_heads(control["head"])
+    nodes = {"base": base, "bar": bar + mirrored(held), "throttle": held, "brake_lever": lever, "clutch_lever": mirrored(lever), **heads}
+    write(type_name, set_up(nodes, control, control["rake_deg"]))
+
+
+def handlebar():
+    control = read_control("handlebar_basic")
+    on_grip, tube, held, lever, weight = handlebar_ends(control)
+    inner = on_grip((np.array([[-.034, 0, 0]]), None))[0][0]
+    pivot = control["lever_pivot"]
+    arm = [(loft([(.020, .0100, .0100, .004, -.004), (.075, .0100, .0100, -.004, -.004), (.135, .0095, .0095, -.016, .010),
+                  (inner[0], .0090, .0090, -inner[1], inner[2])], axis="x"), METAL),
+           (loft([(pivot[2] - .002, .0080, .0060, pivot[0] - .004, -pivot[1]), (.040, .0070, .0060, pivot[0] - .012, -.020)], axis="z", cut=.5), METAL),  # holds the lever
+           weight]
     top = [(slab(-.012, .010, .050, .026, cut=.6), BODY), (slab(.0102, .0112, .0020, .018, 0, 0), LIGHT)]  # straight ahead
     base = [(loft([(-.110, .020, .020, 0, 0), (-.036, .024, .024, 0, 0)], cut=.5), BODY),
             (loft([(-.034, .046, .030, 0, 0), (-.022, .046, .030, 0, 0)], cut=.6), BODY),
             (loft([(-.0215, .034, .022, 0, 0), (-.0200, .034, .022, 0, 0)], cut=.6), LIGHT),
             (slab(-.028, -.024, .0020, .010, 0, -.040), LIGHT)]
+    write_handlebar("handlebar_basic", control, base, top + arm + mirrored(arm), held, lever)
 
-    def placed(some):
-        return [((lambda m: (m[0] + control["center"], m[1]))(rotate_x(mesh, control["rake_deg"], np.zeros(3))), colour) for mesh, colour in some]
 
-    nodes = {"base": placed(base), "bar": placed(top + arm + left(arm) + left(held)), "throttle": placed(held),
-             "brake_lever": placed(lever), "clutch_lever": placed(left(lever))}
-    write("handlebar_basic", nodes)
-    reach = max(np.linalg.norm(m[0] - control["bounds"]["center"], axis=1).max() for parts in nodes.values() for m, _ in parts)
-    print(f"  reaches {reach:.3f} of {control['bounds']['radius']} m")
-    assert reach < control["bounds"]["radius"]
+def handlebar_sport():
+    """Two short bars clamped to the tubes of the fork, low and swept back, with a small dash between them."""
+    control = read_control("handlebar_sport")
+    on_grip, tube, held, lever, weight = handlebar_ends(control)
+    inner, pivot, fork = on_grip((np.array([[-.034, 0, 0]]), None))[0][0], control["lever_pivot"], .088
+    arm = [(slab(-.060, .016, .0185, .0185, fork, -.030, cut=.5), METAL), (slab(.0162, .0172, .0120, .0120, fork, -.030, cut=.5), LIGHT),
+           (slab(-.028, -.002, .0260, .0240, fork, -.030, cut=.5), BODY),  # the clamp
+           (loft([(fork + .012, .0105, .0105, .014, -.026), (inner[0], .0092, .0092, -inner[1], inner[2])], axis="x"), METAL),
+           (loft([(pivot[2] - .002, .0080, .0060, pivot[0] - .004, -pivot[1]), (.004, .0070, .0060, pivot[0] - .014, .000)], axis="z", cut=.5), METAL), weight]
+    top = [(loft([(.004, .070, .021, 0, -.024), (.012, .070, .021, 0, -.024)], cut=.6), BODY), (slab(-.004, .0050, .030, .036, 0, -.006, cut=.6), BODY),
+           (slab(.0122, .0130, .0020, .016, 0, -.024), LIGHT)]  # straight ahead
+    lean = lambda mesh: rotate_x(mesh, 38, np.array([0, .020, -.062]))
+    dash = [(lean(slab(.012, .026, .066, .034, 0, -.075, cut=.4)), BODY), (lean(slab(.0262, .0272, .056, .0255, 0, -.075, cut=.3)), LIGHT),
+            (lean(slab(.0262, .0280, .0540, .0235, 0, -.075, cut=.3)), RUBBER)]
+    for i in range(-3, 4):
+        dash.append((lean(slab(.0278, .0288, .0045, .0014, i * .0135, -.092)), LIGHT))
+    base = [(loft([(-.110, .020, .020, 0, 0), (-.050, .026, .026, 0, 0)], cut=.5), BODY),
+            (loft([(-.050, .062, .024, 0, -.016), (-.040, .062, .024, 0, -.016)], cut=.6), BODY),
+            (loft([(-.0395, .050, .017, 0, -.016), (-.0380, .050, .017, 0, -.016)], cut=.6), LIGHT)]
+    write_handlebar("handlebar_sport", control, base, top + dash + arm + mirrored(arm), held, lever)
 
 
 def shifter():
-    control = json.loads((OUT / "shifter_basic" / "control.json").read_text(encoding="utf-8"))
+    control = read_control("shifter_basic")
     top, y, r = control["plate_height"], control["grip"]["center"][1], .023
     # The slots and the numbers of the gears are drawn on the plate, because they are a setting.
     base = [(slab(0, .003, .054, .054, cut=.35), BODY), (slab(.007, top, .048, .048, cut=.35), BODY)]
@@ -514,18 +580,7 @@ def grid():
         write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
-stick()
-stick_center()
-throttle()
-throttle_flat()
-collective()
-wheel()
-handlebar()
-shifter()
-button()
-toggle()
-knob_round()
-selector()
-slider()
-keyboard()
-grid()
+MAKERS = [stick, stick_center, throttle, throttle_flat, collective, wheel, wheel_formula, handlebar, handlebar_sport, shifter, button, toggle, knob_round, selector, slider, keyboard, grid]
+for make in MAKERS:  # or only those named on the command line
+    if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
+        make()

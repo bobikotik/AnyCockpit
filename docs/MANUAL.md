@@ -52,7 +52,8 @@ Profile `helicopter`: the collective at the left hip and a floor joystick as the
 Profile `car`, or "Add a control" → "Steering wheel". Take the rim anywhere with the grip, with one hand or two, and shift your hands as you like. Two hands turn it together. Let go with both and it returns smoothly to the centre.
 
 - **Pedals**: right trigger is gas, left trigger is brake, both smooth. They work while at least one hand is on the wheel or the gear shifter, also with the trigger of the free hand. So the ray does not press buttons then, only a finger does. If the other hand holds a joystick, for example, its trigger is a button of the joystick.
-- **Buttons** of the two hands are separate: `wheel.left.lower`, `wheel.right.lower` and so on.
+- **Buttons** of the two hands are separate: `wheel.left.lower`, `wheel.right.lower` and so on. The rim carries the upper part of a Quest controller for each hand. It goes along the rim with the hand, so the buttons are always under the thumb.
+- **Model** in "Properties": the round one, or a racing one with a grip for each hand and paddles that show the gas and the brake. On that the hands do not slide, so its travel is 270° normally.
 - **Properties**: travel from lock to lock (180–1080°, normally 540°; set the same in the game), return to centre, thumbsticks.
 
 ### Handlebar
@@ -60,6 +61,7 @@ Profile `car`, or "Add a control" → "Steering wheel". Take the rim anywhere wi
 "Add a control" → "Handlebar". Each hand takes its own grip. Steer with both hands or one; let go with both and it straightens.
 
 - **Gas**: turn the right wrist towards you, as on a motorcycle. Zero is the pose of the hand when it took hold; letting go closes the throttle. The travel (normally 50°) is in "Properties".
+- **Model** in "Properties": wide, or a sports bike, lower, narrower and swept back, with less travel. Both have the buttons of the controllers at the thumbs.
 - **Levers**: right trigger is the brake, left trigger the clutch. In the game you can also bind the rear brake to the left lever.
 - **Properties** → "Gas" → "trigger": right trigger is gas, left trigger brake, as on the steering wheel.
 - Channels: `steer`, `gas`, `brake`, `clutch`; the buttons of the hands are separate: `handlebar.right.lower` and so on.

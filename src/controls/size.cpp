@@ -17,7 +17,7 @@ float size_of(const Placement& c, const std::vector<Placement>& all) {
 }
 
 Sized sized(nlohmann::json params, float size) {
-    if (!params.contains("head")) return {std::move(params), size, size, {}};
+    if (!params.contains("head") || params["head"].contains("apart")) return {std::move(params), size, size, {}};
     if (size == 1) return {std::move(params)};
     const auto put = [](nlohmann::json& to, Vec3 v) { to = {v.x, v.y, v.z}; };
     // Where the handle stands on the base.
