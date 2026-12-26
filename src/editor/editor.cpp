@@ -210,18 +210,17 @@ void Editor::show(int page) {
 }
 
 void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, float dt) {
-    if (const int moved = cockpit_.take_moved(); moved >= 0) {
-        const auto& i = cockpit_.instances()[moved];
-        const Pose pose = i.pose;
-        const std::string panel = i.panel >= 0 ? cockpit_.instances()[i.panel].id : "";
-        const std::string board = i.on >= 0 ? cockpit_.instances()[i.on].id : "";
-        const Slot slot = i.slot;
-        const Mount mount = i.mount;
+    if (const std::vector<int> moved = cockpit_.take_moved(); !moved.empty()) {
         change([&](Profile& p) {
-            Placement& c = p.controls[moved];
-            c.pose = pose, c.panel = panel, c.slot = slot;
-            c.board = board, c.mount = board.empty() ? Mount{} : mount;
-            if (i.follow.seat) c.params["follows"]["seat"] = seat_to_json(cockpit_.seat());
+            for (const int n : moved) {
+                const auto& i = cockpit_.instances()[n];
+                Placement& c = p.controls[n];
+                c.pose = i.pose, c.slot = i.slot;
+                c.panel = i.panel >= 0 ? cockpit_.instances()[i.panel].id : "";
+                c.board = i.on >= 0 ? cockpit_.instances()[i.on].id : "";
+                c.mount = c.board.empty() ? Mount{} : i.mount;
+                if (i.follow.seat) c.params["follows"]["seat"] = seat_to_json(cockpit_.seat());
+            }
         });
         // Taking hold of a control opens its page, unless the player is somewhere deeper in the menu.
         if (page_ <= Page::Add) go(Page::Control);

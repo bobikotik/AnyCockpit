@@ -12,7 +12,7 @@ namespace {
 constexpr Vec3 kUp{0, 1, 0};
 constexpr Edge kEdges[] = {Edge::Far, Edge::Left, Edge::Right, Edge::Near};
 constexpr float kUsualAngle = 45;
-constexpr float kFlat = 10, kMostAngle = 90;  // degrees
+constexpr float kFlat = 10, kStands = 90;  // degrees
 
 // The frame at the middle of an edge: -Z points away from the board.
 Pose edge_frame(const Board& b, Edge edge) {
@@ -86,13 +86,21 @@ std::optional<Found> join_to(const Board& board, const Board& panel, const Pose&
     const float angle = std::atan2(ahead.y, up.y) * kDegreesPerRadian;
     const Vec3 way = std::fabs(angle) < 45 ? ahead : up * (angle > 0 ? -1.0f : 1.0f);
     best->mount.turn = std::atan2(-way.x, -way.z) * kDegreesPerRadian;
-    best->mount.angle = std::clamp(angle, -kMostAngle, kMostAngle);
+    best->mount.angle = std::clamp(angle, -kStands, kStands);
     return best;
 }
 
 Mount rounded(Mount m) {
     const auto to = [](float v, float step) { return std::round(v / step) * step; };
-    return {m.edge, to(m.x, 0.01f), to(m.z, 0.01f), to(m.turn, 5), to(m.angle, 15)};
+    return {m.edge, to(m.x, 0.01f), to(m.z, 0.01f), to(m.turn, 5), to(m.angle, 5)};
+}
+
+Mount within(const Board& board, Mount m) {
+    const float half = m.edge == Edge::None ? board.half_x : edge_half(board, m.edge);
+    m.x = std::clamp(m.x, -half, half);
+    m.z = m.edge == Edge::None ? std::clamp(m.z, -board.half_z, board.half_z) : 0;
+    m.angle = std::clamp(m.angle, -kMostAngle, kMostAngle);
+    return m;
 }
 
 Mount free_mount(const Profile& profile, const Placement& on, const std::string& type, const ControlTypes& types) {
@@ -168,12 +176,8 @@ void settle_on_boards(Profile& profile, const ControlTypes& types) {
             if (!board || !board->carries || !types.count(c.type) || (hinged(c.mount) && !panel) || !settle(on)) {
                 c.board.clear();
             } else {
-                Mount& m = c.mount;
-                const float half = m.edge == Edge::None ? board->half_x : edge_half(*board, m.edge);
-                m.x = std::clamp(m.x, -half, half);
-                m.z = m.edge == Edge::None ? std::clamp(m.z, -board->half_z, board->half_z) : 0;
-                m.angle = std::clamp(m.angle, -kMostAngle, kMostAngle);
-                c.pose = profile.controls[on].pose * mounted(*board, m, foot_of(c, m, types));
+                c.mount = within(*board, c.mount);
+                c.pose = profile.controls[on].pose * mounted(*board, c.mount, foot_of(c, c.mount, types));
             }
         }
         done[n] = 2;

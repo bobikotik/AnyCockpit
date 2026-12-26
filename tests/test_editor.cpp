@@ -1165,6 +1165,15 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
     CHECK(length((world_of(button).p - was) - (world_of("grid").p - panel_was)) < 1e-4f);
     CHECK(placed(button) == "grid");
 
+    // One hand cannot take the button off: it takes the panel.
+    grab(world_of(button).apply({0, 0.012f, 0.004f}));
+    CHECK(r.cockpit->instances()[r.cockpit->selected()].id == "grid");
+    put({});
+    // So the left one holds the panel all the time.
+    r.hands[0].state.palm = translation(world_of("grid").apply(Grid{}.handle()));
+    r.step();
+    r.hands[0].grip = 1;
+    r.step();
     // Two cells to the right it falls into place although the hand is a little off; far away it is on its own.
     grab(world_of(button).apply({0, 0.012f, 0.004f}));
     put(world_of("grid").rotate({2 * Grid::kCellX + 0.01f, 0.01f, 0}));
@@ -1181,6 +1190,16 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
     put(world_of("grid").rotate({-Grid::kCellX, 0, 0}));
     CHECK(placed(button) == "grid");
     CHECK((r.control(button).slot.column != 1 || r.control(button).slot.row != 0));
+    // It is still in the left hand, although the profile has changed so often.
+    const float height = world_of("grid").p.y;
+    r.hands[0].state.palm.p.y += 0.05f;
+    r.step();
+    CHECK(world_of("grid").p.y == Approx(height + 0.05f).epsilon(0.001));
+    r.hands[0].grip = 0;
+    r.step(2);
+    CHECK(r.control("grid").pose.p.y == Approx(height + 0.05f).epsilon(0.001));
+    r.hands[0] = idle();
+    r.step();
 
     const Profile saved = parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true));
     CHECK(saved.controls.back().panel == "grid");

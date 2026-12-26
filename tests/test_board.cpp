@@ -120,7 +120,7 @@ TEST_CASE("boards: how something is turned survives being laid on the surface") 
     }
     const Board panel{0.1f, 0.06f, false};
     const Vec3 hinge{0, 0, panel.half_z};
-    for (const float angle : {-90.0f, -45.0f, 0.0f, 45.0f, 90.0f}) {
+    for (const float angle : {-90.0f, -47.0f, 0.0f, 33.0f, 90.0f}) {
         CAPTURE(angle);
         for (const Edge edge : {Edge::Far, Edge::Left, Edge::Right, Edge::Near}) {
             const auto joined = join_to(b, panel, mounted(b, {edge, 0.04f, 0, 0, angle}, hinge), 0.01f);
@@ -201,10 +201,57 @@ TEST_CASE("boards: arranging by hand") {
     CHECK(near(world(2).p - wing, moved));
     CHECK(c.instances()[0].on == -1);  // not onto its own plate
     drop();
-    // And lifted off it is on its own again.
-    take(world(1).apply(types().at("stick_basic").center));
-    move({0, 0.15f, 0});
+    // One hand cannot lift it off: it takes all of it.
+    const auto second = [&](Vec3 at, float grip, float trigger = 0) {
+        hands[0].valid = true;
+        hands[0].state.palm = hands[0].aim = translation(at);
+        hands[0].fingertip = at;
+        hands[0].grip = grip, hands[0].state.trigger = trigger;
+        step();
+    };
+    const auto handle = [&] { return world(1).apply(types().at("stick_basic").center); };
+    take(handle());
+    CHECK(c.selected() == 0);
+    move({0, 0.1f, 0});
+    CHECK(c.instances()[1].on == 0);
+    // While that hand has it, the other one can.
+    Vec3 at = handle();
+    second(at, 0);
+    CHECK(c.instances()[1].reachable);
+    CHECK_FALSE(c.instances()[0].reachable);
+    second(at, 1);
+    CHECK(c.selected() == 1);
+    second(at + Vec3{0, 0.15f, 0}, 1);
     CHECK(c.instances()[1].on == -1);
+    second(at + Vec3{0, 0.15f, 0}, 0);
+    second({0, 2, 0}, 0);
+    CHECK(c.take_moved() == std::vector<int>{1, 0});  // the table has a new place too
+
+    // A joined panel turns about its joint.
+    const auto hinge = [&] { return world(2).apply({0, 0, c.instances()[2].board->half_z}); };
+    c.update(hands, kDt);
+    const Vec3 joint = hinge();
+    const float was = c.instances()[2].mount.angle;
+    at = world(2).apply(bar(2));
+    second(at, 0), second(at, 1);
+    CHECK(c.selected() == 2);
+    const Vec3 arm = inverse(world(0)).rotate(at - joint);  // the joint goes towards and away from the player
+    second(joint + world(0).rotate(rotation({0, 0, 1}, -70).rotate(arm)), 1);
+    CHECK(c.instances()[2].on == 0);
+    CHECK(near(hinge(), joint, 0.002f));
+    CHECK(c.instances()[2].mount.angle == Approx(was + 70).epsilon(0.03));
+    second({joint.x - 1, joint.y, joint.z}, 1);  // pulling does not part it
+    CHECK(c.instances()[2].on == 0);
+    // The trigger does, and it does not jump back at once.
+    at = world(2).apply(bar(2));
+    second(at, 1), second(at, 1, 1), second(at, 1, 0);
+    CHECK(c.instances()[2].on == -1);
+    second(at + Vec3{0, 0.01f, 0}, 1);
+    CHECK(c.instances()[2].on == -1);
+    second(at + Vec3{-0.4f, 0.3f, 0}, 1);
+    second(at, 1);
+    CHECK(c.instances()[2].on == 0);
+    second(at, 0);
     drop();
 }
 
@@ -274,7 +321,7 @@ TEST_CASE("boards: a window of the desktop is joined like a panel and keeps its 
 }
 
 TEST_CASE("boards: the drawing stays within its sphere at every angle") {
-    for (float angle = -90; angle <= 90; angle += 15)
+    for (float angle = -kMostAngle; angle <= kMostAngle; angle += 15)
         for (const float depth : {10.0f, 100.0f}) {
             const auto board = make_control("grid", {{"layout", "free"}, {"width_cm", 30}, {"depth_cm", depth}});
             board->join(angle);

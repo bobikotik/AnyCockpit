@@ -72,14 +72,17 @@ public:
     void fit(int instance, float aspect);  // what it shows has this shape now
     const std::map<std::string, ControlType>& types() const { return types_; }
 
-    // In editing mode the grip moves controls instead of using them, and the trigger selects.
+    // In editing mode the grip moves controls instead of using them, and the trigger selects. What stands on a panel or is joined to
+    // one is fixed: a hand that takes any part of it moves all of it. While one hand has the whole, the other can take a single
+    // part: a control comes off, a joined panel turns about its joint until the trigger parts it.
     void set_editing(bool on);
     bool editing() const { return editing_; }
     void set_snap(bool on) { snap_ = on; }
     int selected() const { return selected_; }  // index into instances(), -1 if none
     void select(int instance) { selected_ = instance; }
     int take_used() { return std::exchange(used_, -1); }  // the control that was just taken or pressed, not while editing
-    int take_moved() { return std::exchange(moved_, -1); }  // the control that has just been put down
+    // The controls that have just been put down, and if there are any, also what the other hand still has: all of that has a new place.
+    std::vector<int> take_moved();
 
     // The menu is pressed like any other control, only not by the hand that carries it. nullptr hides it.
     // `open`: it takes the controllers from the game; otherwise it is only the button that opens it.
@@ -141,6 +144,11 @@ private:
         bool resting = false;  // on a real joystick: whatever the fingers do there, they do to that
         std::optional<Pose> palm;  // in this frame
         int moving = -1;       // in editing mode
+        bool turning = false;  // that is a joined panel, which stays at its joint
+        bool loose = false;    // the trigger has parted it: it does not join again before it was away from everything
+        bool first = true;     // the other hand had nothing then; what it takes later joins this, not the other way round
+        Pose hinge_from;       // the palm that took it, in the space of the joint at 0 degrees
+        Mount hinge_was;
         Pose grabbed;          // the moving control relative to the palm
         float hide_for = 0;  // seconds
         bool pedal = false;  // the trigger is a pedal; not before it was let go once
@@ -163,15 +171,19 @@ private:
     bool carry_menu(int hand, const HandFrame& frame, bool squeezed);  // true: the hand is busy with it
     // Where a control can be taken in editing mode, in its own space. A panel offers its handle and its empty cells, so
     // that what stands on it can be taken too.
-    struct Spot { Vec3 at; float radius; };
+    struct Spot { Vec3 at; float radius; float behind = 0; };  // `behind`: how much nearer than others it has to be
     std::vector<Spot> spots(int instance) const;
     bool occupied(int panel, Slot slot, Cells size, int except = -1) const;
     void drop_into_cell(int instance, const Pose& wanted);
-    void drop_on_board(int instance, const Pose& wanted);
+    bool drop_on_board(int instance, const Pose& wanted, bool may_join);
     bool stands_on(int instance, int other) const;  // also by way of others
     static void measure(Instance& i);
     void carry(int instance);  // what stands on it goes along
-    int within_reach(Vec3 palm) const;
+    int within_reach(Vec3 palm, int hand) const;
+    int carrier(int instance) const;  // the panel it stands on or is joined to, or -1
+    int whole(int instance) const;    // what carries all of it, or itself
+    void turn_joint(int hand, const Pose& palm);
+    bool read_trigger(int hand, const HandFrame& frame);  // it went down in this frame
     int aimed_at(const Pose& aim) const;
     IControl& target(int index) { return index == kMenu ? *menu_ : *instances_[index].control; }
     Pose target_pose(int index) const { return index == kMenu ? menu_pose_ : world(instances_[index]); }
@@ -185,7 +197,8 @@ private:
     int carrying_ = -1;  // hand
     bool bar_near_ = false;
     bool editing_ = false, snap_ = true;
-    int selected_ = -1, moved_ = -1, used_ = -1;
+    int selected_ = -1, used_ = -1;
+    std::vector<int> moved_;
     std::vector<Instance> instances_;
     std::vector<RealDevice> devices_;
     std::array<Hand, 2> hands_;

@@ -20,6 +20,8 @@ constexpr float kRests = 0.07f, kLeaves = 0.10f;  // metres from the palm to the
 constexpr float kMovedRoom = 0.5f, kTurnedRoom = 0.87f;  // metres; the cosine of 30 degrees
 constexpr float kSpot = 0.024f, kCellReach = 0.065f;  // the second is more than the way to a neighbouring cell
 constexpr float kOnBoard = 0.05f, kAtEdge = 0.07f;  // metres to the surface and to the edge of a board
+constexpr float kSurface = 0.06f;  // between the places where a free panel can be taken
+constexpr float kAtHinge = 0.05f;  // a hand so near to the joint turns the panel by the wrist
 constexpr float kRayLength = 1.5f;
 constexpr float kFingerNear = 0.05f;     // the finger takes over from the ray
 constexpr float kFingerRelease = 0.003f;  // above the surface
@@ -71,7 +73,13 @@ void Cockpit::apply(const Profile& profile) {
     }
     for (int hand = 0; hand < 2; ++hand) {
         release(hand);
-        hands_[hand].moving = -1;
+        // What a hand is moving stays in it, if nothing else has changed about its place.
+        if (int& moving = hands_[hand].moving; moving >= 0) {
+            const Instance& was = instances_[moving];
+            const auto now = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == was.id && o.type.type == was.type.type; });
+            moving = now == fresh.end() ? -1 : static_cast<int>(now - fresh.begin());
+            if (moving >= 0 && hands_[hand].turning && (now->on < 0 || !hinged(now->mount) || fresh[now->on].id != instances_[was.on].id)) moving = -1;
+        }
         if (hands_[hand].pointer.instance != kMenu) unpress(hand);
     }
     const std::string selected = selected_ >= 0 ? instances_[selected_].id : "";
@@ -99,7 +107,8 @@ void Cockpit::apply(const Profile& profile) {
     instances_ = std::move(fresh);
     for (Instance& i : instances_) settle(i);
     hide_both_ = profile.hide_both_controllers;
-    selected_ = moved_ = used_ = -1;
+    selected_ = used_ = -1;
+    moved_.clear();
     for (size_t n = 0; n < instances_.size(); ++n)
         if (instances_[n].id == selected) selected_ = static_cast<int>(n);
 }
@@ -187,19 +196,49 @@ std::vector<Cockpit::Spot> Cockpit::spots(int n) const {
     for (int row = 0; !g.free && row < g.rows; ++row)
         for (int column = 0; column < g.columns; ++column)
             if (!occupied(n, {column, row}, {})) all.push_back({g.cell({column, row}), kSpot});
+    if (g.free) {  // all of the surface, but what stands there goes first
+        const int columns = std::max(1, static_cast<int>(g.width / kSurface)), rows = std::max(1, static_cast<int>(g.depth / kSurface));
+        for (int row = 0; row < rows; ++row)
+            for (int column = 0; column < columns; ++column)
+                all.push_back({{g.width * ((static_cast<float>(column) + 0.5f) / static_cast<float>(columns) - 0.5f), 0, g.depth * ((static_cast<float>(row) + 0.5f) / static_cast<float>(rows) - 0.5f)}, kSpot, 0.03f});
+    }
     return all;
 }
 
-int Cockpit::within_reach(Vec3 palm) const {
+std::vector<int> Cockpit::take_moved() {
+    if (!moved_.empty())
+        for (const Hand& h : hands_)
+            if (h.moving >= 0) moved_.push_back(h.moving);
+    return std::exchange(moved_, {});
+}
+
+int Cockpit::carrier(int n) const { return instances_[n].panel >= 0 ? instances_[n].panel : instances_[n].on; }
+
+int Cockpit::whole(int n) const {
+    for (int left = static_cast<int>(instances_.size()); carrier(n) >= 0 && left > 0; --left) n = carrier(n);
+    return n;
+}
+
+// What this hand would take there. If the other hand has the whole of it, a single part, else the whole.
+int Cockpit::within_reach(Vec3 palm, int hand) const {
+    const int held = hands_[1 - hand].moving;
+    const auto part_of_held = [&](int n) {
+        for (int on = carrier(n), left = static_cast<int>(instances_.size()); held >= 0 && on >= 0 && left > 0; on = carrier(on), --left)
+            if (on == held) return true;
+        return false;
+    };
     int best = -1;
     float smallest = 0.06f;
-    for (int n = 0; n < static_cast<int>(instances_.size()); ++n)
+    for (int n = 0; n < static_cast<int>(instances_.size()); ++n) {
+        const int takes = part_of_held(n) ? n : whole(n);
+        if (takes == held) continue;
         for (const Spot& s : spots(n)) {
-            const float gap = length(world(instances_[n]).apply(s.at) - palm) - s.radius;
+            const float gap = length(world(instances_[n]).apply(s.at) - palm) - s.radius + s.behind;
             if (gap >= smallest) continue;
-            best = n;
+            best = takes;
             smallest = gap;
         }
+    }
     return best;
 }
 
@@ -211,9 +250,9 @@ int Cockpit::aimed_at(const Pose& aim) const {
         for (const Spot& s : spots(n)) {
             const Vec3 to = world(instances_[n]).apply(s.at) - aim.p;
             const float along = dot(to, direction);
-            if (along <= 0 || along >= nearest || length(to - direction * along) > s.radius) continue;
+            if (along <= 0 || along + s.behind >= nearest || length(to - direction * along) > s.radius) continue;
             best = n;
-            nearest = along;
+            nearest = along + s.behind;
         }
     return best;
 }
@@ -271,18 +310,24 @@ void Cockpit::carry(int n) {
 }
 
 // What is held close over a free panel stands on it, and the edge of a panel jumps to that of another one.
-void Cockpit::drop_on_board(int n, const Pose& wanted) {
+bool Cockpit::drop_on_board(int n, const Pose& wanted, bool may_join) {
     Instance& i = instances_[n];
     i.on = -1;
-    if (i.panel >= 0) return;
+    if (i.panel >= 0) return false;
+    int later = -1;  // what the other hand took after this
+    for (int hand = 0; hand < 2; ++hand)
+        if (hands_[hand].moving == n && hands_[hand].first) later = hands_[1 - hand].moving;
     float nearest = kAtEdge;
+    bool close = false;
     for (int k = 0; k < static_cast<int>(instances_.size()); ++k) {
         const Instance& o = instances_[k];
-        if (k == n || !o.board || !o.board->carries || stands_on(k, n)) continue;
+        if (k == n || !o.board || !o.board->carries || stands_on(k, n) || (later >= 0 && whole(k) == later)) continue;
         const Pose there = inverse(o.pose) * wanted;
         const auto found = i.board ? join_to(*o.board, *i.board, there, kAtEdge) : o.board->free ? place_on(*o.board, there, i.foot, kOnBoard) : std::nullopt;
         if (!found || found->gap >= nearest) continue;
         nearest = found->gap;
+        close = true;
+        if (!may_join) continue;
         i.on = k;
         i.mount = snap_ ? rounded(found->mount) : found->mount;
     }
@@ -293,39 +338,94 @@ void Cockpit::drop_on_board(int n, const Pose& wanted) {
         i.type.radius = i.control->radius() * i.whole;
     }
     if (i.on >= 0) i.pose = instances_[i.on].pose * mounted(*instances_[i.on].board, i.mount, i.foot);
+    return close;
+}
+
+// The panel follows the hand like a door: about its joint, and along the edge.
+void Cockpit::turn_joint(int hand, const Pose& palm) {
+    Hand& h = hands_[hand];
+    Instance& i = instances_[h.moving];
+    const Instance& on = instances_[i.on];
+    Mount flat = h.hinge_was;
+    flat.angle = 0;
+    const Pose at = inverse(on.pose * mounted(*on.board, flat, {})) * palm, turned = at * inverse(h.hinge_from);
+    const auto angle = [](Vec3 v) { return std::atan2(v.y, -v.z) * kDegreesPerRadian; };
+    const Vec3 was = h.hinge_from.p;
+    const bool wrist = std::hypot(was.y, was.z) < kAtHinge;
+    Mount m = h.hinge_was;
+    m.angle += wrist ? std::atan2(turned.m[2][1], turned.m[1][1]) * kDegreesPerRadian : std::remainder(angle(at.p) - angle(was), 360.0f);
+    if (m.edge != Edge::None) m.x += at.p.x - was.x;
+    m = within(*on.board, snap_ ? rounded(m) : m);
+    if (m == i.mount) return;
+    if (snap_) h.haptic = strongest(h.haptic, haptic::step(0.3f));
+    i.mount = m;
+    i.control->join(m.angle);
+    i.type.radius = i.control->radius() * i.whole;
+    i.pose = on.pose * mounted(*on.board, m, i.foot);
+}
+
+bool Cockpit::read_trigger(int hand, const HandFrame& f) {
+    Hand& h = hands_[hand];
+    const bool was = std::exchange(h.trigger, f.state.trigger > (h.trigger ? 0.4f : 0.6f));
+    return h.trigger && !was;
 }
 
 void Cockpit::edit(int hand, const HandFrame& f, bool squeezed) {
     Hand& h = hands_[hand];
+    const Pose palm = inverse(seat_) * f.state.palm;
     if (h.moving >= 0) {
         Instance& i = instances_[h.moving];
+        const bool clicked = read_trigger(hand, f);
         if (!h.latch.held()) {
-            moved_ = std::exchange(h.moving, -1);
+            moved_.push_back(std::exchange(h.moving, -1));
             h.haptic = haptic::kLetGo;
             return;
         }
+        if (clicked && i.board && i.on >= 0) {
+            h.turning = false, h.loose = true;
+            h.grabbed = inverse(palm) * i.pose;
+            h.haptic = strongest(h.haptic, haptic::kRelease);
+        }
+        if (h.turning) {
+            turn_joint(hand, palm);
+            carry(h.moving);
+            return;
+        }
         const Vec3 before = i.pose.p;
-        const Pose wanted = inverse(seat_) * f.state.palm * h.grabbed;
+        const Pose wanted = palm * h.grabbed;
         const int panel = i.panel;
         const Slot slot = i.slot;
         const int on = i.on;
         const Edge edge = i.mount.edge;
         i.pose = snap_ && !i.follows() ? snapped(wanted) : wanted;
         drop_into_cell(h.moving, wanted);
-        drop_on_board(h.moving, wanted);
+        h.loose = drop_on_board(h.moving, wanted, !h.loose) && h.loose;
         if (i.on >= 0 && (i.on != on || i.mount.edge != edge)) h.haptic = strongest(h.haptic, haptic::kPress);
         if (i.panel >= 0 && (i.panel != panel || i.slot.column != slot.column || i.slot.row != slot.row)) h.haptic = strongest(h.haptic, haptic::kPress);
         else if (snap_ && length(i.pose.p - before) > 0.001f) h.haptic = strongest(h.haptic, haptic::step(0.2f));
         carry(h.moving);
         return;
     }
-    const int target = within_reach(f.state.palm.p);
-    if (target >= 0) instances_[target].reachable = true;
-    if (squeezed && target >= 0 && hands_[1 - hand].moving != target) {
+    const int target = within_reach(f.state.palm.p, hand);
+    if (target >= 0)  // all that would move lights up
+        for (int n = 0; n < static_cast<int>(instances_.size()); ++n)
+            for (int on = n, left = static_cast<int>(instances_.size()); on >= 0 && left > 0; on = carrier(on), --left)
+                if (on == target) instances_[n].reachable = true;
+    if (squeezed && target >= 0) {
         unpress(hand);
         h.moving = selected_ = target;
-        if (Instance& i = instances_[target]; i.seat) i.pose = inverse(seat_) * *i.seat * i.pose, i.seat.reset();  // the editor gives it a new one
-        h.grabbed = inverse(f.state.palm) * rigid(world(instances_[target]));
+        Instance& i = instances_[target];
+        if (i.seat) i.pose = inverse(seat_) * *i.seat * i.pose, i.seat.reset();  // the editor gives it a new one
+        h.grabbed = inverse(palm) * i.pose;
+        h.loose = false;
+        h.first = hands_[1 - hand].moving < 0;
+        h.trigger = f.state.trigger > 0.4f;
+        h.turning = i.board && i.on >= 0 && hinged(i.mount);
+        if (h.turning) {
+            Mount flat = h.hinge_was = i.mount;
+            flat.angle = 0;
+            h.hinge_from = inverse(instances_[i.on].pose * mounted(*instances_[i.on].board, flat, {})) * palm;
+        }
         h.haptic = haptic::kGrab;
         return;
     }
@@ -495,8 +595,7 @@ void Cockpit::drag(int hand, const HandFrame& f) {
 
 void Cockpit::point(int hand, const HandFrame& f) {
     Hand& h = hands_[hand];
-    const bool trigger_was = std::exchange(h.trigger, f.state.trigger > (h.trigger ? 0.4f : 0.6f));
-    h.clicked = h.trigger && !trigger_was;
+    h.clicked = read_trigger(hand, f);
     const Vec3 last_tip = h.had_tip ? h.last_tip : f.fingertip;
     h.last_tip = f.fingertip;
     h.had_tip = true;
@@ -625,7 +724,7 @@ void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
             unpress(n);
             h.had_tip = false;
             if (carrying_ == n) carrying_ = -1;
-            if (h.moving >= 0) moved_ = std::exchange(h.moving, -1);
+            if (h.moving >= 0) moved_.push_back(std::exchange(h.moving, -1));
             continue;
         }
         if (h.resting) {

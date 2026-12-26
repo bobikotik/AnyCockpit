@@ -136,13 +136,13 @@ void Editor::on_board(const Placement& p, int n) {
     };
     shift(5, joined ? tr("Along the edge") : tr("To the right"), &Mount::x);
     if (!joined) shift(6, tr("Towards me"), &Mount::z);
-    else add_turn(6, tr("Angle"), p, n, &Mount::angle, 15);
+    else add_turn(6, tr("Angle"), p, n, &Mount::angle, 5);
 }
 
 void Editor::add_turn(int row, const std::string& name, const Placement& p, int n, float Mount::* what, float step) {
     const auto by = [&](float degrees) {
         Mount to = p.mount;
-        to.*what = what == &Mount::angle ? std::clamp(to.*what + degrees, -90.0f, 90.0f) : std::remainder(to.*what + degrees, 360.0f);
+        to.*what = what == &Mount::angle ? std::clamp(to.*what + degrees, -kMostAngle, kMostAngle) : std::remainder(to.*what + degrees, 360.0f);
         return [this, n, to] { change([&](Profile& q) { q.controls[n].mount = to; }); };
     };
     add_stepper(menu_, row, name, number(std::round(p.mount.*what)) + "°", by(-step), by(step));
@@ -237,8 +237,8 @@ void Editor::settings_page() {
         add_choices(menu_, row++, s, params.contains(s.key) ? params[s.key] : s.choices.front().second, [set, key = s.key](const nlohmann::json& v) { set(key, v); });
     }
     if (joins(type) && !p.board.empty() && p.mount.edge == Edge::None) {  // the page of the control has no room for them
-        add_turn(row++, tr("Angle"), p, n, &Mount::angle, 15);
-        add_turn(row++, tr("Turn"), p, n, &Mount::turn, 15);
+        add_turn(row++, tr("Angle"), p, n, &Mount::angle, 5);
+        add_turn(row++, tr("Turn"), p, n, &Mount::turn, 5);
     }
     if (!b.mark_settings.empty()) menu_.button(row, 0, 12, tr("Each position: place, trigger, lever"), [this] { go(Page::Marks); });
 }

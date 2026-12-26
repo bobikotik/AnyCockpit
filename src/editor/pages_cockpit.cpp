@@ -20,6 +20,10 @@ void Editor::main_page() {
         snap_ = !snap_;
         cockpit_.set_snap(snap_);
     }, snap_);
+    if (editing) {
+        menu_.text(4, 0, 12, tr("One hand: the whole. The other one: a part of it"));
+        menu_.text(7, 0, 12, tr("Trigger: undock the panel in the hand"));
+    }
     menu_.button(5, 0, 12, tr("Add a control"), [this] { go(Page::Add); });
     menu_.button(6, 0, 12, tr("All controls: {}", std::to_string(profile_.controls.size())), [this] { go(Page::Controls); });
     menu_.button(8, 0, 12, tr("Put the cockpit in front of me"), [this] { recentre_ = true; });

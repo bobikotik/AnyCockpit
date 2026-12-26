@@ -32,7 +32,9 @@ struct Found {
 std::optional<Found> place_on(const Board& board, const Pose& thing, Vec3 foot, float reach);
 // The same for a panel: at an edge, whichever of its own is near, or on the surface if that is free. It keeps its tilt.
 std::optional<Found> join_to(const Board& board, const Board& panel, const Pose& thing, float reach);
-Mount rounded(Mount mount);  // to 1 cm and 5 degrees, the angle to 15
+constexpr float kMostAngle = 150;  // degrees, of a joint; farther it would lie on the panel it is joined to
+Mount rounded(Mount mount);  // to 1 cm and 5 degrees
+Mount within(const Board& board, Mount mount);  // not beyond its edges
 
 // A free place for a new control: on a free panel in the middle or beside what is there, for a panel at a free edge.
 Mount free_mount(const Profile& profile, const Placement& board, const std::string& type, const ControlTypes& types);
