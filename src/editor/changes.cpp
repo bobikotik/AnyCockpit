@@ -46,9 +46,10 @@ bool add_control(Profile& profile, const std::string& type, const std::string& p
         const auto same = std::count_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.type == type; });
         c.params["label"] = b.label + " " + std::to_string(same + 1);
     }
-    if (is_grid(t)) c.params = {{"columns", grid_of(t.params).columns}, {"rows", grid_of(t.params).rows}};
+    const bool own = is_grid(t);
+    if (own) c.params = {{"columns", grid_of(t.params).columns}, {"rows", grid_of(t.params).rows}};
     const auto onto = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.id == panel; });
-    if (onto != profile.controls.end() && board_of(*onto, types)) c.board = panel, c.mount = free_mount(profile, *onto, type, types);
+    if (onto != profile.controls.end() && is_grid(types.at(onto->type)) && (own || board_of(*onto, types)->free)) c.board = panel, c.mount = free_mount(profile, *onto, type, types);
     else c.panel = panel;
     const auto control = make_control(t.behavior, t.params);
     Channels channels;
@@ -61,7 +62,6 @@ bool add_control(Profile& profile, const std::string& type, const std::string& p
 void copy_control(Profile& profile, int which, const Cockpit& cockpit) {
     const Placement source = profile.controls[static_cast<size_t>(which)];
     const auto source_board = board_of(source, cockpit.types());
-    const bool panel = is_grid(cockpit.types().at(source.type));
     const auto copy = [&](size_t n, const std::string& onto, Slot slot, const Pose& pose) {
         Placement c = profile.controls[n];
         c.id = unique_id(profile, c.type);
@@ -78,13 +78,12 @@ void copy_control(Profile& profile, int which, const Cockpit& cockpit) {
     };
     const size_t before = profile.controls.size();
     Pose beside = source.pose;
-    if (source_board) beside = source.pose * translation({source_board->width + 0.05f, 0, 0});
-    else if (panel) beside = source.pose * translation({2 * grid_of(source.params).half_x() * grid_of(source.params).scale + 0.02f, 0, 0});
+    if (source_board) beside = source.pose * translation({2 * source_board->half_x + 0.02f, 0, 0});
     else beside.p.x += 0.07f;
     const std::string id = copy(static_cast<size_t>(which), source.panel.empty() ? source.board : source.panel, {}, beside);  // on a panel: into the next free cell
     if (!source.board.empty()) {
         const auto on = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.id == source.board; });
-        if (source_board) profile.controls.back().mount = free_mount(profile, *on, source.type, cockpit.types());
+        if (source_board) profile.controls.back().mount = free_mount(profile, *on, source.type, cockpit.types()), profile.controls.back().mount.angle = source.mount.angle;
         else profile.controls.back().mount.x += 0.07f;
     }
     const std::function<void(const std::string&, const std::string&)> fill = [&](const std::string& from, const std::string& to) {
@@ -98,13 +97,16 @@ int gather(Profile& profile, int which, const ControlTypes& types) {
     constexpr float kNear = 0.12f;
     const Placement on = profile.controls[static_cast<size_t>(which)];
     const Board board = *board_of(on, types);
+    std::string root = on.id;  // it cannot stand on what it carries
+    for (size_t left = profile.controls.size(); left > 0; --left)
+        for (const Placement& c : profile.controls)
+            if (c.id == root && !c.board.empty()) root = c.board;
     int n = 0;
     for (Placement& c : profile.controls) {
-        const ControlType& type = types.at(c.type);
-        if (!c.panel.empty() || !c.board.empty() || is_board(type)) continue;
+        if (!c.panel.empty() || !c.board.empty() || c.id == on.id || c.id == root) continue;
         const Pose there = inverse(on.pose) * c.pose;
-        const Vec3 foot = foot_of(c, type);
-        if (const auto mount = place_on(board, there, foot, kNear)) c.board = on.id, c.mount = rounded(*mount), ++n;
+        const auto own = board_of(c, types);
+        if (const auto found = own ? join_to(board, *own, there, kNear) : place_on(board, there, foot_of(c, {}, types), kNear)) c.board = on.id, c.mount = rounded(found->mount), ++n;
     }
     return n;
 }

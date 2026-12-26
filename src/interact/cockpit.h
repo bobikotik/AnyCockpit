@@ -44,9 +44,9 @@ public:
         Pose pose;  // relative to the seat
         int panel = -1;  // index of the panel it is fixed to
         Slot slot;
-        int on = -1;  // index of the board it stands on
+        int on = -1;  // index of the panel it stands on without a cell
         Mount mount;
-        std::optional<Board> board;  // if it is one
+        std::optional<Board> board;  // if it is a panel
         Vec3 foot;  // what touches the board, see core/board.h
         float size = 1;  // see controls/size.h
         float whole = 1, base = 1;
@@ -94,7 +94,7 @@ public:
 
     const std::vector<Instance>& instances() const { return instances_; }
     Pose world(const Instance& i) const { return i.whole == 1 ? seat_ * i.pose : seat_ * i.pose * scaled(i.whole); }
-    int layer(int instance) const;  // for ScenePanel: boards lie under everything, a table under the plates joined to it
+    int layer(int instance) const;  // for ScenePanel: free panels lie under everything, each under those that stand on it
     int pinched_by(int hand) const { return hands_[hand].pinching; }  // the same for the lever of a switch
     int held_by(int hand) const { return hands_[hand].holding; }  // index into instances(), -1 if none
     Haptic take_haptic(int hand) { return std::exchange(hands_[hand].haptic, {}); }

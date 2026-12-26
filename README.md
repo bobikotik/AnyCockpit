@@ -6,7 +6,7 @@ A virtual cockpit on top of any SteamVR game: joystick, throttle, steering wheel
 
 ![Hologram and metal](docs/styles.png)
 
-- **Controls**: desk and floor joysticks, two throttles, a mode lever with the thrust on its trigger, helicopter collective, car and racing wheels, motorcycle handlebars, gear shifter, keyboard, buttons, toggle and rotary switches, sliders and panels for them, tables and angled plates to stand everything on, a window of the desktop. Any number, anywhere.
+- **Controls**: desk and floor joysticks, two throttles, a mode lever with the thrust on its trigger, helicopter collective, car and racing wheels, motorcycle handlebars, gear shifter, keyboard, buttons, toggle and rotary switches, sliders, panels of any size that join at an angle and carry everything, a window of the desktop. Any number, anywhere.
 - **Everything is set up in the headset**: arrange, bind, tune the sensitivity, save a profile for each game.
 - **Two styles**: a hologram in any colour, or solid controls of steel, aluminium, carbon, wood and brass and other materials. Any transparency, up to invisible.
 - **A watch** on the wrist, if you like: the time and how long you have been flying.

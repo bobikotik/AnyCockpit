@@ -14,13 +14,13 @@ namespace anycockpit {
 int free_cells(const Profile& profile, const std::string& panel, const ControlTypes& types);
 bool has_room(const Profile& profile, const std::string& panel, const ControlType& type, const ControlTypes& types);
 
-// Adds a control as the last one, bound to free outputs, somewhere in sight, into a cell of the panel or, if `panel` is a board, onto it.
+// Adds a control as the last one, bound to free outputs, somewhere in sight, into a cell of the panel or, without cells, anywhere on it. A new panel is joined to the edge.
 // Returns false if the player has to bind it.
 bool add_control(Profile& profile, const std::string& type, const std::string& panel, const ControlTypes& types);
-// Beside the original or into the next cell; a panel or a board with everything on it. The copy is the first of the new controls.
+// Beside the original or into the next cell; a panel with everything on it. The copy is the first of the new controls.
 void copy_control(Profile& profile, int which, const Cockpit& cockpit);
-// Everything on its own, but for other boards, that stands over the board or just under it now stands on it. Returns how many.
-int gather(Profile& profile, int board, const ControlTypes& types);
+// Everything on its own that stands over this free panel or just under it now stands on it. Returns how many.
+int gather(Profile& profile, int panel, const ControlTypes& types);
 // The type that stands for its family in the menu "Add a control".
 const std::string& family_of(const std::string& type, const ControlTypes& types);
 // What can be put for this one, itself included: its family, and models of the same kind and size. One entry: there are no others.

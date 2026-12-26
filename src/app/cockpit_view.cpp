@@ -270,6 +270,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         panel.center = world.apply(i.type.center);
         panel.radius = i.type.radius;
         panel.layer = cockpit.layer(n);
+        panel.fine = i.board && !i.board->free;
         const bool visible = shown_[n] > kInvisible;
         if (!visible && i.holder < 0) continue;  // costs nothing
         const Covering& made = covering(n);

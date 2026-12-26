@@ -1,8 +1,11 @@
 {
-  "name": "Button panel",
+  "name": "Panel",
   "behavior": "grid",
   "bounds": {"center": [0, 0, 0], "radius": 0.2},  // the real radius follows from the number of cells
+  "layout": "cells",
   "columns": 4,
   "rows": 2,
+  "width_cm": 60,
+  "depth_cm": 30,
   "label": ""
 }

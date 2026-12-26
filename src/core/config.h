@@ -47,12 +47,13 @@ struct ControlType {
 
 struct Slot { int column = -1, row = -1; };
 
-// Where something stands on a board, see core/board.h: anywhere on the surface, or joined to an edge.
+// Where something stands on a panel without a cell, see core/board.h: anywhere on it or, for another panel, joined to an edge.
 enum class Edge { None, Far, Left, Right, Near };
 struct Mount {
     Edge edge = Edge::None;
     float x = 0, z = 0;  // metres from the middle of the surface, to the right and towards the pilot; with an edge x goes along it
     float turn = 0;      // degrees
+    float angle = 0;     // of a panel, degrees: + rises away from the hinge
     bool operator==(const Mount&) const = default;
 };
 
@@ -63,7 +64,7 @@ struct Placement {
     nlohmann::json params = nlohmann::json::object();  // overrides ControlType::params
     std::string panel = {};  // id of the panel it is fixed to, "" if none; then `pose` follows from the cell, see core/grid.h
     Slot slot = {};
-    std::string board = {};  // or of the board it stands on; then `pose` follows from `mount`
+    std::string board = {};  // or of the one it stands on without a cell; then `pose` follows from `mount`. In the file it is "panel" too
     Mount mount = {};
     // Its own look. What is not set comes from the panel it is fixed to, then from the profile.
     std::optional<Cover> cover = {};

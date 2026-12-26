@@ -83,7 +83,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
             if (!known.count(key)) add(Kind::Warning, where + ": unknown field \"" + key + "\", it has no effect");
     };
     fields(file, {"version", "name", "games", "haptics", "game_vibration", "sound", "style", "material", "material_colors", "gloves", "glove_colors", "watch", "color", "backlight", "opacity", "reveal", "hide_both_controllers", "controls", "bindings"}, "profile");
-    for (const json& c : file.at("controls")) fields(c, {"id", "type", "position", "rotation", "params", "panel", "slot", "board", "edge", "place", "style", "material", "material_colors", "opacity"}, c.value("id", ""));
+    for (const json& c : file.at("controls")) fields(c, {"id", "type", "position", "rotation", "params", "panel", "slot", "edge", "place", "angle", "style", "material", "material_colors", "opacity"}, c.value("id", ""));
     for (const json& b : file.at("bindings")) fields(b, {"channel", "target", "invert", "part", "when"}, b.value("channel", ""));
 
     Channels channels;
@@ -120,7 +120,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
             if (std::none_of(p.bindings.begin(), p.bindings.end(), [&](const Binding& o) { return o.channel == b.channel; })) bindings.push_back(std::move(b));
 
         // Its place. The head is at the origin and looks along -Z.
-        if (is_grid(type->second) || is_board(type->second)) continue;
+        if (is_grid(type->second)) continue;
         const GripPoint grip = controls[c.id]->grip();
         const bool held = grip.radius > 0;
         const Vec3 at = places[c.id].apply(held ? grip.center : type->second.center);
@@ -132,7 +132,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         for (const Placement& o : p.controls) {
             if (&o == &c) break;
             const auto other = controls.find(o.id);
-            if (other == controls.end() || is_grid(types.at(o.type)) || is_board(types.at(o.type))) continue;
+            if (other == controls.end() || is_grid(types.at(o.type))) continue;
             const GripPoint g = other->second->grip();
             if ((g.radius > 0) != held) continue;
             const bool small = type->second.radius <= kSmall && types.at(o.type).radius <= kSmall;
@@ -142,11 +142,14 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
     }
     for (const Placement& c : p.controls) {
         const auto written = std::find_if(file.at("controls").begin(), file.at("controls").end(), [&](const json& j) { return j.value("id", "") == c.id; });
-        const std::string panel = written->value("panel", ""), board = written->value("board", "");
-        if (!board.empty() && c.board.empty()) add(Kind::Warning, c.id + ": cannot stand on \"" + board + "\": it must be the id of a table or a plate, only those have an \"edge\", and a table needs one");
-        else if (!board.empty() && written->contains("place") && (std::fabs(vec3((*written)["place"]).x - c.mount.x) > 0.001f || (c.mount.edge == Edge::None && std::fabs(vec3((*written)["place"]).y - c.mount.z) > 0.001f)))
-            add(Kind::Warning, c.id + ": its \"place\" is outside of \"" + board + "\", moved to the edge");
-        if (!panel.empty() && c.panel.empty()) add(Kind::Warning, c.id + ": there is no panel \"" + panel + "\" or no room on it");
+        const std::string panel = written->value("panel", "");
+        const bool placed = written->contains("place") || written->contains("edge") || written->contains("angle");
+        if (placed && c.board.empty()) add(Kind::Warning, c.id + ": cannot stand so on \"" + panel + "\": \"place\" needs a panel with \"layout\": \"free\", and only panels are joined with \"edge\" and \"angle\"");
+        else if (placed && written->contains("place") && (std::fabs(vec3((*written)["place"]).x - c.mount.x) > 0.001f || (c.mount.edge == Edge::None && std::fabs(vec3((*written)["place"]).y - c.mount.z) > 0.001f)))
+            add(Kind::Warning, c.id + ": its \"place\" is outside of \"" + panel + "\", moved to the edge");
+        if (placed) continue;
+        if (!c.board.empty() && written->contains("slot")) add(Kind::Warning, c.id + ": \"" + panel + "\" has no cells, it needs a \"place\" instead of a \"slot\"");
+        else if (!panel.empty() && c.panel.empty() && c.board.empty()) add(Kind::Warning, c.id + ": there is no panel \"" + panel + "\" or no room on it");
         else if (!panel.empty() && written->contains("slot") && ((*written)["slot"][0] != c.slot.column || (*written)["slot"][1] != c.slot.row))
             add(Kind::Warning, c.id + ": there is no such cell or it is taken, moved to another one");
     }
@@ -211,13 +214,13 @@ std::string describe(const std::map<std::string, ControlType>& types) {
          "The name of a channel is the `id` of the control, a dot and the name from the table: for a joystick with `\"id\": \"stick\"` roll is `stick.x`.\n"
          "An axis runs from -1 to 1 and rests at 0, a slider from 0 to 1, a button is 0 or 1.\n"
          "Every control has `size` in `params`: 0.6 to 1.3, normally 1. A joystick, throttle or collective keeps its handle, only the base and the way of a throttle change. "
-         "What stands on a panel has the size of the panel. A table and a plate have `width_cm` and `depth_cm` instead.\n";
+         "What stands on a panel has the size of the panel.\n";
     for (const auto& [id, type] : types) {
         const Behavior& b = behavior(type.behavior);
         const auto control = make_control(type.behavior, type.params);
         s << "\n## `" << id << "` — " << type.name << "\n\n";
         const float radius = control->radius() > 0 ? control->radius() : type.radius;
-        s << (control->grip().radius > 0 ? "Held by the hand." : is_board(type) ? "Other controls stand on it anywhere, plates and tables are joined to its edges." : is_grid(type) ? "Carries other controls." : control->screen() ? "Shows a window of the desktop, only to look at." : "Pressed with a finger or the ray.")
+        s << (control->grip().radius > 0 ? "Held by the hand." : is_grid(type) ? "Carries other controls, in cells or anywhere on it, and other panels are joined to its edges." : control->screen() ? "Shows a window of the desktop, only to look at." : "Pressed with a finger or the ray.")
           << (control->grip().radius > 0 && !control->pads().empty() ? " Pressed with the trigger of that hand, a finger or the ray." : "") << (control->pinch().radius > 0 ? " Its lever can be taken with the trigger and moved." : "") << (is_grid(type) || !b.on_panels ? "" : type.cells.columns * type.cells.rows == 1 ? " Fits a cell of a panel."
                  : " Takes " + std::to_string(type.cells.columns) + " × " + std::to_string(type.cells.rows) + " cells of a panel; its slot is the far left one.") << " Lies within a sphere with a radius of " << trimmed(radius) << " m.\n";
         if (!control->default_bindings("").empty()) {

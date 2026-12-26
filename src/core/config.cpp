@@ -216,12 +216,13 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
         if (c.contains("params")) x.params = c["params"];
         x.panel = c.value("panel", "");
         if (c.contains("slot")) x.slot = {c["slot"].at(0).get<int>(), c["slot"].at(1).get<int>()};
-        x.board = c.value("board", "");
         if (c.contains("place")) {
             const Vec3 at = vec3(c["place"]);
             x.mount = {Edge::None, at.x, at.y, at.z};
         }
         if (c.contains("edge")) x.mount.edge = parse_edge(c["edge"].get<std::string>());
+        x.mount.angle = c.value("angle", 0.0f);
+        if (c.contains("place") || c.contains("edge") || c.contains("angle")) std::swap(x.board, x.panel);
         if (c.contains("style") || c.contains("material") || c.contains("material_colors")) x.cover = parse_cover(c, p.cover);
         if (c.contains("opacity")) x.opacity = parse_opacity(c, 1);
         if (!ids.insert(x.id).second) throw std::runtime_error("duplicate control id '" + x.id + "'");
@@ -277,10 +278,11 @@ std::string to_text(const Profile& p) {
         if (!c.panel.empty())
             s += ", \"panel\": " + json(c.panel).dump() + ", \"slot\": [" + std::to_string(c.slot.column) + ", " + std::to_string(c.slot.row) + "]";
         if (!c.board.empty()) {
-            s += ", \"board\": " + json(c.board).dump();
+            s += ", \"panel\": " + json(c.board).dump();
             for (const auto& [name, edge] : kEdgeNames)
                 if (c.mount.edge == edge) s += std::string(", \"edge\": \"") + name + "\"";
             s += ", \"place\": " + list({c.mount.x, c.mount.z, c.mount.turn}, 1e4);
+            if (c.mount.angle != 0) s += ", \"angle\": " + number(c.mount.angle).dump();
         }
         if (c.cover) {
             const bool metal = c.cover->style == Style::Metal;

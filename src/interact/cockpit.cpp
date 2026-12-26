@@ -73,15 +73,15 @@ void Cockpit::apply(const Profile& profile) {
     for (size_t n = 0; n < fresh.size(); ++n)
         if (kept[n] >= 0) fresh[n].control = std::move(instances_[kept[n]].control);
     for (size_t n = 0; n < fresh.size(); ++n) {
+        fresh[n].control->join(!profile.controls[n].board.empty() && hinged(profile.controls[n].mount) ? std::optional(profile.controls[n].mount.angle) : std::nullopt);
         if (const float r = fresh[n].control->radius(); r > 0) fresh[n].type.radius = r;
-        if (const auto m = fresh[n].control->middle()) fresh[n].type.center = *m;
         fresh[n].type.radius = fresh[n].type.radius * std::max(fresh[n].whole, fresh[n].whole == 1 ? fresh[n].base : 0.0f) + length(fresh[n].shift);
         const Placement& p = profile.controls[n];
         fresh[n].board = board_of(p, types_);
-        fresh[n].foot = foot_of(p, types_.at(p.type));
+        fresh[n].foot = foot_of(p, p.mount, types_);
         if (!p.board.empty()) {
             const auto on = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.board; });
-            if (on != fresh.end() && is_board(on->type)) fresh[n].on = static_cast<int>(on - fresh.begin()), fresh[n].mount = p.mount;
+            if (on != fresh.end() && is_grid(on->type)) fresh[n].on = static_cast<int>(on - fresh.begin()), fresh[n].mount = p.mount;
         }
         if (p.panel.empty()) continue;
         const auto panel = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.panel; });
@@ -167,15 +167,12 @@ bool Cockpit::occupied(int panel, Slot slot, Cells size, int except) const {
 std::vector<Cockpit::Spot> Cockpit::spots(int n) const {
     const Instance& i = instances_[n];
     if (const GripPoint bar = i.control->carry_bar(); bar.radius > 0) return {{bar.center, bar.radius}};
-    if (i.board) {
-        const Vec3 bar = i.board->bar(), aside{i.board->bar_half(), 0, 0};
-        return {{bar - aside, kSpot}, {bar, kSpot}, {bar + aside, kSpot}};
-    }
     if (!is_grid(i.type)) return {{i.type.center, i.type.radius * 0.6f}};
-    const Grid g = grid_of(i.params);
+    Grid g = grid_of(i.params);
+    g.joined = i.on >= 0 && hinged(i.mount);
     std::vector<Spot> all;
     for (const float x : {-1.0f, 0.0f, 1.0f}) all.push_back({g.handle() + Vec3{x * g.handle_half(), 0, 0}, kSpot});
-    for (int row = 0; row < g.rows; ++row)
+    for (int row = 0; !g.free && row < g.rows; ++row)
         for (int column = 0; column < g.columns; ++column)
             if (!occupied(n, {column, row}, {})) all.push_back({g.cell({column, row}), kSpot});
     return all;
@@ -219,7 +216,7 @@ void Cockpit::drop_into_cell(int n, const Pose& wanted) {
     for (int k = 0; k < static_cast<int>(instances_.size()); ++k) {
         if (!is_grid(instances_[k].type)) continue;
         const Grid g = grid_of(instances_[k].params);
-        for (int row = 0; row + size.rows <= g.rows; ++row)
+        for (int row = 0; !g.free && row + size.rows <= g.rows; ++row)
             for (int column = 0; column + size.columns <= g.columns; ++column) {
                 const Pose place = instances_[k].pose * g.place({column, row}, size);
                 const float gap = length(place.p - wanted.p);
@@ -239,7 +236,7 @@ bool Cockpit::stands_on(int n, int other) const {
 }
 
 int Cockpit::layer(int n) const {
-    if (!instances_[n].board) return 0;
+    if (!instances_[n].board || !instances_[n].board->free) return 0;
     int layer = -kDeepest;
     for (int on = instances_[n].on; on >= 0 && layer < -1; on = instances_[on].on) ++layer;
     return layer;
@@ -254,7 +251,7 @@ void Cockpit::carry(int n) {
     }
 }
 
-// What is held close over a board stands on it, and the edge of a board jumps to that of another one.
+// What is held close over a free panel stands on it, and the edge of a panel jumps to that of another one.
 void Cockpit::drop_on_board(int n, const Pose& wanted) {
     Instance& i = instances_[n];
     i.on = -1;
@@ -264,16 +261,17 @@ void Cockpit::drop_on_board(int n, const Pose& wanted) {
         const Instance& o = instances_[k];
         if (k == n || !o.board || stands_on(k, n)) continue;
         const Pose there = inverse(o.pose) * wanted;
-        const auto consider = [&](const std::optional<Mount>& found, float before) {
-            if (!found) return;
-            const float gap = length(mounted(*o.board, *found, i.foot).apply(i.foot) - there.apply(i.foot)) + before;
-            if (gap >= nearest) return;
-            nearest = gap;
-            i.on = k;
-            i.mount = snap_ ? rounded(*found) : *found;
-        };
-        if (i.board) consider(join_to(*o.board, there, i.foot, kAtEdge), 0);
-        if (!i.board || i.board->hinged) consider(place_on(*o.board, there, i.foot, kOnBoard), i.board ? 0.02f : 0);  // rather to the edge
+        const auto found = i.board ? join_to(*o.board, *i.board, there, kAtEdge) : o.board->free ? place_on(*o.board, there, i.foot, kOnBoard) : std::nullopt;
+        if (!found || found->gap >= nearest) continue;
+        nearest = found->gap;
+        i.on = k;
+        i.mount = snap_ ? rounded(found->mount) : found->mount;
+    }
+    if (i.board) {
+        const bool joined = i.on >= 0 && hinged(i.mount);
+        i.foot = joined ? Vec3{0, 0, i.board->half_z} : Vec3{};
+        i.control->join(joined ? std::optional(i.mount.angle) : std::nullopt);
+        i.type.radius = i.control->radius() * i.whole;
     }
     if (i.on >= 0) i.pose = instances_[i.on].pose * mounted(*instances_[i.on].board, i.mount, i.foot);
 }

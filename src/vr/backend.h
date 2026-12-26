@@ -33,6 +33,7 @@ struct ScenePanel {
     int id = 0;  // the same thing keeps its id from frame to frame
     Vec3 center;
     float radius = 0;  // must not change while the thing is visible, see make_panel
+    bool fine = false;  // holds small things, see panel_pixels
     int layer = 0;     // SteamVR draws a lower one first; for what lies under other things. 0: the nearer ones cover the others
     int hand = -1;     // attached to this controller: follows it without lag
     std::vector<Item> items;

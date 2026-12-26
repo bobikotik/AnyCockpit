@@ -1100,11 +1100,11 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
 
     r.tap("Add a control");
     r.scroll_down();
-    r.tap("Button panel");
+    r.tap("Panel");
     CHECK_FALSE(r.shows("Bind its actions yourself"));
     r.tap("Add to the panel");
     CHECK(r.shows("Free cells: 8"));
-    CHECK_FALSE(r.shows("Button panel"));
+    CHECK(r.shows("Panel"));  // joined to its edge
     r.tap("Button");
     r.tap("Toggle switch");
     CHECK(r.shows("Free cells: 6"));
@@ -1181,10 +1181,10 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
     r.tap("Delete");
     CHECK(placed(button).empty());
     CHECK(length(world_of(button).p - stays) < 1e-4f);
-    CHECK_THROWS(grid_of({{"columns", 13}}));
+    CHECK_THROWS(grid_of({{"columns", 31}}));
 }
 
-TEST_CASE("a table in the menu: put on it, attach, turn, move, change the edge, take off, delete") {
+TEST_CASE("a free panel in the menu: put on it, attach, join, turn, move, change the edge, take off, delete") {
     Rig r;
     const auto select = [&](const std::string& id) {
         for (size_t n = 0; n < r.cockpit->instances().size(); ++n)
@@ -1194,27 +1194,44 @@ TEST_CASE("a table in the menu: put on it, attach, turn, move, change the edge, 
     };
     r.tap("Add a control");
     r.scroll_down();
-    r.tap("Table");
+    r.tap("Panel");
+    const std::string table = r.editor->profile().controls.back().id;
     CHECK_FALSE(r.shows("Bind its actions yourself"));
+    CHECK_FALSE(r.shows("Attach"));
+    r.tap("Properties");
+    CHECK(r.shows("Columns"));
+    r.tap("anywhere");
+    CHECK(r.shows("Width, cm"));
+    CHECK_FALSE(r.shows("Columns"));
+    select(table);
     r.tap("Attach");
-    CHECK(r.control("stick").board == "table");
-    CHECK(r.control("throttle").board == "table");
     r.step(400);  // the message is gone
     r.tap("Put on it");
-    CHECK(r.shows("Put on Table table"));
+    r.tap("Joystick");
+    const std::string stick_id = r.editor->profile().controls.back().id;
+    CHECK(r.control(stick_id).board == table);
+    select(table);
+    r.tap("Put on it");
     r.tap("Button");
     const std::string button = r.editor->profile().controls.back().id;
-    CHECK(r.control(button).board == "table");
+    CHECK(r.control(button).board == table);
     r.scroll_down();
-    r.tap("Angled plate");
-    CHECK(r.control("plate").mount.edge == Edge::Far);
+    r.tap("Panel");
+    const std::string wing = r.editor->profile().controls.back().id;
+    CHECK(r.control(wing).mount.edge == Edge::Far);
+    CHECK(r.control(wing).mount.angle == 45);
 
-    select("plate");
+    select(wing);
+    CHECK(r.shows("Angle"));
     r.tap("Edge: far");
-    CHECK(r.control("plate").mount.edge == Edge::Right);
-    CHECK(r.shows("Edge: right"));
+    CHECK(r.control(wing).mount.edge == Edge::Right);
+    CHECK(r.control(wing).mount.angle == 45);
+    r.tap("Edge: right");
+    r.tap("Edge: near");
+    r.tap("Edge: left");
+    CHECK(r.control(wing).mount.edge == Edge::None);
     r.tap("Properties");
-    CHECK(r.shows("Angle, °"));
+    CHECK(r.shows("Turn"));
     select(button);
     const Mount was = r.control(button).mount;
     r.tap("Turn by 45°");
@@ -1222,23 +1239,28 @@ TEST_CASE("a table in the menu: put on it, attach, turn, move, change the edge, 
     r.tap_pad(r.editor->menu().pad_of("+"));
     CHECK(r.control(button).mount.x == Approx(was.x + 0.01f));
     r.tap("What it is on");
-    CHECK(r.cockpit->instances()[r.cockpit->selected()].id == "table");
+    CHECK(r.cockpit->instances()[r.cockpit->selected()].id == table);
+
+    // With cells again: the button goes into one, the stick stays where it is on its own.
+    const Vec3 stick = r.control(stick_id).pose.p;
     r.tap("Properties");
-    CHECK_FALSE(r.shows("Angle, °"));
-    r.editor->show(1);
-    r.step();
-    CHECK(r.shows("Table table"));
+    r.tap("cells");
+    CHECK(r.control(button).panel == table);
+    CHECK(r.control(stick_id).board.empty());
+    CHECK(length(r.control(stick_id).pose.p - stick) < 1e-4f);
+    r.tap("anywhere");
+    CHECK(r.control(button).board == table);
 
     select(button);
     const Vec3 at = r.control(button).pose.p;
     r.tap("Take off");
     CHECK(r.control(button).board.empty());
-    CHECK(r.control(button).pose.p.y == Approx(at.y + 0.08f));
-    select("table");
-    const Vec3 stick = r.control("stick").pose.p;
+    CHECK(length(r.control(button).pose.p - at) == Approx(0.08f));
+    const Vec3 side = r.control(wing).pose.p;
+    select(table);
     r.tap("Delete");
-    CHECK(r.control("stick").board.empty());
-    CHECK(length(r.control("stick").pose.p - stick) < 1e-4f);
+    CHECK(r.control(wing).board.empty());
+    CHECK(length(r.control(wing).pose.p - side) < 1e-4f);
 }
 
 TEST_CASE("ten marks of a rotary switch have names, an order and buttons of their own") {
@@ -1269,7 +1291,7 @@ TEST_CASE("a rotary switch takes 2 x 2 cells of a panel") {
     Rig r;
     r.tap("Add a control");
     r.scroll_down();
-    r.tap("Button panel");  // 4 x 2
+    r.tap("Panel");  // 4 x 2
     r.tap("Add to the panel");
     r.tap("Button");
     r.tap("Rotary switch 2×2");
@@ -1308,7 +1330,7 @@ TEST_CASE("every control goes on a panel, stands on it and stays within its cell
     const auto types = load_control_types(kRoot / "assets/controls");
     const nlohmann::json none = nlohmann::json::object();
     for (const auto& [id, type] : types) {
-        if (is_grid(type) || is_board(type)) continue;
+        if (is_grid(type)) continue;
         CAPTURE(id);
         Profile p;
         p.controls = {{"g", "grid_panel", translation({0.1f, -0.4f, -0.5f}), {{"columns", 12}, {"rows", 8}}}, {"b", "button_round", {}, none, "g", {0, 0}}, {"c", id, {}, none, "g"}};
@@ -1377,7 +1399,7 @@ TEST_CASE("the menu: a long list of controls is scrolled") {
     r.tap("Cockpit");
     r.tap("Add a control");
     r.scroll_down();
-    r.tap("Button panel");
+    r.tap("Panel");
     const std::string panel = "Panel " + r.editor->profile().controls.back().id;
     r.tap("Add to the panel");
     r.tap("Rotary switch 2×2");

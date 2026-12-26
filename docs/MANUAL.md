@@ -157,9 +157,9 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 
 "Properties": "Holds in the middle" for trim, "Returns to middle" for something that is only pushed for a while, "Steps" for flaps: 3 stops at 0, 1/3, 2/3 and 1. In a profile the channel is `level`.
 
-### Button panels
+### Panels
 
-"Add a control" → "Button panel": a field that carries any other control, 4×2 cells for example. The number of columns (up to 12) and rows (up to 8) is in its "Properties".
+"Add a control" → "Panel": a field that carries other controls. "Layout" in its "Properties" says how they stand: in cells, 4×2 for example, up to 30 columns and 16 rows, or anywhere, see "A panel as a table". You can change it at any time, the controls stay on it.
 
 - **Fill it**: "Add to the panel" puts new controls into free cells. A button, a switch or a knob takes one cell, larger ones take several: a slider 1×2, a rotary switch and a number pad 2×2, a joystick 3×3, a throttle 3×5, a keyboard 8×3. The menu shows the size; what has no room is greyed out, then add columns or rows. Bring an existing control to the panel with the grip and it settles in the nearest free place.
 - **Move everything together**: take the bar at the near edge, or an empty cell. The bar can carry the name of the group: "Rename", or `"params": {"label": "RADIO"}` in the profile.
@@ -168,18 +168,17 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 
 In the profile these are the fields `"panel": "grid", "slot": [column, row]` of a control; the slot is its far left cell, and its position comes from there. For a model of your own, `"cells": [columns, rows]` in its `control.json` says how much it takes, and `"mount": [x, y, z]` which point of it stands in the middle of them; without them the size is estimated from `bounds`.
 
-### Tables and plates
+### A panel as a table, panels joined at an angle
 
-"Add a control" → "Table" or "Angled plate". Unlike a button panel they have no cells: anything stands anywhere on them, turned as you like, and moves with them. So a joystick and a throttle keep their places to each other, and the whole desk is moved, tilted and copied as one.
+With "Layout: anywhere" a panel has a width and a depth, up to 150 × 100 cm, instead of cells. Anything stands anywhere on it, turned as you like, and moves with it. So a joystick and a throttle keep their places to each other, and the whole desk is moved, tilted and copied as one.
 
-- **Put something on**: bring it close over the surface with the grip, it settles there. "Put on it" on the page of the table adds new controls. If a cockpit is ready already, put a table under it and press "Attach": all that stands over it is fixed to it.
-- **Plates** are the joints. Bring the near edge of a plate to any edge of a table or of another plate, and it is joined. "Angle" goes from -90° to 90° in steps of 15°: 45° for a console that looks at you, 90° for a wall, below zero for one that hangs down, 0° makes the table larger. A plate may also stand in the middle of a table. Button panels, keyboards and desktop windows go on plates as well.
-- **Width** and **depth** are in "Properties", up to 150 × 100 cm. What is joined to an edge follows it.
-- **Move everything**: take the bar at the near edge of a table; that of a plate is at its far edge.
-- **On the page of a control that stands there**: "To the right", "Towards me" and "Turn by 45°", or for a plate "Along the edge" and which edge. "Take off" makes it stand on its own again; lifting it by hand does the same.
-- A table has a look and a transparency of its own, which its controls do not take over. Deleting it leaves them where they are.
+- **Put something on**: bring it close over the surface with the grip, it settles there. "Put on it" on the page of the panel adds new controls. If a cockpit is ready already, put a large panel under it and press "Attach": all that stands over it is fixed to it.
+- **Join panels**: bring the edge of a panel, with cells or without, to an edge of another one. "Angle" on its page goes from -90° to 90° in steps of 15°: 45° for a console that looks at you, 90° for a wall, below zero for one that hangs down, 0° makes the surface larger, for an L or a U for example. "Add to the panel" or "Put on it" → "Panel" adds one that is joined already. A panel can also stand in the middle of a free one, its angle and turn are then in "Properties".
+- **Move everything**: take the bar at the near edge. A joined panel has its bar at the far edge; pull it to take the panel off.
+- **On the page of a control that stands there**: "To the right", "Towards me" and "Turn by 45°", or for a joined panel "Along the edge", the angle and which edge. "Take off" makes it stand on its own again; lifting it by hand does the same.
+- What stands on a free panel has a size of its own. When a panel is deleted, everything stays where it is.
 
-The profile `table` is an example: a table with three plates. In a profile file: `"board": "table", "place": [0.3, 0.05, 0]` is metres to the right and towards you from the middle of the surface, and degrees; a plate is joined with `"edge": "far"`, `"left"`, `"right"` or `"near"`, then the first number goes along the edge.
+The profile `table` is an example. In a profile file the panel has `"layout": "free", "width_cm": 95, "depth_cm": 40` in `params`. A control on it has `"panel": "table", "place": [0.3, 0.05, 0]`: metres to the right and towards you from the middle of the surface, and degrees. A joined panel has `"panel": "table", "edge": "far", "angle": 45`; the edge is `far`, `left`, `right` or `near`, and the first number of `place` goes along it.
 
 ### A window of the desktop
 

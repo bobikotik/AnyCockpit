@@ -90,6 +90,7 @@ private:
     void main_page();
     void control_page();
     void on_board(const Placement& p, int n);
+    void add_turn(int row, const std::string& name, const Placement& p, int n, float Mount::* what, float step);  // degrees
     void settings_page();
     void curves_page();
     void name_page();

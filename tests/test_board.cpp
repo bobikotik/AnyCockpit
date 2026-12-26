@@ -26,8 +26,8 @@ json file(std::vector<json> controls) {
     return {{"version", 1}, {"name", "T"}, {"controls", controls}, {"bindings", json::array()}};
 }
 
-const json kTable{{"id", "table"}, {"type", "table"}, {"position", {0, -0.5, -0.4}}, {"params", {{"width_cm", 80}, {"depth_cm", 40}}}};
-const json kWing{{"id", "wing"}, {"type", "plate"}, {"board", "table"}, {"edge", "right"}, {"params", {{"width_cm", 30}, {"depth_cm", 20}, {"angle_deg", 90}}}};
+const json kTable{{"id", "table"}, {"type", "grid_panel"}, {"position", {0, -0.5, -0.4}}, {"params", {{"layout", "free"}, {"width_cm", 80}, {"depth_cm", 40}}}};
+const json kWing{{"id", "wing"}, {"type", "grid_panel"}, {"panel", "table"}, {"edge", "right"}, {"angle", 90}, {"params", {{"layout", "free"}, {"width_cm", 30}, {"depth_cm", 20}}}};
 
 const Placement& find(const Profile& p, const std::string& id) {
     for (const Placement& c : p.controls)
@@ -38,16 +38,16 @@ bool near(Vec3 a, Vec3 b, float by = 1e-4f) { return length(a - b) < by; }
 
 }  // namespace
 
-TEST_CASE("boards: what stands on a table, on a plate at its edge and on a panel on that plate") {
+TEST_CASE("boards: what stands on a free panel, on another one at its edge and in the cells of one that lies there") {
     // In the wrong order in the file.
     const Profile p = parse_profile(file({{{"id", "button"}, {"type", "button_round"}, {"panel", "grid"}, {"slot", {0, 0}}},
-                                          {{"id", "grid"}, {"type", "grid_panel"}, {"board", "wing"}, {"params", {{"columns", 1}, {"rows", 1}}}}, kWing,
-                                          {{"id", "stick"}, {"type", "stick_basic"}, {"board", "table"}, {"place", {0.3, 0.05, 90}}}, kTable}), types());
+                                          {{"id", "grid"}, {"type", "grid_panel"}, {"panel", "wing"}, {"place", {0, 0, 0}}, {"params", {{"columns", 1}, {"rows", 1}}}}, kWing,
+                                          {{"id", "stick"}, {"type", "stick_basic"}, {"panel", "table"}, {"place", {0.3, 0.05, 90}}}, kTable}), types());
     const Vec3 mount = types().at("stick_basic").cells.mount;
     CHECK(near(find(p, "stick").pose.apply(mount), {0.3f, -0.5f, -0.35f}));
     CHECK(near(find(p, "stick").pose.rotate({0, 0, -1}), {-1, 0, 0}));
     // Upright at the right edge, facing the table.
-    CHECK(near(find(p, "wing").pose.p, {0.4f, -0.5f, -0.4f}));
+    CHECK(near(find(p, "wing").pose.p, {0.4f, -0.4f, -0.4f}));
     CHECK(near(find(p, "grid").pose.p, {0.4f, -0.4f, -0.4f}));
     CHECK(near(find(p, "grid").pose.rotate({0, 1, 0}), {-1, 0, 0}));
     CHECK(near(find(p, "button").pose.rotate({0, 1, 0}), {-1, 0, 0}));
@@ -63,60 +63,100 @@ TEST_CASE("boards: what stands on a table, on a plate at its edge and on a panel
 }
 
 TEST_CASE("boards: wrong places") {
-    // In a ring, on something that is no board, with an edge for a stick, a table lying on a table, on nothing.
-    const auto on = [](const char* id, const char* type, const char* board, const char* edge) {
-        json c{{"id", id}, {"type", type}, {"board", board}};
+    // In a ring, on something that is no panel, with an edge for a stick, on nothing.
+    const auto on = [](const char* id, const char* type, const char* panel, const char* edge) {
+        json c{{"id", id}, {"type", type}, {"panel", panel}};
         if (*edge) c["edge"] = edge;
+        else c["place"] = {0, 0, 0};
         return c;
     };
-    const Profile p = parse_profile(file({on("a", "plate", "b", "far"), on("b", "plate", "a", "far"), on("self", "plate", "self", "far"), kTable, on("stick", "stick_basic", "table", "left"),
-                                          on("flat", "table", "table", ""), on("lost", "button_round", "nowhere", ""), on("odd", "button_round", "stick", "")}), types());
+    const Profile p = parse_profile(file({on("a", "grid_panel", "b", "far"), on("b", "grid_panel", "a", "far"), on("self", "grid_panel", "self", "far"), kTable,
+                                          on("stick", "stick_basic", "table", "left"), on("lost", "button_round", "nowhere", ""), on("odd", "button_round", "stick", "")}), types());
     CHECK(find(p, "a").board.empty() != find(p, "b").board.empty());
-    for (const char* id : {"self", "stick", "flat", "lost", "odd"}) CHECK_MESSAGE(find(p, id).board.empty(), id);
-    CHECK_THROWS(parse_profile(file({kTable, on("w", "plate", "table", "top")}), types()));
+    for (const char* id : {"self", "stick", "lost", "odd"}) CHECK_MESSAGE(find(p, id).board.empty(), id);
+    CHECK_THROWS(parse_profile(file({kTable, on("w", "grid_panel", "table", "top")}), types()));
 
     // Not beyond the edges, and the check says so.
-    const json far_out = file({kTable, {{"id", "stick"}, {"type", "stick_basic"}, {"board", "table"}, {"place", {2, 0, 0}}}});
+    const json far_out = file({kTable, {{"id", "stick"}, {"type", "stick_basic"}, {"panel", "table"}, {"place", {2, 0, 0}}}});
     CHECK(find(parse_profile(far_out, types()), "stick").mount.x == Approx(0.4f));
-    const auto found = check_profile(far_out, types());
-    CHECK(std::any_of(found.begin(), found.end(), [](const Finding& f) { return f.text.find("outside of \"table\"") != std::string::npos; }));
+    const auto says = [](const json& profile, const char* what) {
+        const auto found = check_profile(profile, types());
+        return std::any_of(found.begin(), found.end(), [&](const Finding& f) { return f.kind == Finding::Kind::Warning && f.text.find(what) != std::string::npos; });
+    };
+    CHECK(says(far_out, "outside of \"table\""));
+    CHECK(says(file({kTable, on("stick", "stick_basic", "table", "left")}), "cannot stand so"));
+    CHECK(says(file({kTable, {{"id", "b"}, {"type", "button_round"}, {"panel", "table"}, {"slot", {0, 0}}}}), "has no cells"));
 
-    for (const json& params : {json{{"width_cm", 200}}, json{{"depth_cm", 1}}, json{{"size", 0.8}}, json{{"form", "round"}}, json{{"form", "plate"}, {"angle_deg", 100}}})
-        CHECK_THROWS(make_control("board", params));
+    for (const json& params : {json{{"width_cm", 200}}, json{{"depth_cm", 1}}, json{{"layout", "round"}}, json{{"columns", 31}}}) CHECK_THROWS(make_control("grid", params));
+}
+
+TEST_CASE("boards: a panel changes between cells and free places") {
+    const json cells{{"id", "grid"}, {"type", "grid_panel"}, {"position", {0, -0.3, -0.5}}, {"params", {{"columns", 4}, {"rows", 2}}}};
+    Profile p = parse_profile(file({cells, {{"id", "a"}, {"type", "button_round"}, {"panel", "grid"}, {"slot", {3, 1}}}, {{"id", "b"}, {"type", "toggle"}, {"panel", "grid"}, {"slot", {0, 0}}}}), types());
+    const Vec3 a = find(p, "a").pose.p, b = find(p, "b").pose.p;
+    p.controls[0].params["layout"] = "free";
+    arrange(p, types());
+    CHECK(find(p, "a").panel.empty());
+    CHECK(find(p, "a").board == "grid");
+    CHECK(near(find(p, "a").pose.p, a, 0.001f));
+    CHECK(near(find(p, "b").pose.p, b, 0.001f));
+    p.controls[0].params["layout"] = "cells";
+    arrange(p, types());
+    CHECK(find(p, "a").panel == "grid");
+    CHECK((find(p, "a").slot.column == 3 && find(p, "a").slot.row == 1));
+    CHECK((find(p, "b").slot.column == 0 && find(p, "b").slot.row == 0));
 }
 
 TEST_CASE("boards: how something is turned survives being laid on the surface") {
+    const Board b{0.2f, 0.15f, true};
+    for (const float turn : {0.0f, 60.0f, -150.0f}) {
+        const Mount m{Edge::None, 0.1f, -0.05f, turn};
+        const Vec3 foot{0.01f, -0.02f, 0};
+        const auto back = place_on(b, mounted(b, m, foot), foot, 0.01f);
+        REQUIRE(back);
+        CHECK(back->mount.x == Approx(m.x));
+        CHECK(back->mount.z == Approx(m.z));
+        CHECK(std::fabs(std::remainder(back->mount.turn - turn, 360.0f)) < 0.1f);
+    }
+    const Board panel{0.1f, 0.06f, false};
+    const Vec3 hinge{0, 0, panel.half_z};
     for (const float angle : {-90.0f, -45.0f, 0.0f, 45.0f, 90.0f}) {
         CAPTURE(angle);
-        const Board b = board_of(json{{"form", "plate"}, {"width_cm", 40}, {"depth_cm", 30}, {"angle_deg", angle}});
-        for (const float turn : {0.0f, 60.0f, -150.0f}) {
-            const Mount m{Edge::None, 0.1f, -0.05f, turn};
-            const Vec3 foot{0.01f, -0.02f, 0};
-            const auto back = place_on(b, mounted(b, m, foot), foot, 0.01f);
-            REQUIRE(back);
-            CHECK(back->x == Approx(m.x));
-            CHECK(back->z == Approx(m.z));
-            CHECK(std::fabs(std::remainder(back->turn - turn, 360.0f)) < 0.1f);
-        }
-        // Held level over it, as it comes from a table.
-        const auto level = place_on(b, translation(b.face().p), {}, 0.01f);
-        REQUIRE(level);
-        CHECK(std::fabs(level->turn) < 0.1f);
         for (const Edge edge : {Edge::Far, Edge::Left, Edge::Right, Edge::Near}) {
-            const auto joined = join_to(b, mounted(b, {edge, 0.04f}, {}), {}, 0.01f);
+            const auto joined = join_to(b, panel, mounted(b, {edge, 0.04f, 0, 0, angle}, hinge), 0.01f);
             REQUIRE(joined);
-            CHECK(joined->edge == edge);
-            CHECK(joined->x == Approx(0.04f));
+            CHECK(joined->mount.edge == edge);
+            CHECK(joined->mount.x == Approx(0.04f));
+            CHECK(std::fabs(joined->mount.angle - angle) < 0.1f);
+        }
+        if (angle <= 0) continue;
+        for (const float turn : {0.0f, 90.0f}) {  // in the middle of it
+            const auto stands = join_to(b, panel, mounted(b, {Edge::None, 0.02f, 0.01f, turn, angle}, hinge), 0.01f);
+            REQUIRE(stands);
+            CHECK(stands->mount.edge == Edge::None);
+            CHECK(stands->mount.x == Approx(0.02f));
+            CHECK(std::fabs(stands->mount.angle - angle) < 0.1f);
+            CHECK(std::fabs(std::remainder(stands->mount.turn - turn, 360.0f)) < 0.1f);
         }
     }
+    // With its left edge first.
+    const auto side = join_to(b, panel, translation({0.2f + 0.1f, 0, 0}), 0.01f);
+    REQUIRE(side);
+    CHECK(side->mount.edge == Edge::Right);
+    CHECK(std::fabs(side->mount.angle) < 0.1f);
 }
 
 TEST_CASE("boards: arranging by hand") {
-    Profile p = parse_profile(file({kTable, {{"id", "stick"}, {"type", "stick_basic"}, {"position", {0.2, 0.2, -0.4}}}, {{"id", "wing"}, {"type", "plate"}, {"position", {0, 0.4, -0.4}}}}), types());
+    Profile p = parse_profile(file({kTable, {{"id", "stick"}, {"type", "stick_basic"}, {"position", {0.2, 0.2, -0.4}}}, {{"id", "wing"}, {"type", "grid_panel"}, {"position", {0, 0.4, -0.4}}, {"params", {{"columns", 4}, {"rows", 2}}}}}), types());
     Cockpit c(p, types());
     c.seat({});
     c.set_editing(true);
     std::array<HandFrame, 2> hands{};
+    const auto bar = [&](int n) {
+        Grid g = grid_of(c.instances()[n].params);
+        g.joined = c.instances()[n].on >= 0;
+        return g.handle();
+    };
     const auto world = [&](int n) { return c.world(c.instances()[n]); };
     const auto step = [&] { c.update(hands, kDt); };
     const auto take = [&](Vec3 at) {
@@ -143,17 +183,17 @@ TEST_CASE("boards: arranging by hand") {
     CHECK(near(world(1).apply(foot), {0.2f, -0.5f, -0.4f}, 0.006f));
     drop();
     // The plate goes to the nearest edge of the table.
-    take(world(2).apply(c.instances()[2].board->bar()));
-    move(Vec3{-0.43f, -0.48f, -0.4f} - world(2).p);
+    take(world(2).apply(bar(2)));
+    move(Vec3{-0.4f - c.instances()[2].board->half_x - 0.03f, -0.48f, -0.4f} - world(2).p);
     CHECK(c.instances()[2].on == 0);
     CHECK(c.instances()[2].mount.edge == Edge::Left);
     drop();
-    CHECK(c.layer(2) > c.layer(0));
-    CHECK(c.layer(1) == 0);
+    CHECK(c.layer(1) > c.layer(0));
+    CHECK(c.layer(2) == 0);
 
     // The bar of the table moves all of it.
     const Vec3 stick = world(1).p, wing = world(2).p, table = world(0).p;
-    take(world(0).apply(c.instances()[0].board->bar()));
+    take(world(0).apply(bar(0)));
     move({0, 0.2f, 0.1f});
     const Vec3 moved = world(0).p - table;
     CHECK(length(moved) > 0.15f);
@@ -174,20 +214,19 @@ TEST_CASE("boards: adding, gathering and copying") {
         add_control(p, type, "table", types());
         CHECK(p.controls.back().board == "table");
     }
-    for (int i = 0; i < 4; ++i) add_control(p, "plate", "table", types());
+    for (int i = 0; i < 4; ++i) add_control(p, "grid_panel", "table", types());
     arrange(p, types());
     std::set<Edge> edges;
     for (const Placement& c : p.controls)
-        if (c.type == "plate") edges.insert(c.mount.edge);
+        if (c.type == "grid_panel" && c.id != "table") edges.insert(c.mount.edge);
     CHECK(edges.size() == 4);
     CHECK(edges.count(Edge::None) == 0);
     for (size_t a = 1; a < 4; ++a)
         for (size_t b = a + 1; b < 4; ++b) CHECK(length(p.controls[a].pose.p - p.controls[b].pose.p) > 0.09f);
 
-    add_control(p, "grid_panel", p.controls.back().id, types());
     add_control(p, "toggle", p.controls.back().id, types());
     arrange(p, types());
-    REQUIRE(p.controls.back().panel == "grid");
+    REQUIRE(p.controls.back().slot.column == 0);
     const size_t before = p.controls.size();
     Cockpit c(p, types());
     copy_control(p, 0, c);
@@ -214,13 +253,14 @@ TEST_CASE("boards: adding, gathering and copying") {
 TEST_CASE("boards: the drawing stays within its sphere at every angle") {
     for (float angle = -90; angle <= 90; angle += 15)
         for (const float depth : {10.0f, 100.0f}) {
-            const auto board = make_control("board", {{"form", "plate"}, {"width_cm", 30}, {"depth_cm", depth}, {"angle_deg", angle}});
+            const auto board = make_control("grid", {{"layout", "free"}, {"width_cm", 30}, {"depth_cm", depth}});
+            board->join(angle);
             Decoration d;
             board->decorate(d);
             for (const Block& b : d.blocks)
                 for (int corner = 0; corner < 8; ++corner) {
                     const Vec3 v{corner & 1 ? b.half.x : -b.half.x, corner & 2 ? b.half.y : -b.half.y, corner & 4 ? b.half.z : -b.half.z};
-                    CHECK(length(b.center + rotation({1, 0, 0}, b.tilt).rotate(v) - *board->middle()) < board->radius());
+                    CHECK(length(b.center + rotation({1, 0, 0}, b.tilt).rotate(v)) < board->radius());
                 }
         }
 }

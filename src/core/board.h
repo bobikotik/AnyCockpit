@@ -1,47 +1,40 @@
-// A table, or a plate at an angle: controls stand anywhere on it, plates are joined to its edges, and all of it moves together.
+// Panels as surfaces: what stands anywhere on one of them, and panels joined to the edges of others at an angle. All of it
+// moves together. The cells of a panel are in core/grid.h.
 #pragma once
 
-#include <algorithm>
 #include <optional>
 
-#include "core/config.h"
+#include "core/grid.h"
 
 namespace anycockpit {
 
-struct Board {
-    static constexpr float kThickness = 0.008f, kBarOut = 0.016f;
-
-    float width = 0.9f, depth = 0.4f, angle = 0;  // metres; degrees, + rises away from the hinge
-    bool hinged = false;  // a plate: its origin is the middle of its near edge. That of a table is the middle of its surface
-
-    float half_x() const { return width / 2; }
-    float half_z() const { return depth / 2; }
-    // Of the surface: the origin in its middle, +Y out of it.
-    Pose face() const { return hinged ? rotation({1, 0, 0}, angle) * translation({0, 0, -half_z()}) : Pose{}; }
-    Vec3 hinge() const { return hinged ? Vec3{} : Vec3{0, 0, half_z()}; }  // what is joined to an edge of another board
-    // The bar it is moved by: at the free edge.
-    Vec3 bar() const { return face().apply({0, -kThickness / 2, hinged ? -half_z() - kBarOut : half_z() + kBarOut}); }
-    float bar_half() const { return std::min(half_x() * 0.5f, 0.12f); }
-    float radius() const { return std::hypot(half_x(), half_z() + kBarOut) + 0.03f; }  // about the middle of the surface
+struct Board {  // in metres, with the setting "size"; the origin is in the middle, +Y out of it
+    float half_x = 0, half_z = 0;
+    bool free = false;  // things may be put anywhere, not only into cells
 };
+// nullopt: it is no panel.
+std::optional<Board> board_of(const Placement& control, const ControlTypes& types);
 
-Board board_of(const nlohmann::json& params);  // of the type, with those of the player over them; throws
-bool is_board(const ControlType& type);
-std::optional<Board> board_of(const Placement& control, const std::map<std::string, ControlType>& types);  // nullopt: it is none
+// A panel that stands on its near edge; one that lies on another one is held by its middle.
+inline bool hinged(const Mount& m) { return m.edge != Edge::None || m.angle != 0; }
+// The point that is at the mount: of a panel see above, of anything else ControlType::cells.mount.
+Vec3 foot_of(const Placement& control, const Mount& mount, const ControlTypes& types);
+Pose mounted(const Board& board, const Mount& mount, Vec3 foot);  // relative to the board
 
-// Where something stands on a board, relative to the board. `foot` is its point that touches the surface or, of another board, its hinge.
-Pose mounted(const Board& board, const Mount& mount, Vec3 foot);
-// The place on the board for something that is at `thing` now, relative to the board, and no farther than `reach` from the surface.
-std::optional<Mount> place_on(const Board& board, const Pose& thing, Vec3 foot, float reach);
-// The same for another board and the nearest edge.
-std::optional<Mount> join_to(const Board& board, const Pose& thing, Vec3 hinge, float reach);
-Mount rounded(Mount mount);  // to 1 cm and 5 degrees
-Vec3 foot_of(const Placement& control, const ControlType& type);
+struct Found {
+    Mount mount;
+    float gap = 0;  // metres from where the thing was
+};
+// Where something that is at `thing` now, relative to the board, would stand; nullopt if that is farther than `reach`.
+std::optional<Found> place_on(const Board& board, const Pose& thing, Vec3 foot, float reach);
+// The same for a panel: at an edge, whichever of its own is near, or on the surface if that is free. It keeps its tilt.
+std::optional<Found> join_to(const Board& board, const Board& panel, const Pose& thing, float reach);
+Mount rounded(Mount mount);  // to 1 cm and 5 degrees, the angle to 15
 
-// A free place for a new control: on a surface in the middle or beside what is there, for a board at a free edge.
-Mount free_mount(const Profile& profile, const Placement& board, const std::string& type, const std::map<std::string, ControlType>& types);
+// A free place for a new control: on a free panel in the middle or beside what is there, for a panel at a free edge.
+Mount free_mount(const Profile& profile, const Placement& board, const std::string& type, const ControlTypes& types);
 
-// Puts everything that stands on a board into its place there. What names a board that is not there stays where it is on its own.
-void settle_on_boards(Profile& profile, const std::map<std::string, ControlType>& types);
+// Puts everything that has a mount into its place. What names a panel that is not there stays where it is on its own.
+void settle_on_boards(Profile& profile, const ControlTypes& types);
 
 }  // namespace anycockpit

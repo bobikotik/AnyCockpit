@@ -1,8 +1,0 @@
-{
-  "name": "Table",
-  "behavior": "board",
-  "bounds": {"center": [0, 0, 0], "radius": 0.53},  // the real radius follows from the size
-  "form": "table",
-  "width_cm": 90,
-  "depth_cm": 40
-}

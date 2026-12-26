@@ -31,7 +31,9 @@ inline Panel make_panel(Vec3 center, float radius, Vec3 viewer) {
 
 // Pixels per eye for a panel; `full` is enough for a whole stick on a desk. Small panels cost as much as big ones at the same
 // size, and a cockpit has a dozen of them.
-inline unsigned panel_pixels(float radius, unsigned full) {
+// A large one with small letters on it needs more: `fine`.
+inline unsigned panel_pixels(float radius, unsigned full, bool fine = false) {
+    if (fine && radius > 0.45f) return full * 2;
     return radius > 0.3f ? full * 4 / 3 : radius > 0.1f ? full : radius > 0.07f ? full / 2 : full / 3;
 }
 

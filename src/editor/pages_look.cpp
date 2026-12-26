@@ -200,7 +200,7 @@ void Editor::dress_page() {
     }
     constexpr float kStepper = 8.6f;
     int row = 7;
-    if (p.panel.empty() && !is_board(cockpit_.types().at(p.type))) {  // or the size is that of the panel, or in its properties
+    if (p.panel.empty()) {  // or the size is that of the panel
         const auto resize = [this, n](float by) {
             return [this, n, by] {
                 change([&](Profile& q) {

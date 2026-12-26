@@ -12,7 +12,14 @@ Grid grid_of(const nlohmann::json& params) {
     g.columns = params.value("columns", g.columns);
     g.rows = params.value("rows", g.rows);
     g.scale = params.value("size", g.scale);
-    if (g.columns < 1 || g.columns > Grid::kMostColumns || g.rows < 1 || g.rows > Grid::kMostRows) throw std::runtime_error("a panel has 1..12 columns and 1..8 rows");
+    const std::string layout = params.value("layout", "cells");
+    if (layout != "cells" && layout != "free") throw std::runtime_error("layout must be \"cells\" or \"free\"");
+    g.free = layout == "free";
+    g.width = params.value("width_cm", g.width * 100) / 100;
+    g.depth = params.value("depth_cm", g.depth * 100) / 100;
+    const auto within = [](float metres, float most) { return metres * 100 > Grid::kLeastCm - 0.01f && metres * 100 < most + 0.01f; };
+    if (!within(g.width, Grid::kMostWidthCm) || !within(g.depth, Grid::kMostDepthCm)) throw std::runtime_error("a panel is 10..150 cm wide and 10..100 cm deep");
+    if (g.columns < 1 || g.columns > Grid::kMostColumns || g.rows < 1 || g.rows > Grid::kMostRows) throw std::runtime_error("a panel has 1..30 columns and 1..16 rows");
     return g;
 }
 
@@ -27,15 +34,34 @@ Cells cells_of(const Placement& control, const ControlTypes& types) {
     return type != types.end() ? type->second.cells : Cells{};
 }
 
-Slot free_slot(const Profile& profile, const Placement& panel, Cells size, const ControlTypes& types) {
+namespace {
+template <typename F> void each_free_slot(const Profile& profile, const Placement& panel, Cells size, const ControlTypes& types, const F& f) {  // until f returns true
     const Grid g = grid_of(panel.params);
-    for (int row = 0; row + size.rows <= g.rows; ++row)
+    for (int row = 0; !g.free && row + size.rows <= g.rows; ++row)
         for (int column = 0; column + size.columns <= g.columns; ++column)
             if (std::none_of(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) {
                     return o.panel == panel.id && o.slot.column >= 0 && overlap({column, row}, size, o.slot, cells_of(o, types));
-                }))
-                return {column, row};
-    return {};
+                }) && f(Slot{column, row}))
+                return;
+}
+}  // namespace
+
+Slot free_slot(const Profile& profile, const Placement& panel, Cells size, const ControlTypes& types) {
+    Slot found;
+    each_free_slot(profile, panel, size, types, [&](Slot s) { return found = s, true; });
+    return found;
+}
+
+Slot nearest_slot(const Profile& profile, const Placement& panel, const Placement& control, const ControlTypes& types) {
+    const Cells size = cells_of(control, types);
+    const Vec3 now = inverse(panel.pose).apply(control.pose.p);
+    Slot best;
+    float nearest = 1e9f;
+    each_free_slot(profile, panel, size, types, [&](Slot s) {
+        if (const float gap = length(grid_of(panel.params).place(s, size).p - now); gap < nearest) nearest = gap, best = s;
+        return false;
+    });
+    return best;
 }
 
 void arrange(Profile& profile, const ControlTypes& types) {
