@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "app/engine.h"
+#include "platform/joysticks.h"
 #include "platform/log.h"
 #include "app/single.h"
 #include "editor/check.h"
@@ -30,6 +31,7 @@ constexpr const char* kHelp =
     "  --watch off|left|right        instead of the watch of the profile\n"
     "  --language CODE               instead of the player's: en, ru or another one of assets/lang\n"
     "  --menu N                      with --desktop or --script: show this page of the menu\n"
+    "  --joysticks                   name the real joysticks and where their axes and buttons are now\n"
     "  --describe FILE               write the reference of all controls, channels and targets\n";
 
 Engine* g_engine = nullptr;
@@ -57,13 +59,29 @@ int check(const std::string& name, const std::filesystem::path& root) {
     return errors ? 1 : 0;
 }
 
+int list_joysticks() {
+    const Joysticks joysticks;
+    Sleep(1000);  // they are looked for on another thread
+    const auto all = joysticks.now();
+    for (const RealDevice& d : all) {
+        std::printf("%s  %s\n   ", d.name.c_str(), d.id.c_str());
+        for (size_t i = 0; i < d.axes.size(); ++i) std::printf(" %s %.2f", kDeviceAxes[i], d.axes[i]);
+        std::printf("\n    pressed:");
+        for (size_t i = 0; i < d.buttons.size(); ++i)
+            if (d.buttons[i]) std::printf(" %zu", i + 1);
+        std::printf("\n");
+    }
+    if (all.empty()) std::printf("No real joystick is connected\n");
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
     EngineOptions options;
     std::string language, script, picture, check_name, describe_file;
-    bool desktop = false;
+    bool desktop = false, joysticks = false;
     for (int i = 1; i < argc; ++i) {
         const auto value = [&](const char* name, std::string& to) {
             if (std::strcmp(argv[i], name) != 0 || i + 1 >= argc) return false;
@@ -72,6 +90,7 @@ int main(int argc, char** argv) {
         };
         if (std::string page; value("--menu", page)) options.menu = std::atoi(page.c_str());
         else if (std::strcmp(argv[i], "--desktop") == 0) desktop = true;
+        else if (std::strcmp(argv[i], "--joysticks") == 0) joysticks = true;
         else if (!value("--script", script) && !value("--language", language) && !value("--picture", picture) && !value("--check", check_name) && !value("--describe", describe_file) &&
                  !value("--profile", options.profile) && !value("--mirror", options.mirror) && !value("--style", options.style) && !value("--gloves", options.gloves) && !value("--material", options.material) && !value("--watch", options.watch)) {
             std::fprintf(stderr, "Unknown argument: %s\n%s", argv[i], kHelp);
@@ -81,6 +100,7 @@ int main(int argc, char** argv) {
     const std::filesystem::path root = app_root();
     int code = 1;
     try {
+        if (joysticks) return list_joysticks();
         if (!check_name.empty()) return check(check_name, root);
         if (!describe_file.empty()) return write_file(utf8_path(describe_file), describe(load_control_types(root / "assets/controls"))), 0;
         if (!desktop && script.empty() && picture.empty() && options.mirror.empty()) {

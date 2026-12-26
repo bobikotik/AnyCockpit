@@ -17,6 +17,7 @@ using Outputs = std::vector<std::unique_ptr<IOutput>>;
 struct PilotInput {
     std::array<HandFrame, 2> hands;
     Pose head;
+    std::vector<RealDevice> devices;  // the real joysticks
     bool carrier_valid = false;
     Pose carrier;  // the model of the left hand, which carries the button of the menu
 };

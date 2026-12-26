@@ -33,6 +33,7 @@ PilotOutput Pilot::frame(const PilotInput& in, float dt, const Outputs& outputs)
         out.recentred = true;
     }
 
+    cockpit_.set_devices(in.devices);
     cockpit_.update(in.hands, dt);
     if (menu_ >= 0) editor_.pin(translation({0, 1.45f, 0.35f}) * rotation({1, 0, 0}, -40) * translation({0, 0, -0.32f}) * rotation({1, 0, 0}, 90));
     editor_.update(in.head, in.carrier_valid, in.carrier, dt);

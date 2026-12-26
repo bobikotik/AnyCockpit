@@ -9,6 +9,7 @@
 #include "controls/control.h"
 #include "controls/size.h"
 #include "core/board.h"
+#include "core/device.h"
 #include "core/grid.h"
 #include "core/keys.h"
 #include "core/steps.h"
@@ -28,7 +29,7 @@ constexpr float kFacing = 0.2f;  // cosine between the way a button faces and th
 constexpr float kSmall = 0.050f, kSmallGap = 0.040f, kHeldGap = 0.16f;
 
 // Read by many behaviours, but neither in control.json nor on a page of the menu.
-const std::set<std::string> kMoreParams{"label", "response", "size"};
+const std::set<std::string> kMoreParams{"label", "response", "size", "follows"};
 
 template <typename T> bool has(const std::vector<T>& all, const T& one) { return std::find(all.begin(), all.end(), one) != all.end(); }
 
@@ -91,6 +92,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
     std::map<std::string, std::unique_ptr<IControl>> controls;
     std::map<std::string, Pose> places;  // with the size
     std::map<std::string, float> sizes;
+    std::set<std::string> followers;  // of a real joystick
     std::vector<Binding> bindings = p.bindings;
     for (const Placement& c : p.controls) {
         const auto type = types.find(c.type);
@@ -114,6 +116,15 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         } catch (const std::exception& e) {
             add(Kind::Error, c.id + ": " + e.what());
             continue;
+        }
+        try {
+            const auto can = controls[c.id]->followers();
+            for (const auto& [name, source] : follow_from(c.params).sources) {
+                if (std::find(can.begin(), can.end(), name) == can.end()) add(Kind::Warning, c.id + ", follows: there is no \"" + name + "\" that can follow a real joystick");
+                else followers.insert(c.id);
+            }
+        } catch (const std::exception& e) {
+            add(Kind::Error, c.id + ": " + e.what());
         }
         controls[c.id]->publish(c.id, channels);
         for (Binding& b : controls[c.id]->default_bindings(c.id))
@@ -168,6 +179,8 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         }
         if (!b.when.empty() && !channels.count(b.when)) add(Kind::Error, name + ": \"when\": there is no channel \"" + b.when + "\"");
         const std::string id = b.channel.substr(0, b.channel.find('.'));
+        if (followers.count(id)) continue;
+        if (!b.when.empty() && followers.count(b.when.substr(0, b.when.find('.')))) add(Kind::Warning, name + ": \"when\": that control follows a real joystick and gives nothing");
         const bool axis = channel->second.kind == ChannelKind::Axis;
         if (axis && !is_axis_target(b.target) && b.part == 0) add(Kind::Warning, name + ": an axis on a button without \"part\" works in one direction only");
         if (axis && b.part == 0 && (b.target.ends_with(":LT") || b.target.ends_with(":RT")))
@@ -186,6 +199,10 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
     }
     if (vjoy && xbox) add(Kind::Note, "the game will see both a vJoy joystick and an Xbox gamepad");
     for (const auto& [id, control] : controls) {
+        if (followers.count(id)) {
+            add(Kind::Note, id + ": follows a real joystick, its bindings are not used");
+            continue;
+        }
         Channels own;
         control->publish(id, own);
         std::string free;
@@ -258,6 +275,11 @@ std::string describe(const std::map<std::string, ControlType>& types) {
         }
         if (type.params.contains("label")) s << "- `label` — short and in capitals: `\"GEAR\"`\n";
         s << b.reference;
+        if (const auto can = control->followers(); !can.empty()) {
+            s << "- `follows` — repeats a real joystick, see below; what can follow:";
+            for (size_t i = 0; i < can.size(); ++i) s << (i ? ", `" : " `") << can[i] << "`";
+            s << "\n";
+        }
         if (!tunables.empty()) {
             s << "- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values:";
             for (size_t i = 0; i < tunables.size(); ++i)
@@ -270,6 +292,14 @@ std::string describe(const std::map<std::string, ControlType>& types) {
         for (size_t i = 0; i < all.size(); ++i) s << (i ? " " : "") << "`" << all[i] << "`";
         s << "\n";
     };
+    s << "\n## A real joystick (`follows`)\n\n"
+         "A joystick, throttle or collective of the cockpit can repeat a real one. Then the game gets nothing from it, no hand takes it, and its `bindings` rest. "
+         "It is easiest set in the menu, by moving the real one. In `params`:\n\n"
+         "```json\n\"follows\": {\"x\": {\"device\": \"Name in Windows\", \"axis\": \"X\"}, \"y\": {\"device\": \"Name in Windows\", \"axis\": \"Y\", \"invert\": true}, \"trigger\": {\"device\": \"Name in Windows\", \"button\": 1}}\n```\n\n"
+         "Axes: ";
+    for (size_t i = 0; i < kDeviceAxes.size(); ++i) s << (i ? " " : "") << "`" << kDeviceAxes[i] << "`";
+    s << ", buttons from 1. `id` is written by the menu and tells two devices of one name apart. `\"travel\": 0.6` beside them: the real lever goes 60 % of the way of this one. "
+         "`AnyCockpit-cli.exe --joysticks` names the connected ones.\n";
     s << "\n## Targets (`target`)\n\n"
          "| Kind | Example | Allowed |\n|---|---|---|\n"
          "| Joystick axis | `vjoy:1:axis:X` | devices 1 and 2, eight axes |\n"

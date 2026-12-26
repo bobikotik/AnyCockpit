@@ -10,12 +10,12 @@ add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 
 # No VR and no Windows dependencies: everything here is unit-tested.
 add_library(anycockpit_core STATIC
-    src/core/feel.cpp src/core/hand.cpp src/core/channels.cpp src/core/keys.cpp src/core/steps.cpp src/core/config.cpp src/core/grid.cpp src/core/board.cpp src/core/order.cpp src/core/language.cpp src/core/gloves.cpp src/core/materials.cpp
+    src/core/feel.cpp src/core/hand.cpp src/core/device.cpp src/core/channels.cpp src/core/keys.cpp src/core/steps.cpp src/core/config.cpp src/core/grid.cpp src/core/board.cpp src/core/order.cpp src/core/language.cpp src/core/gloves.cpp src/core/materials.cpp
     src/controls/factory.cpp src/controls/held_buttons.cpp src/controls/stick.cpp src/controls/lever.cpp src/controls/mode_lever.cpp src/controls/wheel.cpp src/controls/handlebar.cpp src/controls/shifter.cpp
     src/controls/button.cpp src/controls/switch.cpp src/controls/rotary.cpp src/controls/slider.cpp src/controls/size.cpp src/controls/keyboard.cpp src/controls/grid.cpp src/controls/window.cpp
     src/interact/cockpit.cpp src/session/pilot.cpp
     src/editor/assign.cpp src/editor/check.cpp src/editor/menu.cpp src/editor/memory.cpp src/editor/library.cpp
-    src/editor/changes.cpp src/editor/layout.cpp src/editor/editor.cpp src/editor/pages_cockpit.cpp src/editor/pages_control.cpp src/editor/pages_bindings.cpp
+    src/editor/changes.cpp src/editor/layout.cpp src/editor/editor.cpp src/editor/pages_cockpit.cpp src/editor/pages_control.cpp src/editor/pages_bindings.cpp src/editor/pages_follow.cpp
     src/editor/pages_look.cpp src/editor/pages_profile.cpp)
 target_include_directories(anycockpit_core PUBLIC src)
 target_include_directories(anycockpit_core SYSTEM PUBLIC third_party)
@@ -26,12 +26,12 @@ target_compile_options(vigem PRIVATE /w)
 target_link_libraries(vigem PUBLIC setupapi)
 
 add_library(anycockpit_platform STATIC
-    src/platform/log.cpp src/platform/screens.cpp
+    src/platform/log.cpp src/platform/screens.cpp src/platform/joysticks.cpp
     src/outputs/vjoy.cpp src/outputs/vjoy_output.cpp src/outputs/xbox_output.cpp src/outputs/keyboard_output.cpp
     src/render/renderer.cpp src/render/model.cpp src/render/glove.cpp src/render/wristwatch.cpp src/render/text.cpp src/render/capture.cpp
     src/vr/picture.cpp src/vr/openvr_backend.cpp src/vr/mirror.cpp src/vr/desktop_backend.cpp)
 target_include_directories(anycockpit_platform SYSTEM PUBLIC third_party/openvr third_party/cgltf)
-target_link_libraries(anycockpit_platform PUBLIC anycockpit_core vigem d3d11 dxgi d3dcompiler windowscodecs ole32 oleaut32 runtimeobject dwmapi
+target_link_libraries(anycockpit_platform PUBLIC anycockpit_core vigem d3d11 dxgi d3dcompiler windowscodecs dinput8 dxguid ole32 oleaut32 runtimeobject dwmapi
     ${CMAKE_SOURCE_DIR}/third_party/openvr/openvr_api.lib)
 
 add_library(anycockpit_app STATIC src/app/engine.cpp src/app/flight.cpp src/app/cockpit_view.cpp src/app/sound.cpp src/app/crash.cpp src/app/watch.cpp)
@@ -51,7 +51,7 @@ endforeach()
 add_custom_command(TARGET AnyCockpit POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
     ${CMAKE_SOURCE_DIR}/third_party/openvr/openvr_api.dll $<TARGET_FILE_DIR:AnyCockpit>)
 
-add_executable(tests tests/test_feel.cpp tests/test_panel.cpp tests/test_cockpit.cpp tests/test_board.cpp tests/test_order.cpp tests/test_car.cpp tests/test_moto.cpp tests/test_check.cpp tests/test_haptics.cpp tests/test_hand.cpp tests/test_language.cpp tests/test_editor.cpp tests/test_pilot.cpp)
+add_executable(tests tests/test_feel.cpp tests/test_panel.cpp tests/test_cockpit.cpp tests/test_board.cpp tests/test_order.cpp tests/test_car.cpp tests/test_moto.cpp tests/test_check.cpp tests/test_haptics.cpp tests/test_hand.cpp tests/test_follow.cpp tests/test_language.cpp tests/test_editor.cpp tests/test_pilot.cpp)
 target_compile_definitions(tests PRIVATE ANYCOCKPIT_ROOT="${CMAKE_SOURCE_DIR}")
 target_include_directories(tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(tests PRIVATE anycockpit_core)

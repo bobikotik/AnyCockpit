@@ -132,6 +132,11 @@ public:
     virtual void fit(float /*aspect*/) {}  // width : height of what is shown now
     virtual GripPoint carry_bar() const { return {}; }  // where it is taken while arranging; radius 0: anywhere
 
+    // For what can repeat a real joystick instead of being taken by hand: the names of its moves and buttons, as its channels are
+    // called, and every frame how far the real ones are: an axis -1..1, a button 0 or 1.
+    virtual std::vector<std::string> followers() const { return {}; }
+    virtual void imitate(const std::map<std::string, float>& /*moves*/) {}
+
     virtual void tick(float /*dt*/) {}
     virtual std::vector<Tunable> tunables() const { return {}; }
     virtual float radius() const { return 0; }  // if the size depends on the settings; otherwise ControlType::radius holds
@@ -163,6 +168,9 @@ class HeldButtons {
 public:
     explicit HeldButtons(const nlohmann::json& params);
     Haptic update(const HandState& hand, bool gas = false);  // the click to be felt; gas: the trigger is no button now
+    void imitate(const std::map<std::string, float>& moves);
+    static bool is_button(const std::string& follower);  // or else an axis
+    static void add_followers(std::vector<std::string>& all);
     void tick(float dt);
     void clear() { *this = HeldButtons(hat_mode_, heads_, mini_); }
     void add_tunable(std::vector<Tunable>& all) const;  // the thumbstick, unless it is a hat

@@ -3,12 +3,14 @@
 #pragma once
 
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 
 #include "app/cockpit_view.h"
 #include "app/sound.h"
 #include "core/frame_stats.h"
+#include "platform/joysticks.h"
 #include "session/pilot.h"
 
 namespace anycockpit {
@@ -60,6 +62,7 @@ private:
     CockpitView view_;
     Pilot pilot_;
     Sound sound_;
+    std::unique_ptr<Joysticks> joysticks_;  // only while something follows them
     FrameStats stats_;
     FrameReport report_;
     std::optional<int> exit_code_;

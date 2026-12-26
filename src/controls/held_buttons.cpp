@@ -124,6 +124,20 @@ Haptic HeldButtons::update(const HandState& h, bool gas) {
     return tapped ? strongest(felt, haptic::kHat) : felt;
 }
 
+void HeldButtons::imitate(const std::map<std::string, float>& moves) {
+    const auto at = [&](const char* name) { const auto m = moves.find(name); return m == moves.end() ? 0.0f : m->second; };
+    HandState h;
+    h.trigger = at("trigger"), h.stick_x = at("mini_x"), h.stick_y = at("mini_y");
+    h.lower = at("lower") > 0.5f, h.upper = at("upper") > 0.5f, h.stick_click = at("click") > 0.5f;
+    update(h);
+}
+
+bool HeldButtons::is_button(const std::string& f) { return f == "trigger" || f == "lower" || f == "upper" || f == "click"; }
+
+void HeldButtons::add_followers(std::vector<std::string>& all) {
+    for (const char* f : {"mini_x", "mini_y", "trigger", "lower", "upper", "click"}) all.push_back(f);
+}
+
 void HeldButtons::tick(float dt) {
     if (rest_.on) touched_for_ += dt;
     tap_left_ = std::max(0.0f, tap_left_ - dt);

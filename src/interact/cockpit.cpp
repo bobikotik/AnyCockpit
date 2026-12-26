@@ -56,7 +56,11 @@ void Cockpit::apply(const Profile& profile) {
         kept.push_back(same == instances_.end() ? -1 : static_cast<int>(same - instances_.begin()));
         if (kept.back() < 0) {
             try {
+                i.follow = follow_from(p.params);
+                if (i.follows()) now.params["centre_lock_deg"] = now.params["middle_zone"] = 0;  // it stands just where the real one does
                 i.control = make_control(i.type.behavior, now.params);
+                const auto can = i.control->followers();
+                std::erase_if(i.follow.sources, [&](const auto& s) { return std::find(can.begin(), can.end(), s.first) == can.end(); });
             } catch (const std::exception& e) {
                 throw std::runtime_error("'" + p.id + "': " + e.what());
             }
@@ -70,7 +74,7 @@ void Cockpit::apply(const Profile& profile) {
     }
     const std::string selected = selected_ >= 0 ? instances_[selected_].id : "";
     for (size_t n = 0; n < fresh.size(); ++n)
-        if (kept[n] >= 0) fresh[n].control = std::move(instances_[kept[n]].control);
+        if (kept[n] >= 0) fresh[n].control = std::move(instances_[kept[n]].control), fresh[n].follow = instances_[kept[n]].follow;
     for (size_t n = 0; n < fresh.size(); ++n) {
         fresh[n].control->join(!profile.controls[n].board.empty() && hinged(profile.controls[n].mount) ? std::optional(profile.controls[n].mount.angle) : std::nullopt);
         if (const float r = fresh[n].control->radius(); r > 0) fresh[n].type.radius = r;
@@ -347,6 +351,7 @@ int Cockpit::nearest(Vec3 palm, int hand) const {
     float best_distance = 0;
     for (size_t n = 0; n < instances_.size(); ++n) {
         const Instance& i = instances_[n];
+        if (i.follows()) continue;
         const Vec3 at = inverse(world(i)).apply(palm);
         const GripPoint g = i.control->grip_near(at, hand);
         if ((i.holder >= 0 && !i.control->two_handed()) || g.radius <= 0) continue;
@@ -535,6 +540,27 @@ std::vector<Binding> Cockpit::bindings(const Profile& profile) const {
     return all;
 }
 
+void Cockpit::set_devices(std::vector<RealDevice> devices) {
+    devices_ = std::move(devices);
+    for (Instance& i : instances_) {
+        std::map<std::string, float> moves;
+        for (const auto& [name, source] : i.follow.sources)
+            if (const auto at = read(devices_, source)) moves[name] = name == "value" ? *at * i.follow.travel : *at;
+        if (i.follows()) i.control->imitate(moves);
+    }
+}
+
+bool Cockpit::follows_any() const {
+    return std::any_of(instances_.begin(), instances_.end(), [](const Instance& i) { return i.follows(); });
+}
+
+bool Cockpit::misses_device() const {
+    for (const Instance& i : instances_)
+        for (const auto& [name, source] : i.follow.sources)
+            if (!find_device(devices_, source)) return true;
+    return false;
+}
+
 void Cockpit::release_all() {
     for (int hand = 0; hand < 2; ++hand) {
         release(hand);
@@ -617,7 +643,8 @@ Pose Cockpit::shown_palm(int hand) const {
 
 Channels Cockpit::channels() const {
     Channels c;
-    for (const Instance& i : instances_) i.control->publish(i.id, c);
+    for (const Instance& i : instances_)
+        if (!i.follows()) i.control->publish(i.id, c);
     return c;
 }
 

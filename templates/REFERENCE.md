@@ -46,6 +46,7 @@ Settings in `params`:
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
 - `initial` — where the lever stands at first: 0..1, 1 is up; normally `0`
 - `rest_mm` — as for a throttle: 0..30; normally `0`
+- `follows` — repeats a real joystick, see below; what can follow: `value`, `mini_x`, `mini_y`, `trigger`, `lower`, `upper`, `click`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
 
 ## `grid_panel` — Panel
@@ -431,6 +432,7 @@ Settings in `params`:
 - `centre_lock_deg` — Centre lock, °: 0..8; normally `0`
 - `returns` — Returns to centre: `true` (yes), `false` (no)
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `follows` — repeats a real joystick, see below; what can follow: `x`, `y`, `twist`, `mini_x`, `mini_y`, `trigger`, `lower`, `upper`, `click`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `x` (0.06, 1.5, 1, 0), `y` (0.06, 1.5, 1, 0), `twist` (0.06, 1.5, 1, 0), `mini` (0.12, 1.3, 1, 0)
 
 ## `stick_center` — Floor joystick
@@ -463,6 +465,7 @@ Settings in `params`:
 - `centre_lock_deg` — Centre lock, °: 0..8; normally `0`
 - `returns` — Returns to centre: `true` (yes), `false` (no)
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `follows` — repeats a real joystick, see below; what can follow: `x`, `y`, `twist`, `mini_x`, `mini_y`, `trigger`, `lower`, `upper`, `click`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `x` (0.06, 1.5, 1, 0), `y` (0.06, 1.5, 1, 0), `twist` (0.25, 1.5, 1, 0), `mini` (0.12, 1.3, 1, 0)
 
 ## `throttle_basic` — Throttle
@@ -493,6 +496,7 @@ Settings in `params`:
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
 - `initial` — where the lever stands at first: 0..1; normally in the middle with `"mode": "two-sided"`, otherwise `0`
 - `rest_mm` — a lever that stands still moves only after a push of so many millimetres, so that a trembling hand does not change the thrust: 0..30; normally `0`
+- `follows` — repeats a real joystick, see below; what can follow: `value`, `mini_x`, `mini_y`, `trigger`, `lower`, `upper`, `click`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
 
 ## `throttle_flat` — Throttle, hand on top
@@ -523,6 +527,7 @@ Settings in `params`:
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
 - `initial` — where the lever stands at first: 0..1; normally in the middle with `"mode": "two-sided"`, otherwise `0`
 - `rest_mm` — a lever that stands still moves only after a push of so many millimetres, so that a trembling hand does not change the thrust: 0..30; normally `0`
+- `follows` — repeats a real joystick, see below; what can follow: `value`, `mini_x`, `mini_y`, `trigger`, `lower`, `upper`, `click`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
 
 ## `toggle` — Toggle switch
@@ -633,6 +638,16 @@ Settings in `params`:
 - `shape` — Shape: `"auto"` (Auto), `"16:9"` (16:9), `"21:9"` (21:9), `"4:3"` (4:3), `"1:1"` (1:1), `"9:16"` (9:16); normally `"auto"`
 - `fps` — Pictures a second: `5` (5), `15` (15), `30` (30); normally `15`
 - `window` — what is shown: the program that the window belongs to, `"Discord.exe"`, or a whole screen, `"screen:1"`. The shape `auto` is that of the window, and `width` its longer side; another one leaves dark bars.
+
+## A real joystick (`follows`)
+
+A joystick, throttle or collective of the cockpit can repeat a real one. Then the game gets nothing from it, no hand takes it, and its `bindings` rest. It is easiest set in the menu, by moving the real one. In `params`:
+
+```json
+"follows": {"x": {"device": "Name in Windows", "axis": "X"}, "y": {"device": "Name in Windows", "axis": "Y", "invert": true}, "trigger": {"device": "Name in Windows", "button": 1}}
+```
+
+Axes: `X` `Y` `Z` `RX` `RY` `RZ` `SL0` `SL1`, buttons from 1. `id` is written by the menu and tells two devices of one name apart. `"travel": 0.6` beside them: the real lever goes 60 % of the way of this one. `AnyCockpit-cli.exe --joysticks` names the connected ones.
 
 ## Targets (`target`)
 

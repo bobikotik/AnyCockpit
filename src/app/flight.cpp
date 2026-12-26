@@ -93,6 +93,13 @@ PilotInput Flight::input() {
         in.hands[i] = to_frame(h);
         if (h.valid != had_hand_[i]) detailf("%s hand: %s", side(i), !(had_hand_[i] = h.valid) ? "lost" : h.bones.empty() ? "tracked, no finger data" : "tracked");
     }
+    if (const bool search = editor_.wants_devices(); options_.picture.empty() && (search || cockpit_.follows_any())) {
+        if (!joysticks_) joysticks_ = std::make_unique<Joysticks>();
+        in.devices = joysticks_->now();
+        joysticks_->search(search || cockpit_.misses_device());
+    } else {
+        joysticks_.reset();
+    }
     in.head = vr_.head();
     in.carrier_valid = vr_.hand(kLeft).valid;
     in.carrier = vr_.hand(kLeft).device;

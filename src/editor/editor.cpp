@@ -236,6 +236,7 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
     status_left_ -= dt;
 
     if (const Menu::Action action = menu_.take_pressed()) action();
+    search();
     if (!pinned_) {
         // Turning the palm to the face only shows the button; the menu itself needs a finger of the other hand.
         const Vec3 wrist = carrier.apply({0, 0, 0.16f}), palm = carrier.rotate({1, 0, 0});
@@ -422,6 +423,7 @@ void Editor::go(Page page) {
     if (page_ == Page::Controls) controls_top_ = menu_.top();
     page_ = page;
     named_ = 0;
+    follower_.clear(), search_.reset();
     typing_ = naming_profile_ = false;
     if (page == Page::Profiles) library_.refresh();
     if (page == Page::Window) windows_ = open_windows_ ? open_windows_() : std::vector<WindowName>{};
@@ -433,7 +435,7 @@ void Editor::follow(int used) {
     if (only_this_ || signal_ >= 0) return;  // a control is being bound in the game
     const bool same = used == cockpit_.selected();
     // On these something is under way that belongs to one control.
-    const bool busy = (page_ >= Page::Channel && page_ <= Page::Xbox) || page_ == Page::When || page_ == Page::Name || page_ == Page::Confirm || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Colors;
+    const bool busy = (page_ >= Page::Channel && page_ <= Page::Xbox) || page_ == Page::When || page_ == Page::Name || page_ == Page::Confirm || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || page_ == Page::Colors;
     if (busy && (shown_ || same)) return;
     cockpit_.select(used);
     if (page_ <= Page::Add || (busy && tab() == Tab::Control)) go(Page::Control);
@@ -442,7 +444,7 @@ void Editor::follow(int used) {
 Editor::Tab Editor::tab() const {
     if (page_ == Page::Confirm) return question_.back == Page::Profiles ? Tab::Profile : Tab::Control;
     if (page_ == Page::Name) return naming_profile_ ? Tab::Profile : Tab::Control;
-    if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Window || page_ == Page::Marks || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
+    if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
     return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
 }
@@ -451,6 +453,7 @@ void Editor::build() {
     if (((page_ > Page::Control && page_ <= Page::Xbox) || (page_ == Page::Name && !naming_profile_) || page_ == Page::When) && !selected()) go(Page::Control);
     if (page_ == Page::Colors && colors_from_ == Page::Dress && !(selected() && selected()->cover)) go(Page::Dress);  // another one was selected, or it is undone
     if ((page_ == Page::Dress || page_ == Page::Marks) && !selected()) go(Page::Control);
+    if (page_ == Page::Follow && !(selected() && !cockpit_.instances()[cockpit_.selected()].control->followers().empty())) go(Page::Control);
     if (page_ == Page::Window && !(selected() && cockpit_.instances()[cockpit_.selected()].control->screen())) go(Page::Control);
     menu_.clear();
     title_.clear();
@@ -481,6 +484,7 @@ void Editor::build() {
         case Page::Materials: materials_page(); break;
         case Page::Name: name_page(); break;
         case Page::When: when_page(); break;
+        case Page::Follow: follow_page(); break;
         case Page::Confirm: confirm_page(); break;
         case Page::Dress: dress_page(); break;
         case Page::Marks: marks_page(); break;

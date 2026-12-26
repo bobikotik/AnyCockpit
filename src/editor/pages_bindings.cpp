@@ -31,7 +31,9 @@ void Editor::bindings_page() {
         entries.push_back({called(name) + ": " + targets_of(name), [this, name] {
             open_channel(name);
         }});
-    add_list(menu_, entries, 2, 2, 7);
+    const bool can = !cockpit_.instances()[cockpit_.selected()].control->followers().empty();
+    add_list(menu_, entries, 2, kFirstRow, can ? kRows - 1 : kRows);
+    if (can) menu_.button(kFirstRow + kRows - 1, 0, 12, tr("Follow a real joystick or throttle"), [this] { go(Page::Follow); });
 }
 
 // With conditions: the one that is met now, or else the first.

@@ -9,6 +9,7 @@
 
 #include "controls/control.h"
 #include "core/board.h"
+#include "core/device.h"
 #include "core/feel.h"
 
 namespace anycockpit {
@@ -53,6 +54,8 @@ public:
         float whole = 1, base = 1;
         Vec3 shift;
         std::unique_ptr<IControl> control;
+        Follow follow;  // of a real joystick; then no hand takes it and the game gets nothing from it
+        bool follows() const { return !follow.sources.empty(); }
         int holder = -1;       // hand index; one of the two if both hold it
         int last_holder = -1;
         // The hand that the model is shaped for: the one that used it last, at first the one on its side of the seat.
@@ -91,6 +94,10 @@ public:
     Vec3 carried_to() const { return carried_to_; }
 
     void seat(const Pose& head);  // puts the whole set around this head position, level
+    void set_devices(std::vector<RealDevice> devices);  // before update(); those that follow them move
+    const std::vector<RealDevice>& devices() const { return devices_; }
+    bool follows_any() const;
+    bool misses_device() const;  // one that is followed is not there
     void update(const std::array<HandFrame, 2>& hands, float dt);
     void release_all();
 
@@ -168,6 +175,7 @@ private:
     bool editing_ = false, snap_ = true;
     int selected_ = -1, moved_ = -1, used_ = -1;
     std::vector<Instance> instances_;
+    std::vector<RealDevice> devices_;
     std::array<Hand, 2> hands_;
     bool hide_both_ = true;
     Pose seat_;

@@ -69,11 +69,13 @@ public:
     const std::string& language() const { return library_.memory.language; }
     void set_language(const std::string& code);  // "": that of Windows
 
+    bool wants_devices() const { return page_ == Page::Follow && shown_; }  // see Cockpit::set_devices(): one is being chosen
+
     void pin(const Pose& pose);  // keeps the menu open there, for pictures and tests
     void show(int page);         // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow };
     enum class Tab { Cockpit, Control, Look, Profile };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -117,6 +119,9 @@ private:
     void materials_page();
     void window_page();
     void marks_page();
+    void follow_page();
+    void set_source(const std::string& follower, const Source* source);  // nullptr: none
+    void search();  // while the player moves the real one
     void dress_page();  // of the selected control
     // The hologram and the materials. `pick` changes the cover that is shown as `now`; nullptr: none of them is.
     std::vector<Entry> covers(const Cover* now, const std::function<void(const std::function<void(Cover&)>&)>& pick);
@@ -176,6 +181,8 @@ private:
     std::string when_;     // under this condition; "": always
     std::string tuned_;    // Tunable::key on the page with the curves
     int named_ = 0;         // on the page with the letters: 0 the control itself, or a mark of it, from 1
+    std::string follower_;  // what is being given a real axis or button, "": nothing
+    std::optional<Search> search_;
     int mark_ = 1;  // whose settings are shown on the page of the positions
     bool typing_ = false;   // a name is undone as a whole, not by letters
     bool naming_profile_ = false;

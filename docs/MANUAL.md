@@ -45,6 +45,16 @@ Experimental, not tried in a headset yet. A headset that sees your bare hands, s
 
 There is no A/B, X/Y, thumbstick, thumb rest or vibration: put those commands on a panel. "Put the cockpit in front of me" is in the menu and in the window. The hands work only while the cameras see them. A hand that is lost holds its control for 0.8 s and then lets go. For a fight take the controllers; hands do for a calm flight, or for panels beside a real joystick.
 
+### With a real joystick or throttle
+
+Not tried in a headset yet. You fly with a real HOTAS and use the cockpit for everything else: a virtual joystick, throttle or collective can repeat the real one, so that you see your hands on it.
+
+1. In the menu: the control → "Bindings" → "Follow a real joystick or throttle".
+2. Choose a line, "Roll" for example, and do what the menu asks: lean the real stick to the right. Its axis and direction are found by themselves. The buttons on the handle light up with the real ones.
+3. If a real throttle goes less far, shorten the "Travel" on the same page. The angles of a joystick are in "Properties".
+
+The game gets the real joystick directly, as without AnyCockpit. The control that follows sends nothing, no hand takes it, and its own bindings rest until you press "Do not follow". vJoy and the Xbox gamepad of AnyCockpit cannot be followed. `AnyCockpit-cli.exe --joysticks` names what is connected.
+
 ### All controls
 
 All of them come from "Add a control" in the menu. A name that is a link leads to the details. The other model of a control ("from the floor", "hand on top", "racing", "wide") is under its "Properties" → "Model".

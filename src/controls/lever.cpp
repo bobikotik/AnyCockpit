@@ -126,6 +126,15 @@ public:
         mark(1, one_sided_ ? "100" : "");
     }
     bool lit(const std::string& node) const override { return buttons_.lit(node); }
+    std::vector<std::string> followers() const override {
+        std::vector<std::string> all{"value"};
+        HeldButtons::add_followers(all);
+        return all;
+    }
+    void imitate(const std::map<std::string, float>& moves) override {
+        if (const auto m = moves.find("value"); m != moves.end()) value_ = std::clamp((m->second + 1) / 2, 0.0f, 1.0f);
+        buttons_.imitate(moves);
+    }
     void tick(float dt) override {
         buttons_.tick(dt);
         if (!held_ || rest_ <= 0 || standing_) return;

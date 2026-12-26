@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 #include "core/board.h"
 #include "core/grid.h"
@@ -22,7 +23,8 @@ void Editor::control_page() {
     const int n = cockpit_.selected();
     header(display_name(p), Page::Controls);
     const bool panel = is_grid(cockpit_.types().at(p.type));
-    const bool tuned = !cockpit_.instances()[n].control->tunables().empty();
+    const bool follows = cockpit_.instances()[n].follows();
+    const bool tuned = !follows && !cockpit_.instances()[n].control->tunables().empty();
     const bool board = panel && grid_of(p.params).free;  // no cells
     const float third = tuned || board ? 4.0f : 6.0f;
     if (board) menu_.button(2, 8, 12, tr("Attach"), [this, n] {
@@ -34,6 +36,7 @@ void Editor::control_page() {
     else if (panel) menu_.button(2, 0, third, tr("Add to the panel"), [this, id = p.id] { go(Page::Add); filling_ = id; });
     else if (const auto screen = cockpit_.instances()[n].control->screen())
         menu_.button(2, 0, third, tr("Window: {}", screen->source.empty() ? tr("choose") : screen_name(screen->source)), [this] { go(Page::Window); });
+    else if (follows) menu_.button(2, 0, third, tr("Follows a real one"), [this] { go(Page::Follow); });
     else menu_.button(2, 0, third, tr("Bindings"), [this] { go(Page::Bindings); });
     if (tuned)
         menu_.button(2, 8, 12, tr("Sensitivity"), [this] {
@@ -217,8 +220,10 @@ void Editor::settings_page() {
             row += rows;
         }
     }
+    static const std::set<std::string> by_hand{"lean", "centre_lock_deg", "returns", "ministick", "middle_zone"};  // say nothing of one that follows a real one
     const Behavior& b = behavior(type.behavior);
     for (const Setting& s : b.settings) {
+        if (cockpit_.instances()[n].follows() && by_hand.count(s.key)) continue;
         if (!s.needs_key.empty() && params.value(s.needs_key, "") != s.needs_value) continue;
         if (s.choices.empty()) {
             const float value = params.value(s.key, s.low);

@@ -84,6 +84,16 @@ public:
         return all;
     }
     bool lit(const std::string& node) const override { return buttons_.lit(node); }
+    std::vector<std::string> followers() const override {
+        std::vector<std::string> all{"x", "y", "twist"};
+        HeldButtons::add_followers(all);
+        return all;
+    }
+    void imitate(const std::map<std::string, float>& moves) override {
+        const auto at = [&](const char* name) { const auto m = moves.find(name); return m == moves.end() ? 0.0f : std::clamp(m->second, -1.0f, 1.0f); };
+        roll_ = at("x"), pitch_ = at("y"), twist_ = at("twist");
+        buttons_.imitate(moves);
+    }
     void tick(float dt) override { buttons_.tick(dt); }
     Haptic take_haptic(int) override { return std::exchange(haptic_, {}); }
 
