@@ -113,6 +113,8 @@ Take the knob with the grip. The pattern is chosen in "Properties": 5, 6 or 7 ge
 
 Turn the palm of your left hand to your face: a MENU button appears on the wrist. Press it with a finger of the right hand (the ray does not work on it), and the menu opens above the wrist. It stays in place, by the bar under it either hand carries it elsewhere with the grip, and either hand can press it: with a finger, or with the ray and the trigger. The ray goes on from the tip of the index finger; a free hand has its fingers open, the grip closes them. Close it with the cross, or just take hold of a control; next time it opens on the same page.
 
+The tab "Control" always shows the control that you used last: take the joystick or press a button, and its page is there, with "Arrange controls" or without. The tabs "Look" and "Profile" stay open meanwhile.
+
 Four tabs are always at the top: **Cockpit** (arranging, new controls, the list of all of them), **Control** (everything about the selected one), **Look** (style, material, gloves, watch, colour, transparency, vibration, sound) and **Profile** (choosing, copies, the game, language). "Back", "Undo" and "Save" are always at the bottom.
 
 "All controls" lists every panel with what stands on it. Long lists are scrolled with the thumbstick of a free hand, or by dragging the bar at the right with a finger or with the ray and the trigger.

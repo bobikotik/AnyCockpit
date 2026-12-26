@@ -92,7 +92,7 @@ void Cockpit::apply(const Profile& profile) {
     }
     instances_ = std::move(fresh);
     hide_both_ = profile.hide_both_controllers;
-    selected_ = moved_ = -1;
+    selected_ = moved_ = used_ = -1;
     for (size_t n = 0; n < instances_.size(); ++n)
         if (instances_[n].id == selected) selected_ = static_cast<int>(n);
 }
@@ -430,7 +430,7 @@ bool Cockpit::pinch(int hand, const HandFrame& f) {
     instances_[best].reachable = h.near_control = true;
     if (!h.clicked) return false;
     unpress(hand);  // the finger may have touched it on the way
-    h.pinching = best;
+    h.pinching = used_ = best;
     h.pinch_tip = inverse(f.state.palm).apply(f.fingertip);
     h.pinch_from = inverse(world(instances_[best])).apply(f.fingertip);
     instances_[best].control->pinched({});
@@ -517,6 +517,7 @@ void Cockpit::point(int hand, const HandFrame& f) {
     if (best.instance >= 0 && !best.area.inert && (best.ray ? h.clicked : crossed)) {
         h.pointer.pressed = true;
         target(best.instance).press(best.pad);
+        if (best.instance != kMenu) used_ = best.instance;
         drag(hand, f);
         target(best.instance).sink(best.pad, best.ray ? kFullSink : 0);
         h.haptic = strongest(h.haptic, haptic::kPress);
@@ -581,7 +582,7 @@ void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
             h.had_tip = false;
             Instance& i = instances_[target];
             i.holder = i.last_holder = n;
-            h.holding = target;
+            h.holding = used_ = target;
             const HandState s = local(i, n, f.state);
             i.control->grab(s);
             h.palm_on_anchor = inverse(i.control->hand_anchor(n)) * s.palm;

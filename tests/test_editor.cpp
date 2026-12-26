@@ -716,6 +716,7 @@ TEST_CASE("unchanged controls keep their state when the profile changes") {
     r.step();
     const float before = value();
     CHECK(before > 0.3f);
+    r.tap("Cockpit");  // the menu shows what was used last
     r.tap("Add a control");
     r.tap("Toggle switch");
     CHECK(value() == before);
@@ -978,6 +979,43 @@ TEST_CASE("a floor stick is put on the floor") {
     CHECK(p.id == "stick");
     CHECK(p.pose.p.y < -0.8f);
     CHECK(user_of(r.editor->profile(), "vjoy:1:axis:X") == "stick.x");
+}
+
+TEST_CASE("the menu follows the control that was used last, without arranging too") {
+    Rig r;
+    const auto index = [&](const std::string& id) {
+        for (size_t n = 0; n < r.cockpit->instances().size(); ++n)
+            if (r.cockpit->instances()[n].id == id) return static_cast<int>(n);
+        return -1;
+    };
+    const auto use = [&](const std::string& id) {
+        const auto& i = r.cockpit->instances()[index(id)];
+        r.hands[1].state.palm = translation(r.cockpit->world(i).apply(i.control->grip().center));
+        r.step();
+        r.hands[1].grip = 1;
+        r.step();
+        REQUIRE(r.cockpit->held_by(1) == index(id));
+        r.hands[1] = idle();
+        r.step(2);
+    };
+    REQUIRE(!r.cockpit->editing());
+    use("stick");
+    CHECK(r.cockpit->selected() == index("stick"));
+    CHECK(r.shows("Properties"));
+    r.tap("Properties");
+    use("throttle");  // the page stays, for the other control
+    CHECK(r.cockpit->selected() == index("throttle"));
+    CHECK(!r.shows("Properties"));
+    r.tap("← Back");
+    r.tap("Rename");
+    use("stick");  // the name is still that of the throttle
+    CHECK(r.cockpit->selected() == index("throttle"));
+    r.tap("Look");
+    use("stick");
+    CHECK(r.cockpit->selected() == index("stick"));
+    CHECK(!r.shows("Properties"));  // still the look
+    r.tap("Control");
+    CHECK(r.shows("Properties"));
 }
 
 TEST_CASE("a new handlebar gets its axes") {

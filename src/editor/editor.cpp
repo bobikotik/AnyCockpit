@@ -259,6 +259,8 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
         }
     }
 
+    if (const int used = cockpit_.take_used(); used >= 0) follow(used);
+
     if (shown_ && cockpit_.menu_carried()) {  // it goes with the hand, turned to the eyes
         pose_ = facing(cockpit_.carried_to() - pose_.rotate(Menu::kCarry), head.p);
         pose_.p = cockpit_.carried_to() - pose_.rotate(Menu::kCarry);
@@ -425,6 +427,16 @@ void Editor::go(Page page) {
     if (page == Page::Window) windows_ = open_windows_ ? open_windows_() : std::vector<WindowName>{};
     menu_.scroll_to(page == Page::Controls ? controls_top_ : 0);
     filling_.clear();
+}
+
+void Editor::follow(int used) {
+    if (only_this_ || signal_ >= 0) return;  // a control is being bound in the game
+    const bool same = used == cockpit_.selected();
+    // On these something is under way that belongs to one control.
+    const bool busy = (page_ >= Page::Channel && page_ <= Page::Xbox) || page_ == Page::When || page_ == Page::Name || page_ == Page::Confirm || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Colors;
+    if (busy && (shown_ || same)) return;
+    cockpit_.select(used);
+    if (page_ <= Page::Add || (busy && tab() == Tab::Control)) go(Page::Control);
 }
 
 Editor::Tab Editor::tab() const {

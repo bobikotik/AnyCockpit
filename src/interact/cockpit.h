@@ -74,6 +74,7 @@ public:
     void set_snap(bool on) { snap_ = on; }
     int selected() const { return selected_; }  // index into instances(), -1 if none
     void select(int instance) { selected_ = instance; }
+    int take_used() { return std::exchange(used_, -1); }  // the control that was just taken or pressed, not while editing
     int take_moved() { return std::exchange(moved_, -1); }  // the control that has just been put down
 
     // The menu is pressed like any other control, only not by the hand that carries it. nullptr hides it.
@@ -165,7 +166,7 @@ private:
     int carrying_ = -1;  // hand
     bool bar_near_ = false;
     bool editing_ = false, snap_ = true;
-    int selected_ = -1, moved_ = -1;
+    int selected_ = -1, moved_ = -1, used_ = -1;
     std::vector<Instance> instances_;
     std::array<Hand, 2> hands_;
     bool hide_both_ = true;

@@ -79,6 +79,7 @@ private:
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
     void refresh();  // outgoing bindings
     void go(Page page);
+    void follow(int used);  // the page of the control that was used last
     void build();
     Tab tab() const;
     void header(const std::string& title);  // of the first page of a tab
