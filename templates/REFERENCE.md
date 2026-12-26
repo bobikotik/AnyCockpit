@@ -61,7 +61,7 @@ Settings in `params`:
 - `depth_cm` — Depth, cm: 10..100; normally `30`; only with `"layout": "free"`
 - `label` — short and in capitals: `"GEAR"`
 
-## `handlebar_basic` — Handlebar
+## `handlebar_basic` — Handlebar, wide
 
 Held by the hand. Takes 4 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.37 m.
 
@@ -102,7 +102,7 @@ Settings in `params`:
 - `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat); normally `"hat"`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `steer` (0.04, 1.2, 1, 0), `gas` (0.05, 1, 1, 0)
 
-## `handlebar_sport` — Handlebar, sport
+## `handlebar_sport` — Handlebar
 
 Held by the hand. Takes 4 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.35 m.
 

@@ -987,7 +987,7 @@ TEST_CASE("a new handlebar gets its axes") {
     r.tap("Handlebar");
     const Profile& p = r.editor->profile();
     CHECK(p.controls.at(0).id == "handlebar");
-    CHECK(p.controls[0].pose.p.y == Approx(-0.42f));
+    CHECK(p.controls[0].pose.p.y == Approx(-0.47f));
     CHECK(user_of(p, "vjoy:1:axis:X") == "handlebar.steer");
     CHECK(user_of(p, "vjoy:1:axis:Y") == "handlebar.gas");
     CHECK(user_of(p, "vjoy:1:axis:Z") == "handlebar.brake");

@@ -32,7 +32,7 @@ struct Moto {
     void put(int hand, float steer, float roll = 0) {
         const float side = hand ? 1.0f : -1.0f;
         hands[hand].state.palm = c->world(c->instances()[0]) * rotation({1, 0, 0}, 25) * rotation({0, 1, 0}, -steer) *
-                                 translation({0.27f * side, 0.02f, 0.06f}) * rotation({0, 1, 0}, -15 * side) * rotation({1, 0, 0}, roll) *
+                                 translation({0.27f * side, 0.02f, 0.06f}) * rotation({0, 1, 0}, -30 * side) * rotation({1, 0, 0}, roll) *
                                  rotation({0, 1, 0}, 90 * side) * rotation({0, 0, 1}, 20);
     }
     void take(int hand) {

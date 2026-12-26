@@ -103,7 +103,7 @@ Places tried in the headset are in the templates:
 | Mode lever (`mode_lever`, or `mode_lever_flat` with the hand on top) | as the throttle | `[0, 0, 0]` |
 | Joystick from the floor, `stick_center` (not tried in the headset) | `[0, -0.88, -0.43]` | `[0, 0, 0]` |
 | Collective (not tried in the headset) | `[-0.3, -0.74, -0.1]` | `[0, 0, 0]` |
-| Handlebar (not tried in the headset) | `[0, -0.42, -0.48]` | `[0, 0, 0]` |
+| Handlebar, `handlebar_sport` (not tried in the headset) | `[0, -0.47, -0.52]` | `[0, 0, 0]` |
 | Panel in the centre | `[0.03, -0.43, -0.415]` | `[-5, 55, 0]` |
 
 - Put buttons, and any other control that belongs with them, on a `grid_panel`, `"panel": "id of the panel", "slot": [column, row]`: `[0, 0]` is the far left cell, and the `position` of the control does not matter then. A cell is 5 × 6.2 cm. Larger controls take several cells, the slot is their far left one; `REFERENCE.md` gives the sizes.

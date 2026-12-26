@@ -102,8 +102,8 @@ def knob(center, radius, height, tilt=0, power=2.0):
     return rotate_x(mesh, tilt, np.array(center))
 
 
-def write(type_name, nodes):
-    """nodes: {node name: [(mesh, colour)]}"""
+def write(type_name, nodes, normals=None):
+    """nodes: {node name: [(mesh, colour)]}. normals(node, points, theirs): other ones, for a surface that goes on in the next node."""
     blob, views, accessors, materials, meshes = b"", [], [], [], []
 
     def accessor(a, kind, component, target):
@@ -115,10 +115,12 @@ def write(type_name, nodes):
             accessors[-1].update(min=a.min(0).tolist(), max=a.max(0).tolist())
         return len(accessors) - 1
 
-    for parts in nodes.values():
+    for name, parts in nodes.items():
         primitives = []
         for mesh, colour in parts:
             pos, nrm, idx = shaded(*mesh)
+            if normals:
+                nrm = normals(name, pos, nrm).astype(nrm.dtype)
             materials.append({"pbrMetallicRoughness": {"baseColorFactor": [*colour, 1.0], "metallicFactor": 0.0}})
             primitives.append({"attributes": {"POSITION": accessor(pos, "VEC3", 5126, 34962),
                                               "NORMAL": accessor(nrm, "VEC3", 5126, 34962)},
@@ -377,16 +379,84 @@ def rotate_z(mesh, degrees):
     return p @ np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]).T, tri
 
 
+def pipe(points, r, sides=12):
+    """A round tube through the points, thick as r says: one number or one for each."""
+    points = np.array(points, float)
+    r = np.broadcast_to(r, len(points))
+    way = np.diff(points, axis=0)
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    along = np.vstack([way[:1], way[:-1] + way[1:], way[-1:]])
+    along /= np.linalg.norm(along, axis=1)[:, None]
+    u = np.cross(along[0], (0, 1, 0) if abs(along[0][1]) < .9 else (1, 0, 0))
+    rings = []
+    for at, d, size in zip(points, along, r):
+        u = u - d * (u @ d)
+        u /= np.linalg.norm(u)
+        v = np.cross(d, u)
+        rings += [at + size * (math.cos(a) * u + math.sin(a) * v) for a in np.arange(sides) * 2 * math.pi / sides]
+    n = len(points)
+    tri = []
+    for i in range(n - 1):
+        for k in range(sides):
+            q = [i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k]
+            tri += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+    for k in range(sides):
+        tri += [(n * sides, (k + 1) % sides, k), (n * sides + 1, (n - 1) * sides + k, (n - 1) * sides + (k + 1) % sides)]
+    return np.array(rings + [points[0], points[-1]]), np.array(tri)
+
+
+def curve(points, steps=6):
+    """More points between these, so that a tube through them has no corners."""
+    q = np.array([2 * np.array(points[0], float) - points[1], *points, 2 * np.array(points[-1], float) - points[-2]], float)
+    t = np.arange(steps)[:, None] / steps
+    parts = [.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(q, q[1:], q[2:], q[3:])]
+    return np.vstack([*parts, q[-2:-1]])
+
+
+def spots(control, sx, points):
+    """Points of the controller where its head stands on the wheel or the bar."""
+    return seated([((np.array(points, float), None), None)], control["head"], sx)[0][0][0]
+
+
+RIM_PIECES = 72
+
+
 def wheel():
+    """The rim is in pieces: where a hand is, the head of the controller takes the place of some of them, see wheel.cpp."""
     control = read_control("wheel_basic")
     rim = control["rim"]
     hub = -.030  # the hub lies deeper than the rim
-    p, tri = torus(rim, .0011, .0011, sides=12)
-    parts = [(torus(rim, .0130, .0145), BODY), ((p + (0, 0, .0143), tri), LIGHT)]
+
+    def on_rim(degrees, r=rim):
+        return r * math.cos(math.radians(degrees)), r * math.sin(math.radians(degrees)), 0
+
+    def arc(first, last, tube_r, tube_z, z=0, steps=3, sides=16):
+        a = np.radians(np.linspace(first, last, steps + 1))
+        b = (np.arange(sides) + .5) * 2 * math.pi / sides
+        p = np.array([[(rim + tube_r * math.cos(v)) * math.cos(u), (rim + tube_r * math.cos(v)) * math.sin(u), z + tube_z * math.sin(v)] for u in a for v in b])
+        tri = []
+        for i in range(steps):
+            for k in range(sides):
+                q = [i * sides + k, (i + 1) * sides + k, (i + 1) * sides + (k + 1) % sides, i * sides + (k + 1) % sides]
+                tri += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+        return p, np.array(tri)
+
+    def sleeve(first, last, tube_r, tube_z):  # with closed ends
+        p, tri = arc(first, last, tube_r, tube_z)
+        n, sides = len(p), 16
+        ends = np.array([on_rim(first), on_rim(last)])
+        caps = [t for k in range(sides) for t in ((n, (k + 1) % sides, k), (n + 1, n - sides + k, n - sides + (k + 1) % sides))]
+        return np.vstack([p, ends]), np.vstack([tri, caps])
+
+    step = 360 / RIM_PIECES
+    pieces = {}
+    for k in range(RIM_PIECES):
+        a = k * step
+        pieces[f"rim_{k:02}"] = [(arc(a - step / 2, a + step / 2, .0130, .0145, steps=1), BODY), (arc(a - step / 2, a + step / 2, .0011, .0011, .0143, steps=1, sides=12), LIGHT)]
     # Straight ahead can be seen by the light at the top.
-    mark = [(-.010, .0145, .0165, 0, 0), (.010, .0145, .0165, 0, 0)]
-    p, tri = loft(mark, axis="x", cut=.55)
-    parts.append(((p + (0, rim, 0), tri), LIGHT))
+    p, tri = loft([(-.007, .0145, .0165, 0, 0), (.007, .0145, .0165, 0, 0)], axis="x", cut=.55)
+    pieces[f"rim_{RIM_PIECES // 4:02}"].append(((p + (0, rim, 0), tri), LIGHT))
+    parts = []
     for degrees in (0, 180, 270):  # spokes, from the hub up to the rim
         spoke = loft([(.040, .017, .0035, 0, hub), (.095, .013, .0035, 0, hub + .008), (rim - .010, .010, .0035, 0, -.004)], cut=.6)
         parts.append((rotate_z(spoke, degrees - 90), METAL))
@@ -395,7 +465,26 @@ def wheel():
     parts += [(loft([(hub - .012, .046, .046, 0, 0), (hub + .008, .046, .046, 0, 0), (hub + .014, .036, .036, 0, 0)], axis="z", cut=.5), BODY),
               (loft([(hub + .0142, .024, .024, 0, 0), (hub + .0150, .024, .024, 0, 0)], axis="z", cut=.5), LIGHT),
               (loft([(hub + .0142, .021, .021, 0, 0), (hub + .0156, .021, .021, 0, 0)], axis="z", cut=.5), BODY)]
-    write("wheel_basic", set_up({"base": column(), "wheel": parts, **two_heads(control["head"])}, control, -control["rake_deg"]))
+    heads = two_heads(control["head"])
+    # The rim ends in a sleeve on either side of the head, and a neck goes round behind it from one to the other.
+    under = spots(control, 1, [on_face(((-.006, -.048, .048), None))[0], on_face(((-.006, -.0455, .022), None))[0], (-.009, -.0275, .009)])
+    neck = [(sleeve(4, 8.6, .0158, .0172), BODY), (sleeve(33.5, 39.5, .0158, .0172), BODY), (sleeve(37.6, 38.6, .0164, .0178), LIGHT),
+            (pipe(curve([*under, on_rim(35.5), on_rim(39)]), .0115), BODY)]
+    heads["handle_right"] = heads["handle_right"] + neck
+    heads["handle_left"] = heads["handle_left"] + mirrored(neck)
+
+    def round_rim(name, points, theirs):
+        if not name.startswith("rim_"):
+            return theirs
+        q = rotate_x((points - control["center"], None), control["rake_deg"], np.zeros(3))[0]
+        off = q - q * (1, 1, 0) * (rim / np.hypot(q[:, 0], q[:, 1]))[:, None]
+        n = off / (.0130 ** 2, .0130 ** 2, .0145 ** 2)
+        radial = np.hypot(off[:, 0], off[:, 1])
+        on_it = np.abs((radial / .0130) ** 2 + (off[:, 2] / .0145) ** 2 - 1) < .01
+        n = rotate_x((n / np.linalg.norm(n, axis=1)[:, None], None), -control["rake_deg"], np.zeros(3))[0]
+        return np.where(on_it[:, None], n, theirs)
+
+    write("wheel_basic", set_up({"base": column(), "wheel": parts, **pieces, **heads}, control, -control["rake_deg"]), round_rim)
 
 
 def column():
@@ -415,13 +504,14 @@ def wheel_formula():
              (plate(-.0042, -.0030, .058, .031, -.002, cut=.2), LIGHT), (plate(-.0040, -.0022, .0555, .0285, -.002, cut=.2), RUBBER)]  # a dark screen
     for i in range(-4, 5):  # lights over it, the middle one marks straight ahead
         parts.append((plate(-.0042, -.0026, .0032, .0042 if i == 0 else .0022, .041, i * .012), LIGHT))
+    behind = spots(control, 1, [on_face(((-.026, -.043, .046), None))[0]])[0]  # the upper one holds the head from below, the face stays free
     arms = [(loft([(x, h, d, -y, z) for x, h, d, y, z in way], axis="x", cut=.5), METAL) for way in (
-        ((.080, .013, .0070, .036, -.020), (.112, .010, .0065, .036, -.012), (rim, .008, .0060, .030, -.003)),
+        ((.080, .015, .0070, behind[1], -.024), (.092, .013, .0065, behind[1], -.026), (behind[0], .010, .0060, behind[1], behind[2])),
         ((.080, .013, .0070, -.040, -.020), (.112, .010, .0065, -.047, -.012), (rim, .008, .0060, -.050, -.003)))]
     parts += arms + mirrored(arms) + seated(grip(), control["head"], 1) + seated(grip(), control["head"], -1)
     parts += [(loft([(-.046, .036, .036, 0, 0), (-.035, .036, .036, 0, 0)], axis="z", cut=.5), METAL)]  # the quick release
-    paddle = [(loft([(px, .012, .0016, -py, pz), (px + .030, .016, .0016, -py, pz), (px + .080, .019, .0016, -py - .004, pz + .003)], axis="x", cut=.5), METAL),
-              (loft([(px + .070, .013, .0004, -py - .004, pz + .0046), (px + .073, .013, .0004, -py - .004, pz + .0046)], axis="x"), LIGHT)]
+    paddle = [(loft([(px, .012, .0016, -py, pz), (px + .025, .016, .0016, -py, pz), (px + .056, .018, .0016, -py - .003, pz + .002)], axis="x", cut=.5), METAL),
+              (loft([(px + .048, .013, .0004, -py - .003, pz + .0036), (px + .051, .013, .0004, -py - .003, pz + .0036)], axis="x"), LIGHT)]
     nodes = {"base": column(), "wheel": parts, "paddle_right": paddle, "paddle_left": mirrored(paddle), **two_heads(control["head"])}
     write("wheel_formula", set_up(nodes, control, -control["rake_deg"]))
 
@@ -433,26 +523,35 @@ def rotate_y(mesh, degrees):
 
 
 def handlebar_ends(control):
-    """What both handlebars have at the hands, for the right one: the grip that turns, the lever, and a way to put more on the grip."""
+    """What both handlebars have at the hands, for the right one. The head of the controller sits at the inner end of the grip and rolls
+    with it, so the bar goes round below it and carries the grip in a ring; the lever stands in front of the trigger."""
     center, sweep, drop, pivot = np.array(control["grip"]["center"]), control["sweep_deg"], control.get("drop_deg", 0), np.array(control["lever_pivot"])
 
-    def on_grip(mesh):  # from the grip's own space: +X outwards
+    def on_grip(mesh):  # from the grip's own space: +X outwards, +Y up, +Z to the rider
         p, tri = rotate_y(rotate_z(mesh, -drop), -sweep)
         return p + center, tri
+
+    def at(*points):
+        return [tuple(p) for p in on_grip((np.array(points, float), None))[0]]
 
     def tube(x1, x2, r, cut=None):
         return loft([(x1, r, r, 0, 0), (x2, r, r, 0, 0)], axis="x", cut=cut)
 
-    held = [(on_grip(tube(-.030, .058, .0160)), RUBBER), (on_grip(tube(-.0335, -.0295, .0205)), BODY), (on_grip(tube(.0540, .0560, .0172)), LIGHT)]
+    held = [(on_grip(tube(-.026, .058, .0160)), RUBBER), (on_grip(tube(.0540, .0560, .0172)), LIGHT)]
     for degrees in range(0, 360, 60):  # ribs; the light one on top shows how far the throttle is open
-        mesh = loft([(-.024, .0009, .0016, -.0163, 0), (.050, .0009, .0016, -.0163, 0)], axis="x")
+        mesh = loft([(-.018, .0009, .0016, -.0163, 0), (.050, .0009, .0016, -.0163, 0)], axis="x")
         held.append((on_grip(rotate_x(mesh, degrees, np.zeros(3))), METAL if degrees else LIGHT))
-    lever = [(loft([(x, .0045, w, 0, z) for x, w, z in ((-.010, .0080, .004), (.012, .0075, -.004), (.050, .0060, -.012), (.110, .0055, -.012), (.138, .0050, -.006))],
+    ring = [(on_grip(tube(-.0300, -.0205, .0205)), BODY), (on_grip(tube(-.0215, -.0200, .0212)), LIGHT)]
+    low = at((-.066, -.058, -.012), (-.036, -.056, -.004), (-.0255, -.046, 0), (-.0255, -.012, 0))
+    local = rotate_z(rotate_y(((pivot - center)[None], None), sweep), drop)[0][0]
+    perch = [(pipe(at((-.062, -.057, -.012), (local[0], -.040, local[2] * .75), local - (0, .006, 0)), .0062), METAL),
+             (on_grip(slab(local[1] - .008, local[1] + .008, .0095, .0095, local[0], local[2], cut=.5)), METAL)]
+    lever = [(loft([(x, .0045, w, 0, z) for x, w, z in ((-.004, .0085, 0), (.030, .0070, -.006), (.085, .0060, -.008), (.130, .0055, -.002), (.152, .0050, .006))],
                    axis="x", cut=.5), METAL),
-             (loft([(x, .0048, .0010, 0, z) for x, z in ((.040, -.0105), (.110, -.012))], axis="x"), LIGHT)]
+             (loft([(x, .0048, .0010, 0, z) for x, z in ((.045, -.0067), (.110, -.0047))], axis="x"), LIGHT)]
     lever = [((lambda m: (m[0] + pivot, m[1]))(rotate_y(rotate_z(mesh, -drop), -sweep)), colour) for mesh, colour in lever]
     weight = (on_grip(tube(.0600, .0740, .0135, cut=.4)), METAL)  # at the end
-    return on_grip, tube, held, lever, weight
+    return low, held, lever, ring + perch + [weight]
 
 
 def write_handlebar(type_name, control, base, bar, held, lever):
@@ -463,13 +562,8 @@ def write_handlebar(type_name, control, base, bar, held, lever):
 
 def handlebar():
     control = read_control("handlebar_basic")
-    on_grip, tube, held, lever, weight = handlebar_ends(control)
-    inner = on_grip((np.array([[-.034, 0, 0]]), None))[0][0]
-    pivot = control["lever_pivot"]
-    arm = [(loft([(.020, .0100, .0100, .004, -.004), (.075, .0100, .0100, -.004, -.004), (.135, .0095, .0095, -.016, .010),
-                  (inner[0], .0090, .0090, -inner[1], inner[2])], axis="x"), METAL),
-           (loft([(pivot[2] - .002, .0080, .0060, pivot[0] - .004, -pivot[1]), (.040, .0070, .0060, pivot[0] - .012, -.020)], axis="z", cut=.5), METAL),  # holds the lever
-           weight]
+    low, held, lever, ends = handlebar_ends(control)
+    arm = [(pipe([(.020, -.002, -.004), (.075, .002, -.006), (.130, -.006, -.002), *low], .0095), METAL)] + ends
     top = [(slab(-.012, .010, .050, .026, cut=.6), BODY), (slab(.0102, .0112, .0020, .018, 0, 0), LIGHT)]  # straight ahead
     base = [(loft([(-.110, .020, .020, 0, 0), (-.036, .024, .024, 0, 0)], cut=.5), BODY),
             (loft([(-.034, .046, .030, 0, 0), (-.022, .046, .030, 0, 0)], cut=.6), BODY),
@@ -481,12 +575,11 @@ def handlebar():
 def handlebar_sport():
     """Two short bars clamped to the tubes of the fork, low and swept back, with a small dash between them."""
     control = read_control("handlebar_sport")
-    on_grip, tube, held, lever, weight = handlebar_ends(control)
-    inner, pivot, fork = on_grip((np.array([[-.034, 0, 0]]), None))[0][0], control["lever_pivot"], .088
+    low, held, lever, ends = handlebar_ends(control)
+    fork = .088
     arm = [(slab(-.060, .016, .0185, .0185, fork, -.030, cut=.5), METAL), (slab(.0162, .0172, .0120, .0120, fork, -.030, cut=.5), LIGHT),
            (slab(-.028, -.002, .0260, .0240, fork, -.030, cut=.5), BODY),  # the clamp
-           (loft([(fork + .012, .0105, .0105, .014, -.026), (inner[0], .0092, .0092, -inner[1], inner[2])], axis="x"), METAL),
-           (loft([(pivot[2] - .002, .0080, .0060, pivot[0] - .004, -pivot[1]), (.004, .0070, .0060, pivot[0] - .014, .000)], axis="z", cut=.5), METAL), weight]
+           (pipe([(fork + .010, -.018, -.028), (fork + .040, -.032, -.018), *low], .0098), METAL)] + ends
     top = [(loft([(.004, .070, .021, 0, -.024), (.012, .070, .021, 0, -.024)], cut=.6), BODY), (slab(-.004, .0050, .030, .036, 0, -.006, cut=.6), BODY),
            (slab(.0122, .0130, .0020, .016, 0, -.024), LIGHT)]  # straight ahead
     lean = lambda mesh: rotate_x(mesh, 38, np.array([0, .020, -.062]))

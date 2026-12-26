@@ -61,7 +61,7 @@ Profile `car`, or "Add a control" → "Steering wheel". Take the rim anywhere wi
 "Add a control" → "Handlebar". Each hand takes its own grip. Steer with both hands or one; let go with both and it straightens.
 
 - **Gas**: turn the right wrist towards you, as on a motorcycle. Zero is the pose of the hand when it took hold; letting go closes the throttle. The travel (normally 50°) is in "Properties".
-- **Model** in "Properties": wide, or a sports bike, lower, narrower and swept back, with less travel. Both have the buttons of the controllers at the thumbs.
+- **Model** in "Properties": that of a sports bike, low and narrow with little travel, or a wide one. Both have the buttons of the controllers at the thumbs.
 - **Levers**: right trigger is the brake, left trigger the clutch. In the game you can also bind the rear brake to the left lever.
 - **Properties** → "Gas" → "trigger": right trigger is gas, left trigger brake, as on the steering wheel.
 - Channels: `steer`, `gas`, `brake`, `clutch`; the buttons of the hands are separate: `handlebar.right.lower` and so on.

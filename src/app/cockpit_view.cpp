@@ -278,7 +278,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         const auto& pieces = models_.at(i.type.type);
         if (visible) for (size_t k = 0; k < pieces.size(); ++k) {
             const Piece& p = pieces[k];
-            if (p.node == kBlockNode || (!i.control->two_handed() && p.node.ends_with(i.side() ? "_left" : "_right"))) continue;
+            if (p.node == kBlockNode || i.control->hidden(p.node) || (!i.control->two_handed() && p.node.ends_with(i.side() ? "_left" : "_right"))) continue;
             Pose at = world * i.control->part(p.node);
             if (i.whole == 1 && i.base != 1) at = at * (p.node.rfind("base", 0) == 0 ? scaled(i.base) : translation(i.shift));
             Item item{at, {1, 1, 1}, p.color, p.mesh, glow_[n]};

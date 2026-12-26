@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
+#include <string_view>
 #include <utility>
 
 #include "core/feel.h"
@@ -17,6 +19,9 @@ constexpr float kDeadHub = 0.25f;  // share of the rim's radius: closer to the h
 constexpr float kReturnRate = 3, kReturnLeast = 60;  // 1/s, degrees/s
 constexpr float kParkRate = 8;       // 1/s, of a head whose hand has let go
 constexpr float kPaddleSwing = 7;    // degrees
+constexpr float kGapFrom = 7, kGapTo = 36.5f, kPiece = 5;  // degrees above a hand where its head is in the rim, and a piece of the rim: make_models.py
+
+constexpr std::string_view kRim = "rim_";
 
 float wrapped(float degrees) { return std::remainder(degrees, 360.0f); }
 
@@ -118,7 +123,7 @@ public:
         return all;
     }
     Pose part(const std::string& node) const override {
-        if (node == node_) return turned(-angle_) * inverse(frame_);
+        if (node == node_ || node.starts_with(kRim)) return turned(-angle_) * inverse(frame_);
         const int hand = node.ends_with("_left") ? 0 : node.ends_with("_right") ? 1 : -1;
         if (hand < 0) return {};
         if (without_side(node) == "paddle") {
@@ -127,6 +132,15 @@ public:
             return turned(-angle_) * translation(pivot) * rotation({0, 1, 0}, (hand ? -kPaddleSwing : kPaddleSwing) * pull) * translation(pivot * -1.0f) * inverse(frame_);
         }
         return turned(head_at(hand)) * hands_[hand].buttons.part(node).value_or(Pose{}) * inverse(frame_);
+    }
+    bool hidden(const std::string& node) const override {
+        if (!node.starts_with(kRim)) return false;
+        const float at = kPiece * static_cast<float>(std::atoi(node.c_str() + kRim.size())) - angle_;
+        for (int hand = 0; hand < 2; ++hand) {
+            const float above = wrapped(at - side(hand) - head_at(hand)) * (hand ? 1.0f : -1.0f);
+            if (above > kGapFrom && above < kGapTo) return true;
+        }
+        return false;
     }
     bool lit(const std::string& node) const override { return node != node_ && hands_[node.ends_with("_left") ? 0 : 1].buttons.lit(node); }
     bool seats_hand() const override { return hands_[0].buttons.palm(0).has_value(); }

@@ -1,5 +1,7 @@
 #include <doctest.h>
 
+#include <cstdio>
+
 #include <set>
 
 #include "editor/assign.h"
@@ -41,7 +43,7 @@ struct Car {
     }
     void place(int hand, float degrees, float out = 0) {
         on_rim[hand] = degrees;
-        hands[hand].state.palm = c->world(c->instances()[0]) * rotation({1, 0, 0}, -20) * rotation({0, 0, 1}, degrees) * translation({0.165f + out, 0, 0});
+        hands[hand].state.palm = c->world(c->instances()[0]) * rotation({1, 0, 0}, -25) * rotation({0, 0, 1}, degrees) * translation({0.165f + out, 0, 0});
     }
     void take(int hand, float degrees) {
         place(hand, degrees);
@@ -156,7 +158,7 @@ TEST_CASE("wheel: the hand is drawn on the rim") {
 TEST_CASE("wheel: the heads with the buttons go along the rim with the hands and back") {
     Car car;
     const auto& wheel = *car.c->instances()[0].control;
-    const auto moved = [&](const char* node) { return angles(rotation({1, 0, 0}, 20) * wheel.part(node) * rotation({1, 0, 0}, -20)).roll; };  // about the axis of the wheel
+    const auto moved = [&](const char* node) { return angles(rotation({1, 0, 0}, 25) * wheel.part(node) * rotation({1, 0, 0}, -25)).roll; };  // about the axis of the wheel
     const auto near = [](float a, float b) { return std::fabs(std::remainder(a - b, 360.0f)) < 0.5f; };
     CHECK(near(moved("handle_right"), 0));
     car.take(1, 60);
@@ -176,6 +178,31 @@ TEST_CASE("wheel: the heads with the buttons go along the rim with the hands and
     car.step(200);
     CHECK(near(moved("handle_right"), 0));
     CHECK(near(moved("wheel"), 0));
+}
+
+TEST_CASE("wheel: the rim makes room for the heads, wherever the hands are") {
+    Car car;
+    const auto& wheel = *car.c->instances()[0].control;
+    // The pieces of the rim that are gone, in degrees where they would be now.
+    const auto gap = [&](float turned) {
+        std::pair<float, float> all{360.0f, -360.0f};
+        int n = 0;
+        for (int k = 0; k < 72; ++k) {
+            char node[8];
+            std::snprintf(node, sizeof node, "rim_%02d", k);
+            if (!wheel.hidden(node)) continue;
+            const float at = std::remainder(5.0f * k - turned, 360.0f);
+            if (at < 90 && at > -90) all = {std::min(all.first, at), std::max(all.second, at)}, ++n;
+        }
+        CHECK(n == 6);
+        return all;
+    };
+    CHECK(gap(0) == std::pair{10.0f, 35.0f});  // just above the right hand
+    CHECK(!wheel.hidden("wheel"));
+    car.take(1, -40);
+    CHECK(gap(0) == std::pair{-30.0f, -5.0f});
+    car.turn(30, false, true);
+    CHECK(gap(30).first == Approx(-60).epsilon(0.02));
 }
 
 TEST_CASE("racing wheel: each hand stays on its grip, the way past a stop has to be undone") {

@@ -140,6 +140,7 @@ public:
     virtual void publish(const std::string& id, Channels& channels) const = 0;  // always the full set of channels
     virtual Pose part(const std::string& node) const = 0;  // movement of a model node; identity if it does not move
     virtual std::vector<Binding> default_bindings(const std::string& /*id*/) const { return {}; }  // unless the profile binds the channel
+    virtual bool hidden(const std::string& /*node*/) const { return false; }  // something else is in its place now
     virtual bool lit(const std::string& /*node*/) const { return false; }  // a button of the model that is on
     virtual std::optional<Vec3> tint(const std::string& /*node*/) const { return std::nullopt; }
     virtual void decorate(Decoration&) const {}
