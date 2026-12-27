@@ -693,6 +693,17 @@ def toggle():
     write("toggle", {"base": base, "bat": bat, "cover": lid})
 
 
+def gear_lever():
+    """A lever with a wheel at its end, as in every aircraft whose gear goes up."""
+    y, z, top = .002, -.004, .068
+    base = [(slab(.0045, .006, .0215, .0570, cut=.3), BODY), (slab(.0062, .0078, .0085, .0330, 0, z, cut=.6), METAL), (slab(.0062, .0084, .0045, .0300, 0, z, cut=.6), RUBBER)]
+    lever = [(loft([(y + .002, .0032, .0045, 0, z), (top - .010, .0030, .0038, 0, z)], cut=.6), METAL),
+             (loft([(-.0070, .0180, .0180, -top, z), (-.0055, .0200, .0200, -top, z), (.0055, .0200, .0200, -top, z), (.0070, .0180, .0180, -top, z)], axis="x"), RUBBER),
+             (loft([(-.0078, .0105, .0105, -top, z), (.0078, .0105, .0105, -top, z)], axis="x"), METAL),
+             (loft([(-.0084, .0040, .0040, -top, z), (.0084, .0040, .0040, -top, z)], axis="x"), LIGHT)]
+    write("gear_lever", {"base": base, "bat": lever})
+
+
 def knob_of(radius, bottom, top):
     """A fluted knob with a line that shows where it points."""
     parts = [(loft([(bottom, radius * 1.18, radius * 1.18, 0, 0), (bottom + .003, radius * 1.1, radius * 1.1, 0, 0)]), METAL),
@@ -740,7 +751,7 @@ def grid():
         write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
-MAKERS = [stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, knob_round, selector, slider, keyboard, grid]
+MAKERS = [stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, gear_lever, knob_round, selector, slider, keyboard, grid]
 for make in MAKERS:  # or only those named on the command line
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
         make()

@@ -1,4 +1,4 @@
-// Toggle switch with 2 or 3 positions.
+// Toggle switch with 2 or 3 positions; or the lever of the landing gear, which is one that the whole hand can take, with the grip.
 //   up, middle, down   pressed while the switch is in that position (with 2 positions: up is "on", no middle)
 //   flip               a short press at every change, for games where one key toggles something
 // With "pulse" the positions too are short presses at the change, for games where each has a key of its own.
@@ -20,11 +20,11 @@ namespace anycockpit {
 namespace {
 
 constexpr float kFlipSeconds = 0.12f;  // long enough for a game running at a low frame rate
-constexpr float kTravel = 0.015f;      // metres of the hand from one position to the next
+constexpr float kTravel = 0.015f;      // metres of the hand from one position to the next, unless "throw" gives the whole way
 constexpr float kOver = 0.65f;         // share of it after which the lever jumps: no flutter between two
 constexpr float kStop = 0.15f;         // seconds in the middle
 constexpr float kLidSeconds = 0.12f, kLidWaits = 2.5f, kLidOpens = 105;  // to open; until it closes; degrees
-constexpr float kPinch = 0.045f, kLever = 0.028f;  // metres: how close the finger must be, and to what above the pivot
+constexpr float kPinch = 0.045f, kLever = 0.028f;  // metres: how close the finger must be, and to what above the pivot; "pinch", "lever"
 
 class Switch final : public IControl {
 public:
@@ -34,6 +34,10 @@ public:
         const int positions = p.value("positions", 2);
         if (positions != 2 && positions != 3) throw std::runtime_error("switch: positions must be 2 or 3");
         home_ = position_;
+        travel_ = p.contains("throw") ? p["throw"].get<float>() / (three_ ? 2 : 1) : kTravel;
+        lever_ = p.value("lever", kLever), pinch_ = p.value("pinch", kPinch), grip_ = p.value("grip", 0.0f);
+        if (const auto ends = p.find("ends"); ends != p.end())
+            for (size_t n = 0; n < 2; ++n) ends_.push_back({ends->at("names").at(n), vec3(ends->at("at").at(n)), 0.008f, kLabelFit});
         Pad pad = pad_from_json(p.at("pad"));
         if (p.value("cover", false)) {
             hinge_ = vec3(p.at("cover_hinge"));
@@ -60,7 +64,19 @@ public:
     }
     void unpress(int) override { pressed_ = false; }
 
-    GripPoint pinch() const override { return {part(node_).apply(pivot_ + Vec3{0, kLever, 0}), kPinch}; }
+    GripPoint pinch() const override { return held_ ? GripPoint{} : GripPoint{tip(), pinch_}; }
+    GripPoint grip() const override { return pinched_ && !held_ ? GripPoint{} : GripPoint{tip(), grip_}; }
+    void grab(const HandState& hand) override {
+        held_ = true;
+        grabbed_ = hand.palm.p;
+        pinched({});
+    }
+    void hold(const HandState& hand) override { pinched(hand.palm.p - grabbed_); }
+    void release(int) override {
+        held_ = false;
+        unpinch();
+    }
+    Pose hand_anchor(int) const override { return translation(tip()); }
     void pinched(Vec3 by) override {
         if (shut()) open(), opening_ = true;
         if (opening_) return;  // the lever itself has to be taken once more
@@ -70,7 +86,7 @@ public:
             at_ = index();
             from_ = static_cast<float>(at_);
         }
-        float to = from_ - by.z / kTravel;  // away from the player is up
+        float to = from_ - by.z / travel_;  // away from the player is up
         const float in = std::clamp(to, 0.0f, static_cast<float>(last));
         from_ += in - to;  // beyond the end: on the way back it answers at once
         to = in;
@@ -116,10 +132,14 @@ public:
     }
     bool hidden(const std::string& node) const override { return node == kLid && !hinge_; }
     float radius() const override { return hinge_ ? 0.065f : 0; }  // with the open lid
-    void decorate(Decoration& d) const override { d.labels.push_back(label_); }
+    void decorate(Decoration& d) const override {
+        d.labels.push_back(label_);
+        d.labels.insert(d.labels.end(), ends_.begin(), ends_.end());
+    }
 
 private:
     static constexpr const char* kLid = "cover";  // the node
+    Vec3 tip() const { return part(node_).apply(pivot_ + Vec3{0, lever_, 0}); }
     bool shut() const { return hinge_ && !open_; }
     void open() { open_ = true, left_for_ = 0, haptic_ = haptic::kUnlock; }
     int index() const { return three_ ? position_ + 1 : (position_ + 1) / 2; }
@@ -142,6 +162,10 @@ private:
     bool pinched_ = false;
     int at_ = 0;  // under the hand, from 0, the near one
     float from_ = 0, lean_ = 0, stopped_for_ = 0;
+    float travel_, lever_, pinch_, grip_;  // metres
+    bool held_ = false;  // by the whole hand
+    Vec3 grabbed_;
+    std::vector<Label> ends_;
     Haptic haptic_;
     Label label_;
     std::vector<Pad> pads_, lid_pads_;
@@ -164,6 +188,15 @@ Behavior switch_behavior() {
             },
             .stands = [](const std::string& channel, const nlohmann::json& params) { return channel.ends_with(".cover") || (!channel.ends_with(".flip") && !params.value("pulse", false)); },
             .all_channels = {{"positions", 3}, {"cover", true}}};
+}
+
+Behavior gear_lever_behavior() {
+    Behavior b = switch_behavior();
+    b.name = "gear_lever";
+    b.label = "GEAR";
+    std::erase_if(b.settings, [](const Setting& s) { return s.key != "positions" && s.key != "pulse"; });
+    b.all_channels = {{"positions", 3}};
+    return b;
 }
 
 }  // namespace anycockpit

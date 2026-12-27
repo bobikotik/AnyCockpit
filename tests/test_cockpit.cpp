@@ -644,6 +644,40 @@ TEST_CASE("a switch under a cover: opened first, then flipped; closes when it is
     }
 }
 
+TEST_CASE("the landing gear lever: taken with the whole hand, with the trigger or pushed with a finger") {
+    Profile p;
+    p.controls = {{"gear", "gear_lever", translation({0.1f, -0.4f, -0.4f}), nlohmann::json::object()}};
+    Cockpit c(p, load_control_types(kRoot / "assets/controls"));
+    const auto& i = find(c, "gear");
+    std::array<HandFrame, 2> hands{};
+    const auto on = [&](const char* name) { return c.channels().at(std::string("gear.") + name).value == 1; };
+    const auto put = [&](Vec3 at) { hands[1].valid = true, hands[1].state.palm = hands[1].aim = translation(at), hands[1].fingertip = at; };
+    const auto pull = [&](bool whole, float by) {
+        const Vec3 from = c.world(i).apply(i.control->grip().center);
+        put(from);
+        const auto close = [&](float v) { (whole ? hands[1].grip : hands[1].state.trigger) = v, c.update(hands, kDt); };
+        close(0);
+        close(1);
+        CHECK((c.held_by(1) == 0) == whole);
+        CHECK((c.pinched_by(1) == 0) == !whole);
+        for (int n = 1; n <= 20; ++n) put(from + Vec3{0, 0, by * static_cast<float>(n) / 20}), c.update(hands, kDt);
+        close(0);
+        put({0, 5, 0});
+        for (int n = 0; n < 20; ++n) c.update(hands, kDt);
+    };
+    put({0, 5, 0});
+    c.update(hands, kDt);
+    CHECK((on("down") && !on("up")));  // it stands on its wheels
+    for (const bool whole : {true, false}) {
+        pull(whole, -0.02f);
+        CHECK(on("down"));  // a touch is not enough
+        pull(whole, -0.07f);
+        CHECK((on("up") && !on("down")));
+        pull(whole, 0.07f);
+        CHECK(on("down"));
+    }
+}
+
 TEST_CASE("slider: touched, taken, steps, the middle") {
     const auto types = load_control_types(kRoot / "assets/controls");
     const auto level = [](const IControl& c) {
@@ -772,7 +806,7 @@ TEST_CASE("size: what is pressed changes as a whole, with the panel it stands on
 
 TEST_CASE("size: a held control keeps its handle, and the hand its size") {
     const auto types = load_control_types(kRoot / "assets/controls");
-    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "throttle_flat", "throttle_twin", "collective_basic", "mode_lever", "mode_lever_flat", "wheel_basic", "wheel_formula", "handlebar_basic", "handlebar_sport", "yoke_basic", "shifter_basic", "handbrake_basic", "knob_round", "selector_dial"}) {
+    for (const char* type : {"stick_basic", "stick_center", "throttle_basic", "throttle_flat", "throttle_twin", "collective_basic", "mode_lever", "mode_lever_flat", "wheel_basic", "wheel_formula", "handlebar_basic", "handlebar_sport", "yoke_basic", "shifter_basic", "handbrake_basic", "gear_lever", "knob_round", "selector_dial"}) {
         for (const float size : {0.6f, 1.3f}) {
             CAPTURE(type);
             CAPTURE(size);

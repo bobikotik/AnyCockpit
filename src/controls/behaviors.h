@@ -20,6 +20,7 @@ Behavior shifter_behavior();
 Behavior handbrake_behavior();
 Behavior button_behavior();
 Behavior switch_behavior();
+Behavior gear_lever_behavior();  // a switch for the whole hand
 Behavior rotary_behavior();
 Behavior slider_behavior();
 Behavior keyboard_behavior();

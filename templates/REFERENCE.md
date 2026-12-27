@@ -49,6 +49,23 @@ Settings in `params`:
 - `follows` — repeats a real joystick, see below; what can follow: `value`, `mini_x`, `mini_y`, `trigger`, `lower`, `upper`, `click`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
 
+## `gear_lever` — Landing gear lever
+
+Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Its lever can be taken with the trigger and moved. Takes 1 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.085 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `up` | button | Up / on |
+| `middle` | button | Middle (with another setting) |
+| `down` | button | Down / off |
+| `flip` | button | Every flip |
+
+Settings in `params`:
+
+- `positions` — Positions: `2` (2), `3` (3); normally `2`
+- `pulse` — Signal of a position: `false` (hold), `true` (pulse); normally `false`
+- `label` — short and in capitals: `"GEAR"`
+
 ## `grid_panel` — Panel
 
 Carries other controls, in cells or anywhere on it, and other panels are joined to its edges. Lies within a sphere with a radius of 0.157 m.
