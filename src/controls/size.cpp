@@ -25,6 +25,13 @@ Sized sized(nlohmann::json params, float size) {
     const Vec3 shift = foot * (size - 1);
     for (const char* key : {"pivot", "travel", "scale"})
         if (params.contains(key)) put(params[key], vec3(params[key]) * size);
+    if (params.contains("gap")) params["gap"] = params["gap"].get<float>() * size;
+    if (params.contains("selector")) {
+        nlohmann::json& s = params["selector"];
+        put(s["center"], vec3(s["center"]) * size);
+        s["step"] = s["step"].get<float>() * size;
+        for (nlohmann::json& half : s["half"]) half = half.get<float>() * size;
+    }
     put(params["grip"]["center"], vec3(params["grip"]["center"]) + shift);
     put(params["head"]["position"], vec3(params["head"]["position"]) + shift);
     return {std::move(params), 1, size, shift};

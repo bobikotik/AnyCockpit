@@ -25,6 +25,13 @@ Item::Backlit backlit(Vec3 c) {
     const float high = std::max({c.x, c.y, c.z}), low = std::min({c.x, c.y, c.z});
     return high - low >= 0.1f ? Item::Backlit::Own : high >= 0.45f ? Item::Backlit::Light : Item::Backlit::No;
 }
+// A node of the model. What stands on the base changes with it, a handle only moves; see controls/size.h.
+Pose place(const Cockpit::Instance& i, const Pose& world, const std::string& node) {
+    const Pose at = world * i.control->part(node);
+    if (i.whole != 1 || i.base == 1) return at;
+    return at * (node.rfind("base", 0) == 0 ? scaled(i.base) : translation(i.shift));
+}
+
 }  // namespace
 
 CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, ControlType>& types, const std::filesystem::path& hands_folder,
@@ -280,8 +287,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         if (visible) for (size_t k = 0; k < pieces.size(); ++k) {
             const Piece& p = pieces[k];
             if (p.node == kBlockNode || i.control->hidden(p.node) || (!i.control->two_handed() && p.node.ends_with(i.side() ? "_left" : "_right"))) continue;
-            Pose at = world * i.control->part(p.node);
-            if (i.whole == 1 && i.base != 1) at = at * (p.node.rfind("base", 0) == 0 ? scaled(i.base) : translation(i.shift));
+            const Pose at = place(i, world, p.node);
             Item item{at, {1, 1, 1}, p.color, p.mesh, glow_[n]};
             made.paint(item, made.coats.at(i.type.type)[k]);
             item.backlit = backlit({p.color.r, p.color.g, p.color.b});
@@ -355,7 +361,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             const size_t from = panel.items.size();
             for (size_t k = 0; k < pieces.size(); ++k)
                 if (const Piece& p = pieces[k]; p.node == moving) {
-                    panel.items.push_back({cockpit.world(i) * i.control->part(p.node), {1, 1, 1}, p.color, p.mesh, 1.0f});
+                    panel.items.push_back({place(i, cockpit.world(i), p.node), {1, 1, 1}, p.color, p.mesh, 1.0f});
                     made.paint(panel.items.back(), made.coats.at(i.type.type)[k]);
                 }
             styled(panel.items, from, made);

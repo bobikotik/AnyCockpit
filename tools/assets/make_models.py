@@ -229,20 +229,21 @@ def set_up(nodes, control, lean):
     return nodes
 
 
-def with_head(type_name, base, handle):
-    """Puts the grip and both heads where control.json says and writes the model."""
+def with_head(type_name, base, handle, more=None):
+    """Puts the grip and both heads where control.json says and writes the model. more: other nodes, which stay inside the base."""
     control = read_control(type_name)
     at = control["head"]
 
     rolled = "roll_deg" in at  # then the whole handle is another one for each hand: `handle` is that for the right
     nodes = {"base": base} if rolled else {"base": base, "handle": handle + seated(grip(), at)}
     nodes.update(two_heads(at))
+    nodes.update(more or {})
     if rolled:
         for side, sx in (("right", 1), ("left", -1)):
             nodes[f"handle_{side}"] += (handle if sx > 0 else mirrored(handle)) + seated(grip(), at, sx)
     write(type_name, nodes)
     # The model must stay inside its bounds in every position.
-    center, moving = np.array(control["bounds"]["center"]), np.concatenate([m[0] for n, parts in nodes.items() if n != "base" for m, _ in parts])
+    center, moving = np.array(control["bounds"]["center"]), np.concatenate([m[0] for n, parts in nodes.items() if not n.startswith("base") for m, _ in parts])
     if "travel" in control:
         places = [moving, moving + control["travel"]]
     elif "swing_deg" in control:
@@ -333,6 +334,27 @@ def throttle_flat():
     arm = [(loft(way, cut=.6), METAL)]
     with_head("throttle_flat", throttle_base(), arm)
     with_head("mode_lever_flat", mode_base(), arm)
+
+
+def throttle_twin():
+    """Two levers side by side under one handle, which goes to the chosen one or stands on both, and the switch that chooses."""
+    control = read_control("throttle_twin")
+    side, (_, _, z) = control["gap"] / 2, control["foot"]
+    middle, (_, y, near), step = z + control["travel"][2] / 2, control["selector"]["center"], control["selector"]["step"]
+    base = [(slab(0, .003, .064, .1635, cut=.4), BODY),
+            (loft([(.008, .060, .1595, 0, 0), (.036, .060, .1595, 0, 0), (.044, .050, .1480, 0, 0)], cut=.4), BODY),
+            (slab(.0438, .0446, step + .010, .0045, 0, near, cut=.9), RUBBER)]
+    more = {"base_selector": [(loft([(.0446, .0095, .0085, 0, near), (.0500, .0095, .0085, 0, near), (.0530, .0075, .0065, 0, near)], cut=.5), METAL),
+                              (slab(.0528, .0536, .0009, .0055, 0, near), LIGHT)]}
+    for n, x in enumerate((-side, side), 1):
+        base.append((slab(.0442, .0450, .0065, .094, x, middle, cut=.9), RUBBER))
+        for edge in (-.0085, .0085):
+            base.append((slab(.0442, .0456, .0007, .092, x + edge, middle), LIGHT))
+        more[f"base_lever_{n}"] = [(loft([(.042, .0045, .0130, x, z), (.060, .0045, .0120, x, z - .003), (.082, .0050, .0100, x, z - .010)], cut=.6), METAL),
+                                   (loft([(.080, .0120, .0150, x, z - .012), (.089, .0135, .0170, x, z - .012), (.092, .0115, .0150, x, z - .012)], cut=.5), BODY),
+                                   (slab(.0918, .0924, .0085, .0010, x, z - .012), LIGHT)]
+    saddle = [(loft([(.0925, .0110, .0160, 0, z - .013), (.1040, .0090, .0140, 0, z - .015)], cut=.5), METAL)]
+    with_head("throttle_twin", base, saddle, more)
 
 
 def collective():
@@ -712,7 +734,7 @@ def grid():
         write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
-MAKERS = [stick, stick_center, throttle, throttle_flat, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, knob_round, selector, slider, keyboard, grid]
+MAKERS = [stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, knob_round, selector, slider, keyboard, grid]
 for make in MAKERS:  # or only those named on the command line
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
         make()

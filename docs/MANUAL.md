@@ -76,6 +76,8 @@ All of them come from "Add a control" in the menu. A name that is a link leads t
 | [Slider](#slider) | Number pad | Keyboard | [Panel](#panels) |
 | <img src="controls/window.png" alt="Desktop window" width="200"> | <img src="controls/yoke.png" alt="Yoke" width="200"> | <img src="controls/handbrake.png" alt="Handbrake" width="200"> | <img src="controls/media.png" alt="Media keys" width="200"> |
 | [Desktop window](#a-window-of-the-desktop) | [Yoke](#yoke) | [Handbrake](#handbrake) | [Media keys](#media-keys) |
+| <img src="controls/throttle-twin.png" alt="Twin throttle" width="200"> |  |  |  |
+| [Twin throttle](#twin-throttle) |  |  |  |
 
 ### Floor joystick
 
@@ -189,6 +191,20 @@ The mode changes the detents and where the lever rests at first; the axis always
 The **joystick** can do the same, but this is off by default: "Properties" → "Centre lock", 3° for example. Roll, pitch and yaw lock separately. It does not add to the dead zone; the larger of the two applies.
 
 In the profile: `"params": {"mode": "one-sided", "detent_percent": 80, "middle_zone": 0.15}` for the throttle, `"params": {"centre_lock_deg": 3}` for a joystick.
+
+### Twin throttle
+
+Not tried in a headset yet. "Add a control" → "Twin throttle": two levers side by side for aircraft with two engines, each with an axis of its own. The switch at the near end says what your hand takes:
+
+- **L**: only the left lever. The right one stays where it is.
+- **L+R**: both. This is how it starts; "Properties" → "Hand takes at first" changes that.
+- **R**: only the right lever.
+
+Press one of the three with a finger or the ray, or take the knob with the trigger and move it. The handle goes to the chosen lever, or between the two. The other hand can move the switch while you hold the handle.
+
+Choosing never moves a lever. If the two are not level and you choose L+R, the handle first moves the lever it stood on last. When it passes the other one, you feel a kick, and from there both go together.
+
+The modes and detents are those of the [throttle](#detents), the buttons are the same whichever lever you hold. Channels: `left` and `right`. In the game bind them to the thrust of engine 1 and engine 2. A game with a single axis for the thrust needs only the ordinary throttle. On a panel it takes 3×6 cells.
 
 ### Mode lever
 

@@ -185,7 +185,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         if (axis && !is_axis_target(b.target) && b.part == 0) add(Kind::Warning, name + ": an axis on a button without \"part\" works in one direction only");
         if (axis && b.part == 0 && (b.target.ends_with(":LT") || b.target.ends_with(":RT")))
             add(Kind::Warning, name + ": at rest the trigger will be half pressed, \"part\" is needed");
-        if (b.part != 0 && params[id].value("mode", "") == "one-sided" && b.channel.ends_with(".value"))
+        if (b.part != 0 && params[id].value("mode", "") == "one-sided" && channel->second.kind == ChannelKind::Slider)
             add(Kind::Warning, name + ": \"part\" uses only half of the travel of a one-sided throttle");
         if (b.part != 0 && b.invert) add(Kind::Warning, name + ": \"invert\" has no effect together with \"part\"");
         if (is_unused(b.channel, params[id])) add(Kind::Note, name + ": will not work with these settings of the control");

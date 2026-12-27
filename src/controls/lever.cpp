@@ -6,6 +6,7 @@
 #include "controls/behaviors.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -16,7 +17,6 @@
 namespace anycockpit {
 
 namespace {
-
 
 class Lever final : public IControl {
 public:
@@ -49,6 +49,12 @@ public:
         notches_.reset(value_ * 100);
         caught_ = detent();
         stop_.reset(value_ * 2 - 1);
+    }
+
+    float at() const { return handle(); }  // 0..1, what the game gets
+    Pose moved() const {
+        if (swing_ == 0) return translation(travel_ * handle());
+        return translation(pivot_) * rotation({1, 0, 0}, swing_ * handle()) * translation(pivot_ * -1.0f);
     }
 
     GripPoint grip() const override { return {moved().apply(grip_.center), grip_.radius}; }
@@ -146,14 +152,11 @@ public:
         }
     }
     Haptic take_haptic(int) override { return std::exchange(haptic_, {}); }
+    void feel(Haptic h) { haptic_ = strongest(haptic_, h); }
 
 private:
     static constexpr float kStill = 0.003f, kStillSeconds = 0.3f;  // metres; moved less than that for so long: it has stopped
 
-    Pose moved() const {
-        if (swing_ == 0) return translation(travel_ * handle());
-        return translation(pivot_) * rotation({1, 0, 0}, swing_ * handle()) * translation(pivot_ * -1.0f);
-    }
     // How far a hand that went from one place to another pushes the lever, as a share of the travel.
     float since(Vec3 from, Vec3 to) const {
         if (swing_ == 0) return dot(to - from, travel_) / dot(travel_, travel_);
@@ -216,7 +219,155 @@ private:
     HeldButtons buttons_;
 };
 
+// Two levers side by side, one for each engine, and a switch that says which of them the hand takes: left, both, right.
+// There is one handle with the buttons; it stands on the chosen lever or between the two. Both do not have to be level: the
+// other one stays where it is until the handle comes past and takes it along, so that no engine jumps when both are chosen.
+class TwinLever final : public IControl {
+public:
+    explicit TwinLever(const nlohmann::json& p) : levers_{one(p), one(p)}, gap_(p.at("gap").get<float>()) {
+        const nlohmann::json& s = p.at("selector");
+        switch_ = vec3(s.at("center"));
+        step_ = s.at("step").get<float>();
+        for (int n = 0; n < 3; ++n) {
+            Pad pad = pad_from_json(s);
+            pad.center.x += step_ * static_cast<float>(n - kBoth);
+            pads_.push_back(pad);
+        }
+        const std::string first = p.value("levers", "both");
+        if (first != "left" && first != "both" && first != "right") throw std::runtime_error("twin_lever: levers must be \"left\", \"both\" or \"right\"");
+        choose(first == "left" ? kLeft : first == "right" ? kRight : kBoth);
+    }
+
+    GripPoint grip() const override {
+        GripPoint g = lead().grip();
+        g.center.x += side();
+        return g;
+    }
+    void grab(const HandState& hand) override {
+        hand_ = hand;
+        held_ = true;
+        lead().grab(hand);
+        follow(lead().at());
+    }
+    void hold(const HandState& hand) override {
+        hand_ = hand;
+        const float before = lead().at();
+        lead().hold(hand);
+        follow(before);
+    }
+    void release(int hand) override {
+        lead().release(hand);
+        held_ = false;
+        follow(lead().at());
+    }
+    Pose hand_anchor(int hand) const override { return translation({side(), 0, 0}) * lead().hand_anchor(hand); }
+    bool seats_hand() const override { return lead().seats_hand(); }
+
+    const std::vector<Pad>& pads() const override { return pads_; }
+    void press(int pad) override { choose(pad); }
+    GripPoint pinch() const override { return {switch_ + Vec3{knob(), 0.006f, 0}, 0.035f}; }
+    void pinched(Vec3 by) override {
+        if (!std::exchange(pinched_, true)) from_ = static_cast<float>(chosen_);
+        const float wanted = from_ + by.x / step_, to = std::clamp(wanted, 0.0f, 2.0f);
+        from_ += to - wanted;  // beyond the end: on the way back it answers at once
+        const int was = chosen_;
+        if (std::fabs(to - static_cast<float>(chosen_)) > 0.65f) choose(static_cast<int>(std::lround(to)));
+        lean_ = to - static_cast<float>(chosen_);
+        if (chosen_ != was) clicked_ = haptic::kNotch;
+    }
+    void unpinch() override { pinched_ = false, lean_ = 0; }
+
+    void publish(const std::string& id, Channels& channels) const override {
+        lead().publish(id, channels);
+        channels.erase(id + ".value");
+        channels[id + ".left"] = {ChannelKind::Slider, levers_[0].at()};
+        channels[id + ".right"] = {ChannelKind::Slider, levers_[1].at()};
+    }
+    Pose part(const std::string& node) const override {
+        if (node == "base_selector") return translation({knob(), 0, 0});
+        if (node == "base_lever_1") return levers_[0].moved();
+        if (node == "base_lever_2") return levers_[1].moved();
+        if (node.rfind("base", 0) == 0) return {};
+        return translation({side(), 0, 0}) * lead().part(node);
+    }
+    bool lit(const std::string& node) const override { return lead().lit(node); }
+    std::vector<Tunable> tunables() const override { return lead().tunables(); }
+    void decorate(Decoration& d) const override {
+        lead().decorate(d);
+        const char* names[] = {"L", "L+R", "R"};
+        for (int n = 0; n < 3; ++n) {
+            const Vec3 at = pads_[n].center + Vec3{0, -0.0005f, -pads_[n].half_z - 0.0065f};
+            d.blocks.push_back({at, {step_ * 0.45f, 0.0004f, 0.0055f}, {0.05f, 0.05f, 0.055f}, n, n == chosen_});
+            d.labels.push_back({names[n], at + Vec3{0, 0.0008f, 0}, 0.0085f, step_ * 0.8f, n == chosen_});
+        }
+    }
+    void tick(float dt) override {
+        for (Lever& l : levers_) l.tick(dt);
+    }
+    Haptic take_haptic(int hand) override { return held_ && hand == hand_.hand ? lead().take_haptic(hand) : std::exchange(clicked_, {}); }
+
+private:
+    enum { kLeft, kBoth, kRight };
+    static constexpr float kLevel = 0.004f;  // of the travel; no nearer than that: they are not level
+
+    static Lever one(nlohmann::json p) {
+        p["moving_node"] = "handle";
+        return Lever(p);
+    }
+    Lever& lead() { return levers_[lead_]; }
+    const Lever& lead() const { return levers_[lead_]; }
+    float side() const { return static_cast<float>(chosen_ - kBoth) * gap_ / 2; }
+    float knob() const { return (static_cast<float>(chosen_ - kBoth) + lean_ * 0.4f) * step_; }
+
+    void choose(int which) {  // also while the other hand holds the handle
+        if (which == chosen_) return;
+        const bool held = held_;
+        if (held) release(hand_.hand);
+        chosen_ = which;
+        if (which != kBoth) lead_ = which == kLeft ? 0 : 1;
+        joined_ = false;
+        follow(lead().at());
+        if (held) grab(hand_);
+    }
+    // The other lever goes along, once the handle has met it on its way from `before`.
+    void follow(float before) {
+        if (chosen_ != kBoth) return;
+        Lever& other = levers_[1 - lead_];
+        if (!joined_) {
+            const float was = before - other.at(), now = lead().at() - other.at();
+            joined_ = was * now < 0 || std::fabs(now) < kLevel;
+            if (!joined_) return;
+            if (held_) lead().feel(haptic::kLock);
+        }
+        other = lead();
+        other.take_haptic(0);  // felt once
+    }
+
+    std::array<Lever, 2> levers_;
+    float gap_;  // between the levers
+    Vec3 switch_;
+    float step_ = 0;
+    std::vector<Pad> pads_;
+    int chosen_ = kBoth, lead_ = 0;  // the lever whose place the handle has
+    bool joined_ = true, held_ = false, pinched_ = false;
+    float from_ = 0, lean_ = 0;
+    HandState hand_;
+    Haptic clicked_;
+};
+
 }  // namespace
+
+Behavior twin_lever_behavior() {
+    Behavior b = lever_behavior();
+    b.name = "twin_lever";
+    b.make = make<TwinLever>;
+    b.settings.insert(b.settings.begin(), {"levers", "Hand takes at first", 0, 0, 0, {{"both", "both"}, {"left", "left"}, {"right", "right"}}});
+    b.reference = "- `initial` — where both levers stand at first: 0..1; normally in the middle with `\"mode\": \"two-sided\"`, otherwise `0`\n"
+                  "- `rest_mm` — as for a throttle: 0..30; normally `0`\n"
+                  "\nThe switch at its near end says which lever the hand takes: L, L+R or R. The buttons are the same for all. "
+                  "If the levers are not level, L+R moves the one that was moved last until it meets the other, then both.\n";
+    return b;
+}
 
 Behavior lever_behavior() {
     return {.name = "lever", .make = make<Lever>, .shelf = Behavior::Shelf::Held, .place = translation({0, -0.45f, -0.45f}),

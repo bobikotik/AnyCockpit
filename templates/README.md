@@ -101,6 +101,7 @@ Places tried in the headset are in the templates:
 |---|---|---|
 | Joystick | `[0.32, -0.53, -0.37]` | `[-5, 0, 0]` |
 | Throttle (`throttle_basic`, or `throttle_flat` with the hand on top) | `[-0.38, -0.505, -0.375]` | `[0, 0, 0]` |
+| Twin throttle (`throttle_twin`), for games with an axis for each engine: `left`, `right` | as the throttle | `[0, 0, 0]` |
 | Mode lever (`mode_lever`, or `mode_lever_flat` with the hand on top) | as the throttle | `[0, 0, 0]` |
 | Joystick from the floor, `stick_center` (not tried in the headset) | `[0, -0.88, -0.43]` | `[0, 0, 0]` |
 | Collective (not tried in the headset) | `[-0.3, -0.74, -0.1]` | `[0, 0, 0]` |

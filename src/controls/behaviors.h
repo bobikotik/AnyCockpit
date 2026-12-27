@@ -10,6 +10,7 @@ namespace anycockpit {
 
 Behavior stick_behavior();
 Behavior lever_behavior();
+Behavior twin_lever_behavior();  // two of them under one hand
 Behavior collective_behavior();  // a lever that rises about an axis
 Behavior mode_lever_behavior();
 Behavior wheel_behavior();

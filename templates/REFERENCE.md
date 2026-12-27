@@ -564,6 +564,40 @@ Settings in `params`:
 - `follows` — repeats a real joystick, see below; what can follow: `value`, `mini_x`, `mini_y`, `trigger`, `lower`, `upper`, `click`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
 
+## `throttle_twin` — Twin throttle
+
+Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Its lever can be taken with the trigger and moved. Takes 3 × 6 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.225 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `left` | slider | Left lever |
+| `right` | slider | Right lever |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
+
+Settings in `params`:
+
+- `levers` — Hand takes at first: `"both"` (both), `"left"` (left), `"right"` (right)
+- `mode` — Mode: `"two-sided"` (two-sided), `"one-sided"` (one-sided)
+- `detent_percent` — Detent at, %: 50..95; normally `80`; only with `"mode": "one-sided"`
+- `middle_zone` — Detent width: 0..0.4; normally `0.15`
+- `ministick` — Thumbstick: `"axis"` (axis), `"hat"` (hat)
+- `initial` — where both levers stand at first: 0..1; normally in the middle with `"mode": "two-sided"`, otherwise `0`
+- `rest_mm` — as for a throttle: 0..30; normally `0`
+
+The switch at its near end says which lever the hand takes: L, L+R or R. The buttons are the same for all. If the levers are not level, L+R moves the one that was moved last until it meets the other, then both.
+- `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
+
 ## `toggle` — Toggle switch
 
 Pressed with a finger or the ray. Its lever can be taken with the trigger and moved. Fits a cell of a panel. Lies within a sphere with a radius of 0.045 m.

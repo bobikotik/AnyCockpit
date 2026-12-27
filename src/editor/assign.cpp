@@ -60,6 +60,8 @@ const std::vector<ChannelInfo> kChannels{
     {"twist", "Yaw", "Z"},
     {"rudder", "Rudder", "RZ"},
     {"value", "Lever", "SL0"},
+    {"left", "Left lever", "SL0"},
+    {"right", "Right lever", "SL1"},
     {"on", "Pulled"},
     {"thrust", "Thrust", "SL0"},
     {"level", "Level", "SL1"},
