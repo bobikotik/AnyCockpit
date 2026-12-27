@@ -1,5 +1,7 @@
 #include "editor/editor.h"
 
+#include "controls/size.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -219,6 +221,7 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
                 c.panel = i.panel >= 0 ? cockpit_.instances()[i.panel].id : "";
                 c.board = i.on >= 0 ? cockpit_.instances()[i.on].id : "";
                 c.mount = c.board.empty() ? Mount{} : i.mount;
+                if (c.panel.empty() && i.size != size_of(c.params)) resize(c.params, i.type.params, i.size);
                 if (i.follow.seat) c.params["follows"]["seat"] = seat_to_json(cockpit_.seat());
             }
         });

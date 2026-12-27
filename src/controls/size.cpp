@@ -1,19 +1,33 @@
 #include "controls/size.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace anycockpit {
 
 float size_of(const nlohmann::json& params) {
     const float size = params.value("size", 1.0f);
-    if (!(size >= kSmallest - 1e-4f && size <= kLargest + 1e-4f)) throw std::runtime_error("size must be 0.6..1.3");
+    if (!(size >= kSmallest - 1e-4f && size <= kLargest + 1e-4f)) throw std::runtime_error("size must be 0.6..2");
     return size;
 }
 
 float size_of(const Placement& c, const std::vector<Placement>& all) {
     const auto panel = std::find_if(all.begin(), all.end(), [&](const Placement& p) { return !c.panel.empty() && p.id == c.panel; });
     return size_of(panel == all.end() ? c.params : panel->params);
+}
+
+SizeRange size_range(const nlohmann::json& params, const nlohmann::json& type) {
+    if (!type.contains("width")) return {kSmallest, type.contains("head") ? kLargestHeld : kLargest};
+    const float width = params.value("width", type["width"].get<float>());
+    return {kNarrowest / width, kWidest / width};
+}
+
+void resize(nlohmann::json& params, const nlohmann::json& type, float size) {
+    const auto rounded = [](float v) { return std::round(v * 100.0) / 100.0; };
+    if (type.contains("width")) params["width"] = rounded(std::clamp(params.value("width", type["width"].get<float>()) * size, kNarrowest, kWidest)), size = 1;
+    if (rounded(size) == 1) params.erase("size");
+    else params["size"] = rounded(size);
 }
 
 Sized sized(nlohmann::json params, float size) {

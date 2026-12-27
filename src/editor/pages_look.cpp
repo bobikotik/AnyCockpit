@@ -201,11 +201,12 @@ void Editor::dress_page() {
     constexpr float kStepper = 8.6f;
     int row = 7;
     if (p.panel.empty()) {  // or the size is that of the panel
-        const auto resize = [this, n](float by) {
-            return [this, n, by] {
+        const SizeRange range = size_range({}, cockpit_.instances()[n].type.params.contains("width") ? nlohmann::json::object() : cockpit_.instances()[n].type.params);
+        const auto resize = [this, n, range](float by) {
+            return [this, n, by, range] {
                 change([&](Profile& q) {
                     nlohmann::json& params = q.controls[n].params;
-                    const float size = std::round(std::clamp(params.value("size", 1.0f) + by, kSmallest, kLargest) * 10) / 10;
+                    const float size = std::round(std::clamp(params.value("size", 1.0f) + by, range.low, range.high) * 10) / 10;
                     if (size == 1) params.erase("size");
                     else params["size"] = std::round(size * 10.0) / 10.0;
                 });

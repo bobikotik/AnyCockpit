@@ -800,7 +800,7 @@ TEST_CASE("size: what is pressed changes as a whole, with the panel it stands on
     CHECK(finger(0.02f) == 0);
 
     auto wrong = panel;
-    wrong["controls"][0]["params"]["size"] = 2;
+    wrong["controls"][0]["params"]["size"] = 2.2;
     CHECK_THROWS(Cockpit(parse_profile(wrong, types), types));
 }
 

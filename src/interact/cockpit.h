@@ -74,7 +74,8 @@ public:
 
     // In editing mode the grip moves controls instead of using them, and the trigger selects. What stands on a panel or is joined to
     // one is fixed: a hand that takes any part of it moves all of it. While one hand has the whole, the other can take a single
-    // part: a control comes off, a joined panel turns about its joint until the trigger parts it.
+    // part: a control comes off, a joined panel turns about its joint until the trigger parts it. At the edge of what the other hand has
+    // it takes no part: both hands stretch a panel, a window, a keyboard or an MFD, until one of them lets go.
     void set_editing(bool on);
     bool editing() const { return editing_; }
     void set_snap(bool on) { snap_ = on; }
@@ -179,6 +180,12 @@ private:
     bool stands_on(int instance, int other) const;  // also by way of others
     static void measure(Instance& i);
     void carry(int instance);  // what stands on it goes along
+    std::optional<Vec3> stretchable(int instance) const;  // half of its size in metres
+    bool at_edge(int instance, Vec3 palm) const;
+    void start_stretch(int instance);
+    void stretch(int hand);  // both hands are there
+    void end_stretch();
+    void set_size(int instance, float size);  // with all that is in its cells
     int within_reach(Vec3 palm, int hand) const;
     int carrier(int instance) const;  // the panel it stands on or is joined to, or -1
     int whole(int instance) const;    // what carries all of it, or itself
@@ -199,6 +206,11 @@ private:
     bool editing_ = false, snap_ = true;
     int selected_ = -1, used_ = -1;
     std::vector<int> moved_;
+    struct Stretch {
+        int instance = -1;
+        float apart = 0, size = 1;  // of the hands, and what it was then
+        Vec3 middle;                // between them, from the control, turned with it
+    } stretch_;
     std::vector<Instance> instances_;
     std::vector<RealDevice> devices_;
     std::array<Hand, 2> hands_;

@@ -81,3 +81,61 @@ TEST_CASE("mfd: an open one has nothing in the middle, unless it shows a window"
     CHECK_THROWS(mfd({{"middle", "glass"}}));
 }
 
+namespace {
+struct Two {  // hands that arrange
+    Cockpit c;
+    std::array<HandFrame, 2> hands{};
+    explicit Two(const Profile& p) : c(p, load_control_types(kRoot / "assets/controls")) { c.set_editing(true); }
+    void put(int hand, Vec3 at, float grip) {
+        hands[hand].valid = true, hands[hand].grip = grip;
+        hands[hand].state.palm = hands[hand].aim = translation(at);
+        hands[hand].fingertip = at;
+    }
+    void both(Vec3 left, Vec3 right, float grip = 1) { put(0, left, grip), put(1, right, grip), c.update(hands, 0.01f); }
+};
+}  // namespace
+
+TEST_CASE("stretch: an MFD grows between two hands and keeps its middle and tilt") {
+    Profile p;
+    p.controls = {{"mfd", "mfd_panel", translation({0, 0, -0.4f}) * rotation({1, 0, 0}, 0), nlohmann::json::object()}};
+    Two t(p);
+    t.c.set_snap(false);
+    t.both({-0.11f, 0, -0.4f}, {0.11f, 0, -0.4f}, 0);
+    t.both({-0.11f, 0, -0.4f}, {0.11f, 0, -0.4f});
+    t.both({-0.165f, 0, -0.4f}, {0.165f, 0, -0.4f});
+    const auto& i = t.c.instances()[0];
+    CHECK(i.size == doctest::Approx(1.5f));
+    CHECK(length(i.pose.p - Vec3{0, 0, -0.4f}) < 1e-4f);
+    t.both({-0.065f, 0.1f, -0.4f}, {0.265f, 0.1f, -0.4f});  // both together carry it
+    CHECK(length(i.pose.p - Vec3{0.1f, 0.1f, -0.4f}) < 1e-4f);
+    t.both({-3, 0, -0.4f}, {3, 0, -0.4f});
+    CHECK(i.size == doctest::Approx(2.0f));
+    t.both({-0.01f, 0, -0.4f}, {0.01f, 0, -0.4f});
+    CHECK(i.size == doctest::Approx(0.6f));
+    // One lets go: it stays, whatever the other does.
+    t.put(0, {-0.01f, 0, -0.4f}, 0), t.c.update(t.hands, 0.01f);
+    CHECK(t.c.take_moved() == std::vector<int>{0});
+    const Vec3 was = i.pose.p;
+    t.put(1, {0.5f, 0.5f, -0.4f}, 1), t.c.update(t.hands, 0.01f);
+    CHECK(length(i.pose.p - was) < 1e-6f);
+    CHECK(t.c.take_moved().empty());
+}
+
+TEST_CASE("stretch: a panel takes what is in its cells along, and a lost hand ends it") {
+    Profile p;
+    p.controls = {{"g", "grid_panel", translation({0, 0, -0.4f}), {{"columns", 4}, {"rows", 2}}}, {"b", "button_round", {}, nlohmann::json::object()}};
+    p.controls[1].panel = "g", p.controls[1].slot = {3, 0};
+    arrange(p, load_control_types(kRoot / "assets/controls"));
+    Two t(p);
+    const float corner = t.c.instances()[1].pose.p.x;
+    t.both({-0.12f, 0, -0.4f}, {0.12f, 0, -0.44f}, 0);
+    t.both({-0.12f, 0, -0.4f}, {0.12f, 0, -0.44f});  // the right one is at the button, but over the edge
+    t.both({-0.18f, 0, -0.4f}, {0.18f, 0, -0.46f});
+    CHECK(t.c.instances()[1].panel == 0);
+    CHECK(t.c.instances()[0].size == doctest::Approx(1.5f));
+    CHECK(t.c.instances()[1].size == doctest::Approx(1.5f));
+    CHECK(t.c.instances()[1].pose.p.x - t.c.instances()[0].pose.p.x == doctest::Approx(corner * 1.5f));
+    t.hands[1].valid = false;
+    t.c.update(t.hands, 0.01f);
+    CHECK(t.c.take_moved() == std::vector<int>{0});
+}

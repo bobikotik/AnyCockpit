@@ -1,5 +1,6 @@
 // Shows a window of the desktop, or a whole screen. Only to look at: nothing goes to the window, so the game keeps the keyboard.
 #include "controls/behaviors.h"
+#include "controls/size.h"
 #include "core/board.h"
 #include "core/language.h"
 
@@ -11,7 +12,7 @@ namespace anycockpit {
 
 namespace {
 
-constexpr float kNarrowest = 0.2f, kWidest = 1.6f, kThickness = 0.004f, kBorder = Board::kFrame, kBarGap = 0.022f;
+constexpr float kThickness = 0.004f, kBorder = Board::kFrame, kBarGap = 0.022f;
 
 class WindowPanel final : public IControl {
 public:

@@ -507,8 +507,38 @@ TEST_CASE("the size of a control and of a panel is changed in the menu") {
     for (int i = 0; i < 4; ++i) r.tap("+");
     CHECK_FALSE(r.control("stick").params.contains("size"));
     for (int i = 0; i < 9; ++i) r.tap("+");
-    CHECK(r.shows("130%"));
+    CHECK(r.shows("130%"));  // it has a handle
     CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).controls[0].params == r.editor->profile().controls[0].params);
+}
+
+TEST_CASE("a window and a panel are stretched with two hands, and the profile keeps it") {
+    Rig r;
+    r.editor->offer_windows([] { return std::vector<WindowName>{"a.exe"}; });
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    r.scroll_down();
+    r.tap("Desktop window");
+    const std::string id = r.editor->profile().controls.back().id;
+    const int n = static_cast<int>(r.cockpit->instances().size()) - 1;
+    REQUIRE(r.cockpit->editing());
+    const auto both = [&](float stretch, float grip) {
+        const auto& i = r.cockpit->instances()[n];
+        static Pose at;
+        static float x = 0;
+        if (grip == 0 && stretch == 1) at = rigid(r.cockpit->world(i)), x = i.board->half_x;
+        for (int hand = 0; hand < 2; ++hand) {
+            HandFrame& h = r.hands[hand];
+            h.state.palm = h.aim = translation(at.apply({(hand ? x : -x) * stretch, 0, 0}));
+            h.fingertip = h.state.palm.p;
+            h.grip = grip;
+        }
+        r.step(2);
+    };
+    both(1, 0), both(1, 1), both(1.6f, 1), both(1.6f, 0);
+    CHECK(r.control(id).params.at("width").get<float>() == Approx(0.8f));
+    CHECK_FALSE(r.control(id).params.contains("size"));
+    CHECK(r.cockpit->instances()[n].size == 1);
+    CHECK(r.cockpit->instances()[n].control->screen()->half_x == Approx(0.4f));
 }
 
 TEST_CASE("a new profile looks like the one before it") {
