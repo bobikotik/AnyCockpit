@@ -598,6 +598,52 @@ TEST_CASE("switches and latching buttons") {
     CHECK(value(*button, "press") == 0);
 }
 
+TEST_CASE("a switch under a cover: opened first, then flipped; closes when it is left alone at rest") {
+    auto params = load_control_types(kRoot / "assets/controls").at("toggle").params;
+    CHECK(make_control("switch", params)->hidden("cover"));
+    params["cover"] = true;
+    for (const int positions : {2, 3}) {
+        params["positions"] = positions;
+        const auto c = make_control("switch", params);
+        const auto value = [&](const char* name) {
+            Channels ch;
+            c->publish("s", ch);
+            return ch.at(std::string("s.") + name).value;
+        };
+        const auto wait = [&](float seconds) {
+            for (float t = 0; t < seconds; t += 0.02f) c->tick(0.02f);
+        };
+        CHECK_FALSE(c->hidden("cover"));
+        REQUIRE(c->pads().size() == 1);
+        const float lid = c->pads()[0].center.y;
+        c->press(0);
+        c->unpress(0);
+        CHECK((value("cover") == 1 && value("up") == 0 && value("flip") == 0));
+        CHECK(c->pads()[0].center.y < lid);
+        wait(1);
+        c->press(0);
+        c->unpress(0);
+        CHECK(value("up") == 1);
+        wait(10);
+        CHECK((value("cover") == 1 && value("up") == 1));  // stays open while it is on
+        c->press(static_cast<int>(c->pads().size()) - 1);
+        c->unpress(0);
+        CHECK(value("up") == 0);
+        CHECK(value("cover") == 1);
+        wait(3);
+        CHECK(value("cover") == 0);
+
+        c->pinched({});  // with the trigger: one pull for the cover, one for the lever
+        c->pinched({0, 0, -0.05f});
+        CHECK((value("cover") == 1 && value("up") == 0));
+        c->unpinch();
+        c->pinched({});
+        c->pinched({0, 0, -0.05f});
+        c->unpinch();
+        CHECK(value("up") == 1);
+    }
+}
+
 TEST_CASE("slider: touched, taken, steps, the middle") {
     const auto types = load_control_types(kRoot / "assets/controls");
     const auto level = [](const IControl& c) {

@@ -88,6 +88,7 @@ const std::vector<ChannelInfo> kChannels{
     {"middle", "Middle"},
     {"down", "Down / off"},
     {"flip", "Every flip"},
+    {"cover", "Cover open"},
 };
 
 // At the end of a name: "pos_10" -> 10; 0 if there is none.

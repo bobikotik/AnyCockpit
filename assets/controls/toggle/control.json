@@ -10,5 +10,8 @@
   "positions": 2,
   "pulse": false,
   "spring": false,
+  "cover": false,
+  "cover_hinge": [0, 0.022, -0.0205],
+  "cover_top": 0.045,
   "label": ""
 }

@@ -684,7 +684,13 @@ def toggle():
     base = [plate(), (slab(.0062, .0075, .0065, .0145, cut=.6), METAL), (slab(.0062, .0080, .0048, .0128, cut=.6), RUBBER)]
     bat = [(loft([(.008, .0028, .0028, 0, 0), (.026, .0034, .0034, 0, 0)], cut=.6), METAL),
            (loft([(.027, .0052, .0052, 0, 0), (.037, .0060, .0060, 0, 0), (.039, .0045, .0045, 0, 0)], cut=.6), LIGHT)]
-    write("toggle", {"base": base, "bat": bat})
+    # The lid is a shell that the lever fits into; on its hinge at the far side.
+    lid = [(slab(.0425, .0445, .0125, .0215, 0, 0, cut=.3), RED), (slab(.0100, .0425, .0125, .0010, 0, .0205), RED),
+           (slab(.0443, .0450, .0090, .0010, 0, .013), LIGHT)]
+    for x in (-.0115, .0115):
+        lid.append((slab(.0100, .0425, .0010, .0205, x, 0), RED))
+    lid.append((loft([(-.0125, .0022, .0022, -.022, -.0205), (.0125, .0022, .0022, -.022, -.0205)], axis="x"), METAL))
+    write("toggle", {"base": base, "bat": bat, "cover": lid})
 
 
 def knob_of(radius, bottom, top):

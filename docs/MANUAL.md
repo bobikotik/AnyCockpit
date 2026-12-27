@@ -71,7 +71,7 @@ All of them come from "Add a control" in the menu. A name that is a link leads t
 | <img src="controls/wheel.png" alt="Steering wheel" width="200"> | <img src="controls/wheel-racing.png" alt="Steering wheel, racing" width="200"> | <img src="controls/handlebar.png" alt="Handlebar" width="200"> | <img src="controls/handlebar-wide.png" alt="Handlebar, wide" width="200"> |
 | [Steering wheel](#steering-wheel) | [Steering wheel, racing](#steering-wheel) | [Handlebar](#handlebar) | [Handlebar, wide](#handlebar) |
 | <img src="controls/button.png" alt="Button" width="200"> | <img src="controls/toggle.png" alt="Toggle switch" width="200"> | <img src="controls/knob.png" alt="Knob" width="200"> | <img src="controls/rotary.png" alt="Rotary switch" width="200"> |
-| Button | Toggle switch | Knob | [Rotary switch](#rotary-switches) |
+| Button | [Toggle switch](#switch-under-a-cover) | Knob | [Rotary switch](#rotary-switches) |
 | <img src="controls/slider.png" alt="Slider" width="200"> | <img src="controls/numpad.png" alt="Number pad" width="200"> | <img src="controls/keyboard.png" alt="Keyboard" width="200"> | <img src="controls/panel.png" alt="Panel" width="200"> |
 | [Slider](#slider) | Number pad | Keyboard | [Panel](#panels) |
 | <img src="controls/window.png" alt="Desktop window" width="200"> | <img src="controls/yoke.png" alt="Yoke" width="200"> | <img src="controls/handbrake.png" alt="Handbrake" width="200"> | <img src="controls/media.png" alt="Media keys" width="200"> |
@@ -233,6 +233,12 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 - **Knob**: turns without end and takes one cell of a panel. Clockwise is `next`, back is `previous`: targets, menus, more and less.
 
 "Properties" sets the number of marks, the turn per click, and which of the two it is. "Rename" gives the marks their names; in the profile: `"params": {"positions": 2, "marks": ["BOMB", "CARGO"]}`.
+
+### Switch under a cover
+
+Not tried in a headset yet. For what must not happen by accident, such as the master arm or dropping everything: a toggle switch → "Properties" → "Safety cover". The first press, or the first pull of the trigger, only opens the red cover; then the switch works as always. The cover stays open while the switch is on, and closes by itself 2.5 seconds after you have put it back.
+
+In "Bindings" there is also "Cover open", for games that have a key for the cover.
 
 ### Slider
 

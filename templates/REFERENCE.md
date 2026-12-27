@@ -608,12 +608,14 @@ Pressed with a finger or the ray. Its lever can be taken with the trigger and mo
 | `middle` | button | Middle (with another setting) |
 | `down` | button | Down / off |
 | `flip` | button | Every flip |
+| `cover` | button | Cover open (with another setting) |
 
 Settings in `params`:
 
 - `positions` — Positions: `2` (2), `3` (3); normally `2`
 - `pulse` — Signal of a position: `false` (hold), `true` (pulse); normally `false`
 - `spring` — Returns to middle: `false` (no), `true` (yes); normally `false`
+- `cover` — Safety cover: `false` (no), `true` (yes); normally `false`
 - `label` — short and in capitals: `"GEAR"`
 
 ## `wheel_basic` — Steering wheel
