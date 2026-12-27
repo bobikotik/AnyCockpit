@@ -312,7 +312,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             const HandInput& h = vr.hand(hand);
             panel.live = true;
             add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device,
-                     h, i.control->seats_hand() ? 0.4f : 0.8f);  // the buttons under the fingers show through
+                     h, i.control->seats_hand() && made.cover.style == Style::Hologram ? 0.4f : 0.8f);  // the light of a hologram shows through the fingers
         }
         styled(panel.items, hands, coverings_.front());
         for (Item& item : panel.items) item.night = backlight;
