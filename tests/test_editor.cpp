@@ -1804,6 +1804,27 @@ TEST_CASE("templates of a new version reach the player once") {
     std::filesystem::remove_all(root);
 }
 
+TEST_CASE("an MFD has both keys to bind and a window to choose, which can be taken away again") {
+    Rig r;
+    r.editor->offer_windows([] { return std::vector<WindowName>{"Discord.exe"}; });
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    r.scroll_down();
+    r.tap("MFD display");
+    const std::string id = r.editor->profile().controls.back().id;
+    CHECK(r.shows("Bindings"));
+    r.tap("Window: choose");
+    r.tap("Discord");
+    CHECK(r.control(id).params.at("window") == "Discord.exe");
+    r.tap("No window");
+    CHECK(r.control(id).params.at("window") == "");
+    r.tap("← Back");
+    r.tap("Rename");
+    r.tap("→");
+    r.tap("N");
+    CHECK(r.control(id).params.at("marks").at(0) == "N");
+}
+
 TEST_CASE("a window of the desktop is added, chosen and kept") {
     Rig r;
     r.editor->offer_windows([] { return std::vector<WindowName>{"screen:1", "Discord.exe", "notepad.exe"}; });

@@ -151,7 +151,7 @@ const Placement* Editor::owner_of(const std::string& channel) const {
 std::string Editor::called(const std::string& channel) const {
     const Placement* p = owner_of(channel);
     const auto is = [&](const char* kind) { return channel.find(kind) != std::string::npos; };
-    if (!p || (!is(".pos_") && !is(".press_") && !is(".enter_") && !is(".leave_"))) return channel_name(channel);
+    if (!p || (!is(".pos_") && !is(".press_") && !is(".enter_") && !is(".leave_") && !is(".btn_"))) return channel_name(channel);
     nlohmann::json params = cockpit_.types().at(p->type).params;
     params.merge_patch(p->params);
     const Behavior& b = behavior(cockpit_.types().at(p->type).behavior);

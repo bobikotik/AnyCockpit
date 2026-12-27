@@ -86,6 +86,7 @@ struct Screen {
     float fps = 15;
     Vec3 center;
     float half_x = 0, half_z = 0;  // the picture is fitted into this
+    enum class Part { All, Left, Right } part = Part::All;  // the half of the window that is seen
 };
 std::string screen_name(const WindowName& source);  // for people
 

@@ -76,8 +76,8 @@ All of them come from "Add a control" in the menu. A name that is a link leads t
 | [Slider](#slider) | Number pad | Keyboard | [Panel](#panels) |
 | <img src="controls/window.png" alt="Desktop window" width="200"> | <img src="controls/yoke.png" alt="Yoke" width="200"> | <img src="controls/handbrake.png" alt="Handbrake" width="200"> | <img src="controls/media.png" alt="Media keys" width="200"> |
 | [Desktop window](#a-window-of-the-desktop) | [Yoke](#yoke) | [Handbrake](#handbrake) | [Media keys](#media-keys) |
-| <img src="controls/throttle-twin.png" alt="Twin throttle" width="200"> |  |  |  |
-| [Twin throttle](#twin-throttle) |  |  |  |
+| <img src="controls/throttle-twin.png" alt="Twin throttle" width="200"> | <img src="controls/gear-lever.png" alt="Landing gear lever" width="200"> | <img src="controls/pull-handle.png" alt="Pull handle" width="200"> | <img src="controls/mfd.png" alt="MFD display" width="200"> |
+| [Twin throttle](#twin-throttle) | [Landing gear lever](#landing-gear-lever) | [Pull handle](#pull-handle) | [MFD display](#mfd-display) |
 
 ### Floor joystick
 
@@ -259,6 +259,18 @@ Not tried in a headset yet. "Add a control" → "Pull handle": for ejecting, dro
 "Add a control" → "Slider": a small axis for a panel, for trim, flaps, volume or zoom. Far from you is more, and it stays where you leave it. Touch it with a finger or the ray and it goes there; or bring a finger to the cap and pull the trigger, then it follows the hand from where it stands. The light beside the slot shows how far it is.
 
 "Properties": "Holds in the middle" for trim, "Returns to middle" for something that is only pushed for a while, "Steps" for flaps: 3 stops at 0, 1/3, 2/3 and 1. In a profile the channel is `level`.
+
+### MFD display
+
+Not tried in a headset yet. "Add a control" → "MFD display": a screen with twenty keys around it, as in a fighter. Press them with a finger or the ray; each is a button of its own, `btn_1` to `btn_20`, clockwise from the far left corner. It takes 4×3 cells of a panel.
+
+What is on the screen is up to you:
+
+- **Names of the keys**: "Rename", then "→" from key to key. They stand on the screen beside the keys, as on a page of a real MFD, and light up when pressed. The name of the display itself is large in the middle. This works with every game: a page for targets, one for systems, one for the radio.
+- **A window**: "Window" on the page of the display, any program or a whole screen, as with the [desktop window](#a-window-of-the-desktop): a map in the browser, a chat, telemetry. The names stay beside it; a side without names leaves its room to the picture.
+- **The game's own displays**, if it can put them on a second monitor. Choose that screen; for two displays side by side on it, set "Properties" → "Part of the window" to the left half on one MFD and to the right half on the other.
+
+AnyCockpit does not read data from games, so it cannot draw a radar or fuel by itself. "Window" → "No window" takes the picture away again.
 
 ### Media keys
 

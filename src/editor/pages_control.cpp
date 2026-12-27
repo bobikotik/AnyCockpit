@@ -26,7 +26,13 @@ void Editor::control_page() {
     const bool follows = cockpit_.instances()[n].follows();
     const bool tuned = !follows && !cockpit_.instances()[n].control->tunables().empty();
     const bool board = panel && grid_of(p.params).free;  // no cells
-    const float third = tuned || board ? 4.0f : 6.0f;
+    const auto screen = cockpit_.instances()[n].control->screen();
+    const bool keys = screen && !cockpit_.instances()[n].control->pads().empty();  // besides the picture
+    const float third = tuned || board || keys ? 4.0f : 6.0f;
+    const auto window = [&](float from, float to) {
+        menu_.button(2, from, to, tr("Window: {}", screen->source.empty() ? tr("choose") : screen_name(screen->source)), [this] { go(Page::Window); });
+    };
+    if (keys) window(8, 12);
     if (board) menu_.button(2, 8, 12, tr("Attach"), [this, n] {
         int taken = 0;
         change([&](Profile& q) { taken = gather(q, n, cockpit_.types()); });
@@ -34,8 +40,7 @@ void Editor::control_page() {
     });
     if (board) menu_.button(2, 0, third, tr("Put on it"), [this, id = p.id] { go(Page::Add); filling_ = id; });
     else if (panel) menu_.button(2, 0, third, tr("Add to the panel"), [this, id = p.id] { go(Page::Add); filling_ = id; });
-    else if (const auto screen = cockpit_.instances()[n].control->screen())
-        menu_.button(2, 0, third, tr("Window: {}", screen->source.empty() ? tr("choose") : screen_name(screen->source)), [this] { go(Page::Window); });
+    else if (screen && !keys) window(0, third);
     else if (follows) menu_.button(2, 0, third, tr("Follows a real one"), [this] { go(Page::Follow); });
     else menu_.button(2, 0, third, tr("Bindings"), [this] { go(Page::Bindings); });
     if (tuned)
@@ -156,6 +161,7 @@ void Editor::window_page() {
     const auto add = [&](const WindowName& w) {
         entries.push_back({screen_name(w), [this, n, w] { change([&](Profile& q) { q.controls[n].params["window"] = w; }); }, w == now});
     };
+    if (!cockpit_.instances()[n].control->pads().empty()) entries.push_back({tr("No window"), [this, n] { change([&](Profile& q) { q.controls[n].params["window"] = ""; }); }, now.empty()});
     if (!now.empty() && std::find(windows_.begin(), windows_.end(), now) == windows_.end()) add(now);  // it is not open
     for (const WindowName& w : windows_) add(w);
     add_list(menu_, entries, 2, kFirstRow, kRows - 1);

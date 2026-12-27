@@ -1,0 +1,12 @@
+{
+  "name": "MFD display",
+  "behavior": "mfd",
+  "bounds": {"center": [0, 0.005, 0], "radius": 0.14},
+  "cells": [4, 3],
+  "mount": [0, 0, 0],
+  "window": "",
+  "part": "all",
+  "fps": 15,
+  "marks": [],
+  "label": ""
+}

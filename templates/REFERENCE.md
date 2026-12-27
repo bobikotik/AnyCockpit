@@ -246,6 +246,41 @@ Pressed with a finger or the ray. Takes 2 × 1 cells of a panel; its slot is the
 
 Every key is already bound to the same key, no `bindings` are needed.
 
+## `mfd_panel` — MFD display
+
+Shows a window of the desktop; its keys are pressed with a finger or the ray. Takes 4 × 3 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.14 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `btn_1` | button | Key 1 |
+| `btn_2` | button | Key 2 |
+| `btn_3` | button | Key 3 |
+| `btn_4` | button | Key 4 |
+| `btn_5` | button | Key 5 |
+| `btn_6` | button | Key 6 |
+| `btn_7` | button | Key 7 |
+| `btn_8` | button | Key 8 |
+| `btn_9` | button | Key 9 |
+| `btn_10` | button | Key 10 |
+| `btn_11` | button | Key 11 |
+| `btn_12` | button | Key 12 |
+| `btn_13` | button | Key 13 |
+| `btn_14` | button | Key 14 |
+| `btn_15` | button | Key 15 |
+| `btn_16` | button | Key 16 |
+| `btn_17` | button | Key 17 |
+| `btn_18` | button | Key 18 |
+| `btn_19` | button | Key 19 |
+| `btn_20` | button | Key 20 |
+
+Settings in `params`:
+
+- `part` — Part of the window: `"all"` (all), `"left"` (left half), `"right"` (right half); normally `"all"`
+- `fps` — Pictures a second: `5` (5), `15` (15), `30` (30); normally `15`
+- `label` — short and in capitals: `"GEAR"`
+- `marks` — names of the keys, clockwise from the far left corner, five to a side; `""` for none: `["NAV", "MAP", "", "TGT"]`
+- `window` — what is shown in the middle, as for `window_panel`; `""`: only `label` and the names
+
 ## `mode_lever` — Mode lever
 
 Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.22 m.

@@ -25,7 +25,7 @@ Setting ministick_setting() { return {"ministick", "Thumbstick", 0, 0, 0, {{"axi
 const std::vector<Behavior>& behaviors() {
     // Register new behaviours here.
     static const std::vector<Behavior> all{stick_behavior(), lever_behavior(), twin_lever_behavior(), collective_behavior(), mode_lever_behavior(), yoke_behavior(), wheel_behavior(), shifter_behavior(), handbrake_behavior(), handlebar_behavior(),
-                                           button_behavior(), switch_behavior(), gear_lever_behavior(), pull_behavior(), rotary_behavior(), slider_behavior(), grid_behavior(), keyboard_behavior(), window_behavior()};
+                                           button_behavior(), switch_behavior(), gear_lever_behavior(), pull_behavior(), rotary_behavior(), slider_behavior(), grid_behavior(), keyboard_behavior(), mfd_behavior(), window_behavior()};
     return all;
 }
 

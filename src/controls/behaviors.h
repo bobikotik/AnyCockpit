@@ -27,6 +27,7 @@ Behavior slider_behavior();
 Behavior keyboard_behavior();
 Behavior grid_behavior();
 Behavior window_behavior();
+Behavior mfd_behavior();  // a window with keys around it
 
 template <typename T> std::unique_ptr<IControl> make(const nlohmann::json& params) { return std::make_unique<T>(params); }
 Setting ministick_setting();  // for everything with HeldButtons

@@ -80,6 +80,7 @@ const std::vector<ChannelInfo> kChannels{
     {"next", "Click clockwise"},
     {"previous", "Click back"},
     {"press", "Press"},
+    {"btn_", "Key {}"},
     {"pos_", "Mark {}"},
     {"press_", "Press at mark {}"},
     {"enter_", "Arrival at mark {}"},

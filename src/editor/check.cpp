@@ -237,7 +237,7 @@ std::string describe(const std::map<std::string, ControlType>& types) {
         const auto control = make_control(type.behavior, type.params);
         s << "\n## `" << id << "` — " << type.name << "\n\n";
         const float radius = control->radius() > 0 ? control->radius() : type.radius;
-        s << (control->grip().radius > 0 ? "Held by the hand." : is_grid(type) ? "Carries other controls, in cells or anywhere on it, and other panels are joined to its edges." : control->screen() ? "Shows a window of the desktop, only to look at." : "Pressed with a finger or the ray.")
+        s << (control->grip().radius > 0 ? "Held by the hand." : is_grid(type) ? "Carries other controls, in cells or anywhere on it, and other panels are joined to its edges." : control->screen() ? control->pads().empty() ? "Shows a window of the desktop, only to look at." : "Shows a window of the desktop; its keys are pressed with a finger or the ray." : "Pressed with a finger or the ray.")
           << (control->grip().radius > 0 && !control->pads().empty() ? " Pressed with the trigger of that hand, a finger or the ray." : "") << (control->pinch().radius > 0 ? " Its lever can be taken with the trigger and moved." : "") << (is_grid(type) || !b.on_panels ? "" : type.cells.columns * type.cells.rows == 1 ? " Fits a cell of a panel."
                  : " Takes " + std::to_string(type.cells.columns) + " × " + std::to_string(type.cells.rows) + " cells of a panel; its slot is the far left one.") << " Lies within a sphere with a radius of " << trimmed(radius) << " m.\n";
         if (!control->default_bindings("").empty()) {
