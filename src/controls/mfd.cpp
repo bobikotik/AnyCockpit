@@ -1,6 +1,6 @@
 // A display with five keys on each side, as in the cockpit of a fighter: btn_1..btn_20, clockwise from the far left corner.
 // The names of the keys stand on the display beside them, as the pages of a real one do. In the middle there is a window of the
-// desktop, or a half of it; without one the name of the display. A side without names leaves its room to the picture.
+// desktop, or a half of it; without one the name of the display, or nothing at all, so that a display of the game is seen there. A side without names leaves its room to the picture.
 #include "controls/behaviors.h"
 
 #include <algorithm>
@@ -27,6 +27,9 @@ public:
         names_.resize(kKeys);
         const std::string part = p.value("part", "all");
         if (part != "all" && part != "left" && part != "right") throw std::runtime_error("mfd: part must be \"all\", \"left\" or \"right\"");
+        const std::string middle = p.value("middle", "dark");
+        if (middle != "dark" && middle != "open") throw std::runtime_error("mfd: middle must be \"dark\" or \"open\"");
+        open_ = middle == "open" && p.value("window", "").empty();
         screen_ = {p.value("window", ""), p.value("fps", 15.0f), {}, 0, 0, part == "left" ? Screen::Part::Left : part == "right" ? Screen::Part::Right : Screen::Part::All};
         if (!(screen_.fps >= 1 && screen_.fps <= 60)) throw std::runtime_error("fps must be 1..60");
         const auto room = [&](int side, float wide) {
@@ -48,8 +51,10 @@ public:
     std::optional<Screen> screen() const override { return screen_; }
     void decorate(Decoration& d) const override {
         const Vec3 body{0.055f, 0.06f, 0.07f}, dark{0.01f, 0.012f, 0.014f};
-        d.blocks.push_back({{0, kGlass / 2, 0}, {kScreenX + 0.002f, kGlass / 2, kScreenZ + 0.002f}, dark});
-        d.blocks.push_back({{0, 0.0015f, 0}, {kHalfX - 0.004f, 0.0015f, kHalfZ - 0.004f}, dark});  // closes the corners
+        if (!open_) {
+            d.blocks.push_back({{0, kGlass / 2, 0}, {kScreenX + 0.002f, kGlass / 2, kScreenZ + 0.002f}, dark});
+            d.blocks.push_back({{0, 0.0015f, 0}, {kHalfX - 0.004f, 0.0015f, kHalfZ - 0.004f}, dark});  // closes the corners
+        }
         // The frame, of four bars.
         const float x = (kHalfX + kScreenX) / 2, z = (kHalfZ + kScreenZ) / 2, wide = (kHalfX - kScreenX) / 2, deep = (kHalfZ - kScreenZ) / 2;
         for (const float side : {-1.0f, 1.0f}) {
@@ -69,7 +74,7 @@ public:
             if (down_[n]) d.blocks.push_back({name - Vec3{0, 0.0004f, 0}, {fit / 2, 0.0003f, kLetter * 0.75f}, dark, -1, true});
             d.labels.push_back({names_[n], name, kLetter, fit, down_[n] > 0});
         }
-        if (!title_.empty()) d.labels.push_back({title_, {screen_.center.x, kGlass + 0.0002f, screen_.center.z}, 0.016f, screen_.half_x * 1.7f});
+        if (!title_.empty() && !open_) d.labels.push_back({title_, {screen_.center.x, kGlass + 0.0002f, screen_.center.z}, 0.016f, screen_.half_x * 1.7f});
     }
 
 private:
@@ -86,6 +91,7 @@ private:
 
     std::vector<std::string> names_;
     std::string title_;
+    bool open_ = false;  // nothing in the middle
     Screen screen_;
     std::vector<Pad> pads_;
     std::array<int, kKeys> down_{};  // by how many hands
@@ -95,7 +101,8 @@ private:
 
 Behavior mfd_behavior() {
     return {.name = "mfd", .make = make<Mfd>, .place = with_angles({-0.2f, -0.3f, -0.5f}, {10, 50, 0}), .label = "MFD",
-            .settings = {{"part", "Part of the window", 0, 0, 0, {{"all", "all"}, {"left half", "left"}, {"right half", "right"}}},
+            .settings = {{"middle", "Without a window", 0, 0, 0, {{"dark", "dark"}, {"see-through", "open"}}},
+                         {"part", "Part of the window", 0, 0, 0, {{"all", "all"}, {"left half", "left"}, {"right half", "right"}}},
                          {"fps", "Pictures a second", 0, 0, 0, {{"5", 5}, {"15", 15}, {"30", 30}}}},
             .more = {"marks", "window"},
             .marks = [](const nlohmann::json&) { return kKeys; },

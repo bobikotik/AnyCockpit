@@ -68,3 +68,16 @@ TEST_CASE("mfd: names take their room from the picture, only on their side") {
     CHECK(mfd({{"part", "left"}})->screen()->part == Screen::Part::Left);
     CHECK_THROWS(mfd({{"part", "top"}}));
 }
+
+TEST_CASE("mfd: an open one has nothing in the middle, unless it shows a window") {
+    const auto over_middle = [](const nlohmann::json& changes) {
+        Decoration d;
+        mfd(changes)->decorate(d);
+        return std::count_if(d.blocks.begin(), d.blocks.end(), [](const Block& b) { return std::fabs(b.center.x) < b.half.x && std::fabs(b.center.z) < b.half.z; }) + std::count_if(d.labels.begin(), d.labels.end(), [](const Label& l) { return l.text == "NAV"; });
+    };
+    CHECK(over_middle({{"label", "NAV"}}) == 3);
+    CHECK(over_middle({{"label", "NAV"}, {"middle", "open"}}) == 0);
+    CHECK(over_middle({{"label", "NAV"}, {"middle", "open"}, {"window", "a.exe"}}) == 3);
+    CHECK_THROWS(mfd({{"middle", "glass"}}));
+}
+

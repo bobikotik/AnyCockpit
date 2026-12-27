@@ -269,6 +269,7 @@ What is on the screen is up to you:
 - **Names of the keys**: "Rename", then "→" from key to key. They stand on the screen beside the keys, as on a page of a real MFD, and light up when pressed. The name of the display itself is large in the middle. This works with every game: a page for targets, one for systems, one for the radio.
 - **A window**: "Window" on the page of the display, any program or a whole screen, as with the [desktop window](#a-window-of-the-desktop): a map in the browser, a chat, telemetry. The names stay beside it; a side without names leaves its room to the picture.
 - **The game's own displays**, if it can put them on a second monitor. Choose that screen; for two displays side by side on it, set "Properties" → "Part of the window" to the left half on one MFD and to the right half on the other.
+- **Nothing, over a display of the game**: "Properties" → "Without a window" → "see-through". Only the frame with its keys is left, and in the middle you see the game. Turn off "Snap to 5 mm, 5°", put the frame round the display in the cockpit of the game and stretch it with both hands until it fits. If the frame is in the way, raise its "Transparency". On a panel the panel would show in the middle, so leave this one free.
 
 AnyCockpit does not read data from games, so it cannot draw a radar or fuel by itself. "Window" → "No window" takes the picture away again.
 

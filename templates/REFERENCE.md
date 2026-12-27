@@ -275,6 +275,7 @@ Shows a window of the desktop; its keys are pressed with a finger or the ray. Ta
 
 Settings in `params`:
 
+- `middle` — Without a window: `"dark"` (dark), `"open"` (see-through); normally `"dark"`
 - `part` — Part of the window: `"all"` (all), `"left"` (left half), `"right"` (right half); normally `"all"`
 - `fps` — Pictures a second: `5` (5), `15` (15), `30` (30); normally `15`
 - `label` — short and in capitals: `"GEAR"`
