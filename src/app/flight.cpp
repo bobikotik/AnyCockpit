@@ -134,6 +134,7 @@ void Flight::dress() {
     view_.watch = options_.watch.empty() ? profile.watch : parse_wrist(options_.watch);
     view_.backlight = profile.backlight;
     view_.reveal = profile.reveal;
+    view_.glove_opacity = profile.glove_opacity, view_.glove_opacity_held = profile.glove_opacity_held;
 }
 
 void Flight::feel(const PilotOutput& out) {

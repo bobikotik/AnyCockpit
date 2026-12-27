@@ -168,9 +168,9 @@ Edge parse_edge(const std::string& s) {
     throw std::runtime_error("edge must be \"far\", \"left\", \"right\" or \"near\"");
 }
 
-float parse_opacity(const json& j, float otherwise) {
-    const float v = j.value("opacity", otherwise);
-    if (!(v >= 0 && v <= 1)) throw std::runtime_error("opacity must be 0..1");
+float parse_opacity(const json& j, float otherwise, const char* key = "opacity") {
+    const float v = j.value(key, otherwise);
+    if (!(v >= 0 && v <= 1)) throw std::runtime_error(std::string(key) + " must be 0..1");
     return v;
 }
 }  // namespace
@@ -199,6 +199,8 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
     if (!j.contains("style")) p.cover.style = Style::Hologram;
     p.gloves = j.value("gloves", p.gloves);
     p.glove_paint = parse_paint(j, "glove_colors");
+    if (j.contains("glove_opacity")) p.glove_opacity = parse_opacity(j, 1, "glove_opacity");
+    if (j.contains("glove_opacity_held")) p.glove_opacity_held = parse_opacity(j, 1, "glove_opacity_held");
     p.watch = parse_wrist(j.value("watch", "off"));
     if (j.contains("color")) p.color = vec3(j["color"]);
     const auto [low, high] = std::minmax({p.color.x, p.color.y, p.color.z});
@@ -263,6 +265,8 @@ std::string to_text(const Profile& p) {
     s += std::string("  \"style\": ") + (p.cover.style == Style::Metal ? "\"metal\"" : "\"hologram\"") + ",  // hologram or metal\n";
     s += "  \"material\": " + json(p.cover.material).dump() + ",  // of the controls in metal: a file of assets/materials\n" + paint("material_colors", p.cover.paint);
     s += "  \"gloves\": " + json(p.gloves).dump() + ",  // the hands: a file of assets/gloves, or plain: like the controls\n" + paint("glove_colors", p.glove_paint);
+    if (p.glove_opacity) s += "  \"glove_opacity\": " + number(*p.glove_opacity).dump() + ",  // of a free hand: 0 invisible .. 1\n";
+    if (p.glove_opacity_held) s += "  \"glove_opacity_held\": " + number(*p.glove_opacity_held).dump() + ",  // of a hand on a handle\n";
     s += std::string("  \"watch\": ") + (p.watch == Wrist::Left ? "\"left\"" : p.watch == Wrist::Right ? "\"right\"" : "\"off\"") + ",  // on the wrist: off, left or right\n";
     s += "  \"color\": " + list({p.color.x, p.color.y, p.color.z}, 1e2) + ",  // of the light: red, green, blue, 0 .. 1\n";
     s += "  \"backlight\": " + number(p.backlight).dump() + ",  // of the controls in metal: 0 by day .. 1 at night\n";

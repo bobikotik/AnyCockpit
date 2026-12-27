@@ -58,6 +58,7 @@ void Editor::profiles_page() {
             empty.cover = profile_.cover;
             empty.gloves = profile_.gloves;
             empty.glove_paint = profile_.glove_paint;
+            empty.glove_opacity = profile_.glove_opacity, empty.glove_opacity_held = profile_.glove_opacity_held;
             empty.watch = profile_.watch;
             empty.color = profile_.color;
             empty.backlight = profile_.backlight;

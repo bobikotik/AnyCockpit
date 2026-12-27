@@ -82,6 +82,7 @@ struct Profile {
     Cover cover;  // of the menu and of all controls without one of their own
     std::string gloves = "neutral";  // id of a Glove
     Paint glove_paint;
+    std::optional<float> glove_opacity, glove_opacity_held;  // of a free hand and of one on a handle; else as it suits the style
     Wrist watch = Wrist::None;
     Vec3 color{1.0f, 0.36f, 0.05f};  // of the light: linear RGB, 0..1
     float backlight = 0;  // only in metal: 0 by day .. 1 dark controls whose letters and marks shine

@@ -541,6 +541,29 @@ TEST_CASE("a window and a panel are stretched with two hands, and the profile ke
     CHECK(r.cockpit->instances()[n].control->screen()->half_x == Approx(0.4f));
 }
 
+TEST_CASE("gloves have a transparency of their own, free and on a handle") {
+    Rig r;
+    r.editor->offer(load_gloves(kRoot / "assets/gloves"), materials());
+    r.tap("Look");
+    r.tap("Gloves: Neutral");
+    CHECK(r.shows("auto"));
+    r.tap("+");  // of the free hand
+    r.tap("+");
+    CHECK(r.shows("20%"));
+    REQUIRE(r.editor->profile().glove_opacity);
+    CHECK(*r.editor->profile().glove_opacity == Approx(0.8f));
+    CHECK_FALSE(r.editor->profile().glove_opacity_held);
+    r.editor->adjust([](Profile& p) { p.glove_opacity_held = 0.0f; });
+    r.step();
+    const Profile again = parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true));
+    CHECK((again.glove_opacity == r.editor->profile().glove_opacity && again.glove_opacity_held == 0.0f));
+    r.tap("Auto");
+    CHECK_FALSE(r.editor->profile().glove_opacity);
+    auto j = nlohmann::json::parse(to_text(again), nullptr, true, true);
+    j["glove_opacity_held"] = 2;
+    CHECK_THROWS(parse_profile(j));
+}
+
 TEST_CASE("a new profile looks like the one before it") {
     Rig r;
     r.editor->adjust([](Profile& p) { p.cover.style = Style::Metal, p.cover.material = "carbon", p.gloves = "tactical", p.watch = Wrist::Left; });

@@ -230,10 +230,22 @@ void Editor::gloves_page() {
         plain = plain || (worn && g.zones.empty());
         entries.push_back({tr(g.name), [this, id = g.id] { change([&](Profile& p) { p.use_gloves(id); }); }, worn});
     }
-    add_list(menu_, entries, 1, 2, 5);
-    if (plain) return menu_.text(7, 0, 12, tr("These have the colours of the controls"));
-    menu_.button(7, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Glove); }, profile_.glove_paint.main.has_value());
-    menu_.button(7, 6, 12, tr("Second colour"), [this] { open_colors(Tint::GloveSecond); }, profile_.glove_paint.second.has_value());
+    add_list(menu_, entries, 2, 2, 4);
+    const auto fade = [this](int row, const std::string& name, std::optional<float> Profile::* what, float otherwise) {
+        const std::optional<float> now = profile_.*what;
+        const auto by = [&](float more) {
+            const float to = std::clamp(std::round((now.value_or(otherwise) - more) * 10) / 10, 0.0f, 1.0f);
+            return [this, what, to] { change([&](Profile& p) { p.*what = to; }); };
+        };
+        constexpr float kStepper = 8.6f;
+        add_stepper(menu_, row, name, now ? number(std::round((1 - *now) * 100)) + "%" : tr("auto"), by(-0.1f), by(0.1f), kStepper);
+        menu_.button(row, kStepper, 12, tr("Auto"), [this, what] { change([&](Profile& p) { (p.*what).reset(); }); }, !now);
+    };
+    fade(7, tr("Transparency"), &Profile::glove_opacity, 1);
+    fade(8, tr("On a handle"), &Profile::glove_opacity_held, profile_.cover.style == Style::Hologram ? 0.6f : 1.0f);
+    if (plain) return menu_.text(6, 0, 12, tr("These have the colours of the controls"));
+    menu_.button(6, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Glove); }, profile_.glove_paint.main.has_value());
+    menu_.button(6, 6, 12, tr("Second colour"), [this] { open_colors(Tint::GloveSecond); }, profile_.glove_paint.second.has_value());
 }
 
 }  // namespace anycockpit

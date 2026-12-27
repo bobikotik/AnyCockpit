@@ -331,6 +331,8 @@ A material of your own is one file, without building anything: copy `assets\mate
 
 They have a main and a second colour as well (`glove_colors`): the fabric, and what stands out on it.
 
+"Transparency" on the page "Gloves" is that of a free hand, "On a handle" that of a hand which holds a control, each from 0 to 100 %. "Auto" is as it was made: a hand is solid, only on a holographic handle the buttons show through it. At 100 % there is no hand, but the finger, the ray and the grip work as before. In the profile `glove_opacity` and `glove_opacity_held`, from 0 (invisible) to 1.
+
 A glove of your own is one file, without building anything: copy `assets\gloves\neutral.json` and change it. The name of the file is the value of `gloves`. Every zone of the hand has a `color`, a `finish` (`fabric`, `leather`, `hard`, `light`) and may stand out as a plate (`raise_mm`); `dye` says which of the two colours it takes (`main`, `second`, `none`); the zones are listed in the file, and those you leave out are not there. The shape of the hand comes from SteamVR.
 
 On the tab "Look" you can put a watch on the left or the right wrist (`watch` in the profile: `off`, `left`, `right`). It shows the time and, below, how long the cockpit has been running, in hours and minutes: `+1:25`. Turn the back of the hand to you to read it.

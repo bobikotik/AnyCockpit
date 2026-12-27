@@ -123,14 +123,19 @@ void CockpitView::wear(const std::string& name, const Paint& paint) {
     }
 }
 
-void CockpitView::add_hand(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand, float alpha) {
+void CockpitView::add_hand(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand, float alpha, std::optional<float> wanted) {
+    if (wanted && *wanted < kInvisible) return;
     Color color = kHandColor;
     const Style style = coverings_.front().cover.style;
     if (painted_) color.a = alpha < 0.5f && style == Style::Hologram ? 0.6f : 1;
     else if (style == Style::Hologram) color.a = alpha;
-    if (hands_[which].now) items.push_back({device, {1, 1, 1}, color, hands_[which].now->id, 0.3f, false, alpha < 0.5f});
+    if (wanted) color.a = *wanted;
+    if (hands_[which].now) items.push_back({device, {1, 1, 1}, color, hands_[which].now->id, 0.3f, false, wanted ? *wanted < 1 : alpha < 0.5f});
     else items.push_back({device * translation({0, 0, 0.09f}), {0.02f, 0.02f, 0.05f}, {0.6f, 0.6f, 0.6f}});
+    const size_t from = items.size();
     add_watch(items, which, device, hand);
+    if (wanted)
+        for (size_t k = from; k < items.size(); ++k) items[k].opacity = *wanted * Item::kReadable, items[k].veil = *wanted < 1;
 }
 
 void CockpitView::add_watch(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand) {
@@ -312,7 +317,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             const HandInput& h = vr.hand(hand);
             panel.live = true;
             add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device,
-                     h, i.control->seats_hand() && made.cover.style == Style::Hologram ? 0.4f : 0.8f);  // the light of a hologram shows through the fingers
+                     h, i.control->seats_hand() && made.cover.style == Style::Hologram ? 0.4f : 0.8f, glove_opacity_held);  // the light of a hologram shows through the fingers
         }
         styled(panel.items, hands, coverings_.front());
         for (Item& item : panel.items) item.night = backlight;
@@ -350,7 +355,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
         panel.radius = kHandRadius;
         panel.hand = model.pinching > 0 ? -1 : n;  // it stays with the lever
         panel.live = true;
-        add_hand(panel.items, n, device, h);
+        add_hand(panel.items, n, device, h, 0.8f, glove_opacity);
         if (const auto& p = cockpit.pointer(n); p.instance >= 0 && p.ray) {  // the beginning of the ray, out of the finger
             const float half = std::min(length(p.at - h.aim.p) - kRayGap, kRayShown) / 2;
             if (half > 0) panel.items.push_back({h.aim * translation({0, 0, -kRayGap - half}), {0.0006f, 0.0006f, half}, {0.2f, 0.8f, 1.0f, 1}, block_, 1.0f});

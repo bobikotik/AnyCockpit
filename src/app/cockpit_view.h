@@ -26,6 +26,7 @@ public:
                 const std::vector<Material>& materials);
 
     float backlight = 0;  // Profile::backlight
+    std::optional<float> glove_opacity, glove_opacity_held;  // see Profile
     bool reveal = true;  // faded controls show up near a free hand
     Wrist watch = Wrist::None;
     Screens* screens = nullptr;
@@ -65,7 +66,7 @@ private:
         Vec3 shift;          // that brings them to it, world space
     };
     void pinch(int which, const Cockpit& cockpit, const HandInput& hand, float blend);
-    void add_hand(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand, float alpha = 0.8f);
+    void add_hand(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand, float alpha = 0.8f, std::optional<float> wanted = std::nullopt);
     void add_watch(std::vector<Item>& items, int which, const Pose& device, const HandInput& hand);
 
     float wanted_opacity(const Cockpit& cockpit, int instance, const IVrBackend& vr) const;
