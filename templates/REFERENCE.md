@@ -364,6 +364,23 @@ Pressed with a finger or the ray. Takes 2 × 2 cells of a panel; its slot is the
 
 Every key is already bound to the same key, no `bindings` are needed.
 
+## `pull_handle` — Pull handle
+
+Held by the hand. Takes 2 × 1 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.095 m.
+
+| Channel | Kind | What it is |
+|---|---|---|
+| `on` | button | Pulled |
+
+Settings in `params`:
+
+- `stays` — Let go: `false` (goes back), `true` (stays out); normally `false`
+- `signal` — Signal: `"held"` (while out), `"once"` (once), `"three"` (three times); normally `"held"`
+- `color` — Colour: `[0.6,0.04,0.02]` (red), `[0.75,0.35,0.02]` (yellow), `[0.03,0.55,0.1]` (green), `[0.03,0.2,0.7]` (blue)
+- `label` — short and in capitals: `"GEAR"`
+
+It counts from 85 % of its way of 7 cm. `"signal": "three"` presses three times in a row, for games that eject only then.
+
 ## `selector_dial` — Rotary switch
 
 Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Takes 2 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.09 m.

@@ -704,6 +704,17 @@ def gear_lever():
     write("gear_lever", {"base": base, "bat": lever})
 
 
+def pull_handle():
+    """A loop for the whole hand, striped so that nobody takes it by accident."""
+    y, z, wide = .036, -.003, .034
+    base = [(slab(.0045, .006, .046, .0275, 0, .008, cut=.3), BODY), (slab(.0062, .0080, .0385, .0095, 0, z, cut=.6), METAL), (slab(.0062, .0086, .0355, .0065, 0, z, cut=.6), RUBBER)]
+    bar = [(loft([(-wide, .0070, .0070, -y, z), (wide, .0070, .0070, -y, z)], axis="x", cut=.5), RED)]
+    bands = []
+    for x in (-.024, -.008, .008, .024):
+        bands.append((loft([(x - .004, .0073, .0073, -y, z), (x + .004, .0073, .0073, -y, z)], axis="x", cut=.5), RUBBER))
+    write("pull_handle", {"base": base, "handle": bar, "handle_bands": bands})
+
+
 def knob_of(radius, bottom, top):
     """A fluted knob with a line that shows where it points."""
     parts = [(loft([(bottom, radius * 1.18, radius * 1.18, 0, 0), (bottom + .003, radius * 1.1, radius * 1.1, 0, 0)]), METAL),
@@ -751,7 +762,7 @@ def grid():
         write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
-MAKERS = [stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, gear_lever, knob_round, selector, slider, keyboard, grid]
+MAKERS = [stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, gear_lever, pull_handle, knob_round, selector, slider, keyboard, grid]
 for make in MAKERS:  # or only those named on the command line
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
         make()

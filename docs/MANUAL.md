@@ -246,6 +246,14 @@ Not tried in a headset yet. "Add a control" → "Landing gear lever": a lever wi
 
 It is a toggle switch as far as the game goes: `up` and `down` are on while it stands there, `flip` is a short press at every move, for a game with one key for the gear. "Properties" → "Signal of a position" makes `up` and `down` short presses too. With 3 positions it does for flaps.
 
+### Pull handle
+
+Not tried in a headset yet. "Add a control" → "Pull handle": for ejecting, dropping the canopy, a fire handle. Take it with the grip and pull it out of the panel. Only a pull almost to the end counts, about 6 cm, so touching it does nothing. "Properties":
+
+- **Let go**: "goes back" into the panel; "stays out" until you push it in.
+- **Signal**: "while out" is a button that is down all that time; "once" is a short press; "three times" is three in a row, for games such as DCS that eject only then.
+- **Colour** of the stripes.
+
 ### Slider
 
 "Add a control" → "Slider": a small axis for a panel, for trim, flaps, volume or zoom. Far from you is more, and it stays where you leave it. Touch it with a finger or the ray and it goes there; or bring a finger to the cap and pull the trigger, then it follows the hand from where it stands. The light beside the slot shows how far it is.
