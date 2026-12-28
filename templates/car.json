@@ -7,7 +7,22 @@
   "controls": [
     {"id": "wheel", "type": "wheel_basic", "position": [0, -0.35, -0.45], "rotation": [0, 0, 0]},
     {"id": "shifter", "type": "shifter_basic", "position": [0.3, -0.55, -0.4], "rotation": [0, 0, 0]},
-    {"id": "handbrake", "type": "handbrake_basic", "position": [0.3, -0.6, -0.14], "rotation": [0, 0, 0], "params": {"lock": true}}
+    {"id": "handbrake", "type": "handbrake_basic", "position": [0.3, -0.6, -0.14], "rotation": [0, 0, 0], "params": {"lock": true}},
+    {"id": "left", "type": "grid_panel", "position": [-0.4, -0.33, -0.52], "rotation": [32, 55, 0], "params": {"columns": 3, "rows": 2, "label": "LIGHTS"}},
+    {"id": "turn", "type": "toggle", "position": [-0.4, -0.33, -0.52], "rotation": [32, 55, 0], "panel": "left", "slot": [0, 0], "params": {"label": "TURN", "positions": 3}},
+    {"id": "light", "type": "toggle", "position": [-0.4, -0.33, -0.52], "rotation": [32, 55, 0], "panel": "left", "slot": [1, 0], "params": {"label": "LIGHT", "positions": 3}},
+    {"id": "wiper", "type": "toggle", "position": [-0.4, -0.33, -0.52], "rotation": [32, 55, 0], "panel": "left", "slot": [2, 0], "params": {"label": "WIPER", "positions": 3}},
+    {"id": "horn", "type": "button_round", "position": [-0.4, -0.33, -0.52], "rotation": [32, 55, 0], "panel": "left", "slot": [0, 1], "params": {"label": "HORN", "color": [0.75, 0.35, 0.02]}},
+    {"id": "high", "type": "button_round", "position": [-0.4, -0.33, -0.52], "rotation": [32, 55, 0], "panel": "left", "slot": [1, 1], "params": {"label": "HIGH", "color": [0.03, 0.2, 0.7]}},
+    {"id": "hazard", "type": "button_round", "position": [-0.4, -0.33, -0.52], "rotation": [32, 55, 0], "panel": "left", "slot": [2, 1], "params": {"label": "HAZARD", "latching": true}},
+    {"id": "right", "type": "grid_panel", "position": [0.4, -0.33, -0.6], "rotation": [-28, 55, 0], "params": {"columns": 4, "rows": 2, "label": "DASH"}},
+    {"id": "ignition", "type": "toggle", "position": [0.4, -0.33, -0.6], "rotation": [-28, 55, 0], "panel": "right", "slot": [0, 0], "params": {"label": "IGN"}},
+    {"id": "start", "type": "button_round", "position": [0.4, -0.33, -0.6], "rotation": [-28, 55, 0], "panel": "right", "slot": [1, 0], "params": {"label": "START", "color": [0.03, 0.55, 0.1]}},
+    {"id": "cruise", "type": "knob_round", "position": [0.4, -0.33, -0.6], "rotation": [-28, 55, 0], "panel": "right", "slot": [2, 0], "params": {"label": "CRUISE"}},
+    {"id": "camera", "type": "button_round", "position": [0.4, -0.33, -0.6], "rotation": [-28, 55, 0], "panel": "right", "slot": [3, 0], "params": {"label": "CAM", "color": [0.03, 0.2, 0.7]}},
+    {"id": "media", "type": "media_basic", "position": [0.4, -0.33, -0.6], "rotation": [-28, 55, 0], "panel": "right", "slot": [0, 1]},
+    {"id": "map", "type": "button_round", "position": [0.4, -0.33, -0.6], "rotation": [-28, 55, 0], "panel": "right", "slot": [2, 1], "params": {"label": "MAP", "color": [0.03, 0.2, 0.7]}},
+    {"id": "reset", "type": "button_round", "position": [0.4, -0.33, -0.6], "rotation": [-28, 55, 0], "panel": "right", "slot": [3, 1], "params": {"label": "RESET", "color": [0.75, 0.35, 0.02]}}
   ],
   "bindings": [
     {"channel": "wheel.steer", "target": "vjoy:1:axis:X"},
@@ -50,6 +65,22 @@
     {"channel": "handbrake.value", "target": "vjoy:1:axis:SL0"},
     {"channel": "handbrake.on", "target": "vjoy:1:button:35"},
     {"channel": "handbrake.upper", "target": "vjoy:1:button:36"},
-    {"channel": "handbrake.click", "target": "vjoy:1:button:37"}
+    {"channel": "handbrake.click", "target": "vjoy:1:button:37"},
+    {"channel": "turn.up", "target": "vjoy:1:button:38"},
+    {"channel": "turn.down", "target": "vjoy:1:button:39"},
+    {"channel": "light.up", "target": "vjoy:1:button:40"},
+    {"channel": "light.down", "target": "vjoy:1:button:41"},
+    {"channel": "wiper.up", "target": "vjoy:1:button:42"},
+    {"channel": "wiper.down", "target": "vjoy:1:button:43"},
+    {"channel": "horn.press", "target": "vjoy:1:button:44"},
+    {"channel": "high.press", "target": "vjoy:1:button:45"},
+    {"channel": "hazard.press", "target": "vjoy:1:button:46"},
+    {"channel": "ignition.up", "target": "vjoy:1:button:47"},
+    {"channel": "start.press", "target": "vjoy:1:button:48"},
+    {"channel": "cruise.next", "target": "vjoy:1:button:49"},
+    {"channel": "cruise.previous", "target": "vjoy:1:button:50"},
+    {"channel": "camera.press", "target": "vjoy:1:button:51"},
+    {"channel": "map.press", "target": "vjoy:1:button:52"},
+    {"channel": "reset.press", "target": "vjoy:1:button:53"}
   ]
 }
