@@ -321,7 +321,7 @@ It is only to look at: a hand or the ray does nothing to it, so the game never l
 
 They do nothing for the game and take no buttons of it: they are for the mood.
 
-- **Mug of coffee** and **can of drink** stand in a holder. Take one with the grip and move it as you like; let go, and it flies back to its holder. The coffee stays level when you tilt the mug.
+- **Mug of coffee** and **can of drink** stand in a holder. Take one with the grip and move it as you like, the fingers close round it; let go, and it flies back to its holder. The coffee stays level when you tilt the mug.
 - **Christmas tree** and **mistletoe** sway when you steer, with a joystick, a yoke, a wheel or a handlebar: outwards in a turn, towards you when the nose goes up. They can be flicked with a finger. "Swing" and the lights of the tree are under "Properties".
 
 All of them stand on panels too, in the cells or anywhere on a table.
@@ -362,9 +362,9 @@ Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 
 
 ### Profiles and games
 
-Your profiles are in the folder `profiles`. At the first start it is filled with the ready ones from `templates`; later only new ones are added. To get an original profile back, copy its `.json` from `templates` to `profiles`.
+Your profiles are in the folder `profiles`. At the first start it is filled with the ready ones from `templates`; later only new ones are added. A new player starts with `festive`, after that the profile used last is opened. To get an original profile back, copy its `.json` from `templates` to `profiles`.
 
-Ready sets: `hotas` (joystick and throttle), `table` (the same on a table with angled consoles), `hosas` (two joysticks: the right one is the first vJoy device, the left one the second), `xbox` (gamepad: the middle of the throttle is neutral, forward is the right trigger, back the left one), `helicopter` (collective and cyclic), `yoke` (yoke, throttle, flaps, trim), `car` and `car-xbox` (steering wheel, gear shifter, handbrake, for driving simulators and for games with a gamepad), `race` (racing wheel, sequential shifter, switches for the setup of the car), `moto` (handlebar), `sw-xw` (floor joystick, throttle, S-foils, shields and power), `sw-tf` (yoke with the yaw on its triggers and the fire under the thumbs, a throttle for two engines), `festive` (joystick and throttle in red, green and gold, with [trinkets](#trinkets), for the New Year and Christmas). The last five, and the panels of `hotas`, `hosas` and `car`, have not been tried in a headset yet. On the tab "Profile" you can also start with an empty one.
+Ready sets: `hotas` (joystick and throttle), `table` (the same on a table with angled consoles), `hosas` (two joysticks: the right one is the first vJoy device, the left one the second), `xbox` (gamepad: the middle of the throttle is neutral, forward is the right trigger, back the left one), `helicopter` (collective and cyclic), `yoke` (yoke, throttle, flaps, trim), `car` and `car-xbox` (steering wheel, gear shifter, handbrake, for driving simulators and for games with a gamepad), `race` (racing wheel, sequential shifter, switches for the setup of the car), `moto` (handlebar), `sw-xw` (floor joystick, throttle, S-foils, shields and power), `sw-tf` (yoke with the yaw on its triggers and the fire under the thumbs, a throttle for two engines), `festive` (joystick and throttle in red, green and gold, with [trinkets](#trinkets), for the New Year and Christmas). `race`, `moto`, `sw-xw`, `sw-tf`, and the panels of `hotas`, `hosas` and `car`, have not been tried in a headset yet. On the tab "Profile" you can also start with an empty one.
 
 The list on the tab "Profile" opens another one. If the present one has unsaved changes, the menu asks whether to save them.
 

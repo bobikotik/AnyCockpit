@@ -23,6 +23,12 @@ Tested on a Quest 3 through Virtual Desktop and SteamVR. There are bindings for 
 
 > **Made with AI.** The code, models, profiles and documentation of AnyCockpit were written by the AI Claude (Anthropic) in Claude Code, on tasks from and under the direction of the author, who tested the program in the headset and in games.
 
+## Happy New Year!
+
+A fresh AnyCockpit now opens with the profile `festive`: a joystick and a throttle in red, green and gold, Santa's gloves, Christmas trees that sway as you steer, and a mug of coffee. For an ordinary day choose `hotas` in the window.
+
+![The festive profile](docs/festive.png)
+
 ## Installation
 
 | You need | What for | Without it |
@@ -46,14 +52,14 @@ Unpack a new version over the old one: your profiles and settings stay. New read
 ## First flight
 
 1. Start SteamVR, `AnyCockpit.exe` and the game, in any order. The game must run through SteamVR: AnyCockpit cannot be seen in games started through VDXR.
-2. Choose a profile in the window. Some games have a ready one that loads by itself, see [Profiles and games](docs/MANUAL.md#profiles-and-games).
+2. Choose a profile in the window; at the first start it is `festive`. Some games have a ready one that loads by itself, see [Profiles and games](docs/MANUAL.md#profiles-and-games).
 3. Bring a hand to the joystick and squeeze the grip. While it is squeezed you hold the joystick, and the trigger and buttons of that hand are its buttons.
 4. In the control settings of the game bind the axes and buttons of the vJoy joystick. If the game catches the wrong axis, the menu of AnyCockpit has "Send a signal in 3 s".
 5. Is the cockpit in the wrong place? Press both thumbsticks for a second and it will stand in front of you.
 
 ## Profiles for games
 
-General profiles come with the program: joystick and throttle, also on a table, two joysticks, gamepad, helicopter, aircraft with a yoke, car, racing car, motorcycle, and two starfighters. Ready ones for Ace Combat 8, EVERSPACE 2, Project Wingman, Fate of the Galaxy 2 and X Rebirth VR are in the folder [`examples`](https://github.com/bobikotik/AnyCockpit/tree/main/examples), each with a description and, if the game needs it, its settings file.
+General profiles come with the program: joystick and throttle, also on a table, two joysticks, gamepad, helicopter, aircraft with a yoke, car, racing car, motorcycle, two starfighters, and a festive one. Ready ones for Ace Combat 8, EVERSPACE 2, Project Wingman, Fate of the Galaxy 2 and X Rebirth VR are in the folder [`examples`](https://github.com/bobikotik/AnyCockpit/tree/main/examples), each with a description and, if the game needs it, its settings file.
 
 For another game arrange and bind everything in the headset, or let an AI agent make the profile: in Claude Code opened in this folder it is `/new-profile Name of the game`. The [guide](templates/README.md) for it can be read by a person too.
 
