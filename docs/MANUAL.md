@@ -197,7 +197,7 @@ In the profile: `"params": {"mode": "one-sided", "detent_percent": 80, "middle_z
 
 ### Twin throttle
 
-Not tried in a headset yet. "Add a control" → "Twin throttle": two levers side by side for aircraft with two engines, each with an axis of its own. The switch at the near end says what your hand takes:
+"Add a control" → "Twin throttle": two levers side by side for aircraft with two engines, each with an axis of its own. The switch at the near end says what your hand takes:
 
 - **L**: only the left lever. The right one stays where it is.
 - **L+R**: both. This is how it starts; "Properties" → "Hand takes at first" changes that.
@@ -241,7 +241,7 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 
 ### Switch under a cover
 
-Not tried in a headset yet. For what must not happen by accident, such as the master arm or dropping everything: a toggle switch → "Properties" → "Safety cover". The first press only opens the red cover; then the switch works as always. Or take the cover with the trigger and turn it up, as a real one.
+For what must not happen by accident, such as the master arm or dropping everything: a toggle switch → "Properties" → "Safety cover". The first press only opens the red cover; then the switch works as always. Or take the cover with the trigger and turn it up, as a real one.
 
 To close it, press its raised edge with a finger or the ray, or take that edge with the trigger and turn it down. If the switch is on, the cover puts it back as it closes. With "Properties" → "Cover closes" → "by itself" it also closes 2.5 seconds after you have put the switch back.
 
