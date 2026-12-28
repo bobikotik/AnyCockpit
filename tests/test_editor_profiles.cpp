@@ -305,6 +305,27 @@ TEST_CASE("the templates fill an empty folder of profiles and then stay out of i
     std::filesystem::remove_all(root);
 }
 
+TEST_CASE("only a new player starts with the first profile") {
+    CHECK(std::filesystem::exists(kRoot / "templates" / (std::string(kFirstProfile) + ".json")));
+    const auto root = std::filesystem::temp_directory_path() / "anycockpit_test_first";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root / "templates");
+    for (const std::string name : {"hotas", kFirstProfile}) write_file(root / "templates" / (name + ".json"), "{}");
+    Memory memory;
+    add_new_templates(root, memory);
+    CHECK(memory.profile == kFirstProfile);
+
+    memory = {};  // the profiles are there already: an update, even if none was ever chosen
+    add_new_templates(root, memory);
+    CHECK(memory.profile.empty());
+    std::filesystem::remove_all(root / "profiles");
+    memory.profile = "hotas";
+    memory.save(root / "user.json");
+    add_new_templates(root, memory);
+    CHECK(memory.profile == "hotas");
+    std::filesystem::remove_all(root);
+}
+
 TEST_CASE("templates of a new version reach the player once") {
     const auto root = std::filesystem::temp_directory_path() / "anycockpit_test_templates";
     std::filesystem::remove_all(root);

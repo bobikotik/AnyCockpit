@@ -21,7 +21,11 @@ struct Memory {
     void save(const std::filesystem::path& file) const;
 };
 
-// Copies profiles that came with a new version from templates/ to the player's. Returns what was copied.
+// The ready profile that a new player sees first. Those who have been here before keep theirs.
+constexpr const char* kFirstProfile = "festive";
+
+// Copies profiles that came with a new version from templates/ to the player's, and chooses the first one for a new player.
+// Returns what was copied.
 std::vector<std::string> add_new_templates(const std::filesystem::path& root, Memory& memory);
 
 std::string short_name(const std::string& executable);  // "ES2-Win64-Shipping.exe" -> "ES2"

@@ -21,6 +21,7 @@ void Memory::save(const std::filesystem::path& file) const {
 }
 
 std::vector<std::string> add_new_templates(const std::filesystem::path& root, Memory& memory) {
+    const bool new_player = !std::filesystem::exists(root / "user.json") && profile_names(root / "profiles").empty();
     const auto mine = player_profiles(root), templates = root / "templates";
     std::vector<std::string> added;
     if (!std::filesystem::exists(templates)) return added;
@@ -32,6 +33,7 @@ std::vector<std::string> add_new_templates(const std::filesystem::path& root, Me
         std::filesystem::copy_file(e.path(), mine / e.path().filename());
         added.push_back(name);
     }
+    if (new_player && std::filesystem::exists(mine / (std::string(kFirstProfile) + ".json"))) memory.profile = kFirstProfile;
     return added;
 }
 
