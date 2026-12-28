@@ -1,6 +1,7 @@
 // A display with five keys on each side, as in the cockpit of a fighter: btn_1..btn_20, clockwise from the far left corner.
 // The names of the keys stand on the display beside them, as the pages of a real one do. In the middle there is a window of the
-// desktop, or a half of it; without one the name of the display, or nothing at all, so that a display of the game is seen there. A side without names leaves its room to the picture.
+// desktop, or a half of it, over the whole display, with the names on top; without one the name of the display, or nothing at all, so that a
+// display of the game is seen there.
 #include "controls/behaviors.h"
 
 #include <algorithm>
@@ -32,8 +33,11 @@ public:
         open_ = middle == "open" && p.value("window", "").empty();
         screen_ = {p.value("window", ""), p.value("fps", 15.0f), {}, 0, 0, part == "left" ? Screen::Part::Left : part == "right" ? Screen::Part::Right : Screen::Part::All};
         if (!(screen_.fps >= 1 && screen_.fps <= 60)) throw std::runtime_error("fps must be 1..60");
+        const std::string picture = p.value("picture", "fill");
+        if (picture != "fill" && picture != "whole") throw std::runtime_error("mfd: picture must be \"fill\" or \"whole\"");
+        screen_.fill = picture == "fill";
         const auto room = [&](int side, float wide) {
-            return std::any_of(names_.begin() + side * kSide, names_.begin() + (side + 1) * kSide, [](const std::string& n) { return !n.empty(); }) ? wide : 0.001f;
+            return screen_.source.empty() && std::any_of(names_.begin() + side * kSide, names_.begin() + (side + 1) * kSide, [](const std::string& n) { return !n.empty(); }) ? wide : 0.001f;
         };
         const float far = kScreenZ - room(0, kNameZ), right = kScreenX - room(1, kNameX), near = kScreenZ - room(2, kNameZ), left = kScreenX - room(3, kNameX);
         screen_.center = {(right - left) / 2, kGlass + 0.0005f, (near - far) / 2};
@@ -71,8 +75,9 @@ public:
             const float fit = across(n) ? kPitchX * 0.92f : kNameX * 0.92f;
             const float side = n < 2 * kSide && n >= kSide ? 1.0f : -1.0f, end = n < kSide ? -1.0f : 1.0f;
             const Vec3 name = across(n) ? Vec3{at.x, kGlass + 0.0006f, end * (kScreenZ - kNameZ / 2)} : Vec3{side * (kScreenX - kNameX / 2), kGlass + 0.0006f, at.z};
-            if (down_[n]) d.blocks.push_back({name - Vec3{0, 0.0004f, 0}, {fit / 2, 0.0003f, kLetter * 0.75f}, dark, -1, true});
-            d.labels.push_back({names_[n], name, kLetter, fit, down_[n] > 0});
+            const bool over = !screen_.source.empty();  // on the picture, which a plate keeps from under the letters
+            if (over || down_[n]) d.blocks.push_back({name + Vec3{0, over ? 0.0003f : -0.0004f, 0}, {fit / 2, 0.0003f, kLetter * 0.75f}, dark, -1, down_[n] > 0});
+            d.labels.push_back({names_[n], over ? name + Vec3{0, 0.0007f, 0} : name, kLetter, fit, down_[n] > 0});
         }
         if (!title_.empty() && !open_) d.labels.push_back({title_, {screen_.center.x, kGlass + 0.0002f, screen_.center.z}, 0.016f, screen_.half_x * 1.7f});
     }
@@ -104,6 +109,7 @@ Behavior mfd_behavior() {
             .channels = {{"btn_", "Key {}"}},
             .settings = {{"middle", "Without a window", 0, 0, 0, {{"dark", "dark"}, {"see-through", "open"}}},
                          {"part", "Part of the window", 0, 0, 0, {{"all", "all"}, {"left half", "left"}, {"right half", "right"}}},
+                         {"picture", "The window fills", 0, 0, 0, {{"the display, edges cut off", "fill"}, {"in full, with bars", "whole"}}},
                          {"fps", "Pictures a second", 0, 0, 0, {{"5", 5}, {"15", 15}, {"30", 30}}}},
             .more = {"marks", "window"},
             .marks = [](const nlohmann::json&) { return kKeys; },

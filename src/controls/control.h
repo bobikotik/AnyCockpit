@@ -95,7 +95,14 @@ struct Screen {
     Vec3 center;
     float half_x = 0, half_z = 0;  // the picture is fitted into this
     enum class Part { All, Left, Right } part = Part::All;  // the half of the window that is seen
+    bool fill = false;  // no empty bars: what sticks out at the edges is cut off
 };
+// Where the picture of a window goes on it, and which part of the picture: left, far, width, height, 0..1.
+struct Shown {
+    float half_x = 0, half_z = 0;
+    std::array<float, 4> region{0, 0, 1, 1};
+};
+Shown fitted(const Screen& screen, float aspect);  // width : height of the whole window
 std::string screen_name(const WindowName& source);  // for people
 
 // A node named "..._left" or "..._right" is shown only for that hand, unless both may hold the control. Returns the name without the ending.

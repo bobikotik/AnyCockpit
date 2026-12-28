@@ -97,10 +97,7 @@ CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, Control
         }
     }
     const Vec3 up{0, 1, 0};
-    for (size_t part = 0; part < sheets_.size(); ++part) {
-        const float left = part == static_cast<size_t>(Screen::Part::Right) ? 0.5f : 0.0f, right = part == static_cast<size_t>(Screen::Part::Left) ? 0.5f : 1.0f;
-        sheets_[part] = renderer.add_mesh({{{-1, 0, -1}, up, left, 0}, {{1, 0, -1}, up, right, 0}, {{1, 0, 1}, up, right, 1}, {{-1, 0, 1}, up, left, 1}}, {0, 1, 2, 0, 2, 3}, false);
-    }
+    sheet_ = renderer.add_mesh({{{-1, 0, -1}, up, 0, 0}, {{1, 0, -1}, up, 1, 0}, {{1, 0, 1}, up, 1, 1}, {{-1, 0, 1}, up, 0, 1}}, {0, 1, 2, 0, 2, 3}, false);
     wear(kDefaultGlove);
     cover_with({}, {});
 }
@@ -217,9 +214,9 @@ void CockpitView::add_screen(std::vector<Item>& items, const Pose& world, const 
     const bool seen = dot(to, head.rotate({0, 0, -1})) > 0.3f * length(to);  // otherwise the old picture will do
     const auto shown = screens->show(s.source, s.fps, seen);
     if (!shown) return;
-    const float aspect = s.part == Screen::Part::All ? shown->aspect : shown->aspect / 2, half_x = std::min(s.half_x, s.half_z * aspect);
-    Item item{world * translation(s.center), {half_x, 1, half_x / aspect}, {1, 1, 1, 1}, sheets_[static_cast<size_t>(s.part)]};
-    item.picture = shown->picture, item.revision = shown->revision;
+    const Shown fit = fitted(s, shown->aspect);
+    Item item{world * translation(s.center), {fit.half_x, 1, fit.half_z}, {1, 1, 1, 1}, sheet_};
+    item.picture = shown->picture, item.revision = shown->revision, item.region = fit.region;
     items.push_back(item);
 }
 
@@ -344,8 +341,8 @@ std::optional<ScenePanel> CockpitView::control_picture(const Cockpit& cockpit, i
     if (!visible && i.holder < 0) return std::nullopt;  // costs nothing
     const bool away = i.control->away().has_value();
     if (visible) add_model(panel.items, cockpit, n, away ? Nodes::Base : Nodes::All);
+    if (const auto screen = i.control->screen(); visible && screen) add_screen(panel.items, world, *screen, vr.head());  // before the letters that lie on it
     if (visible) add_decoration(panel.items, cockpit, n);
-    if (const auto screen = i.control->screen(); visible && screen) add_screen(panel.items, world, *screen, vr.head());
     finish(panel, cockpit, n);
     if (!away) add_holders(panel, cockpit, n, vr);
     return panel;

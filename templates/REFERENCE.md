@@ -308,6 +308,7 @@ Settings in `params`:
 
 - `middle` — Without a window: `"dark"` (dark), `"open"` (see-through); normally `"dark"`
 - `part` — Part of the window: `"all"` (all), `"left"` (left half), `"right"` (right half); normally `"all"`
+- `picture` — The window fills: `"fill"` (the display, edges cut off), `"whole"` (in full, with bars); normally `"fill"`
 - `fps` — Pictures a second: `5` (5), `15` (15), `30` (30); normally `15`
 - `label` — short and in capitals: `"GEAR"`
 - `marks` — names of the keys, clockwise from the far left corner, five to a side; `""` for none: `["NAV", "MAP", "", "TGT"]`

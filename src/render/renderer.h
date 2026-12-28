@@ -1,6 +1,7 @@
 // Small D3D11 forward renderer: lit meshes into side-by-side stereo textures, one texture per panel.
 #pragma once
 
+#include <array>
 #include <d3d11.h>
 #include <wrl/client.h>
 
@@ -34,6 +35,7 @@ struct Item {
     float opacity = kReadable;  // hologram: down to 0.5 only the dark backing fades, then the light too; metal: opaque from here up
     int picture = 0;  // shows this one, see update_picture(); needs a mesh with u and v
     unsigned revision = 0;  // of the picture: another one has to be drawn
+    std::array<float, 4> region{0, 0, 1, 1};  // of the picture: left, top, width, height
     Surface surface = Surface::Plain;  // only seen in metal
     // Only in metal. `night` 0..1 dims the item; what is backlit shines instead, letters always do.
     float night = 0;

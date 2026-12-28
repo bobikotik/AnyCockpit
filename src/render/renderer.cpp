@@ -85,7 +85,7 @@ float3 material(V i, float3 n, float3 to_eye, float3 key) {
     return base * ambient * (1 + 0.9 * wrinkles * clear) + (0.035 + 0.25 * fresnel) * hangar(up, 1) + 0.05 * pow(nh, 10) * (1 + 1.6 * wrinkles * clear);
 }
 float4 ps(V i) : SV_Target {
-    if (eye.w > 1.5) return float4(picture.Sample(smooth_sampler, i.uv).rgb, 1) * saturate(look.z / 0.86);
+    if (eye.w > 1.5) return float4(picture.Sample(smooth_sampler, color.xy + i.uv * color.zw).rgb, 1) * saturate(look.z / 0.86);
     if (eye.w > 0 && look.x > 0) return float4(color.r < 0.1 ? tint.rgb * 0.08 : lerp(tint.rgb, 1, 0.55), 1) * atlas.Sample(smooth_sampler, i.uv).r * look.w;
     if (eye.w > 0 && surface.y > 0) {
         // Dark letters on a light body turn bright once the body is dark enough.
@@ -505,7 +505,7 @@ void Renderer::draw_eye(int eye, const PanelView& panel_view, const std::vector<
         const Vec3 eye_position = panel_view.camera.p;
         c.eye[0] = eye_position.x, c.eye[1] = eye_position.y, c.eye[2] = eye_position.z, c.eye[3] = item.picture ? 2.0f : item.text ? 1.0f : 0.0f;
         if (item.picture) context_->PSSetShaderResources(1, 1, shown_[static_cast<size_t>(item.picture - 1)].view.GetAddressOf());
-        c.color = item.color;
+        c.color = item.picture ? Color{item.region[0], item.region[1], item.region[2], item.region[3]} : item.color;
         c.tint = light;
         c.look[0] = item.style == Style::Hologram ? 1.0f : 0.0f;
         c.look[1] = item.glow;

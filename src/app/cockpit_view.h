@@ -125,7 +125,7 @@ private:
     Paint glove_paint_;
     bool painted_ = false;  // the glove has colours of its own
     void add_screen(std::vector<Item>& items, const Pose& world, const Screen& screen, const Pose& head);
-    std::array<int, 3> sheets_{};  // flat, for the pictures of windows, by Screen::Part
+    int sheet_ = 0;  // flat, for the pictures of windows
     int block_ = 0;  // shape for blocks of controls that bring none
     std::vector<float> glow_, shown_;  // by instance: light and opacity
     std::chrono::steady_clock::time_point last_;

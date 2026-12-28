@@ -54,6 +54,17 @@ private:
 
 }  // namespace
 
+Shown fitted(const Screen& s, float aspect) {
+    std::array<float, 4> r{s.part == Screen::Part::Right ? 0.5f : 0.0f, 0, s.part == Screen::Part::All ? 1.0f : 0.5f, 1};
+    aspect *= r[2];
+    if (!s.fill) {
+        const float half_x = std::min(s.half_x, s.half_z * aspect);
+        return {half_x, half_x / aspect, r};
+    }
+    const float wanted = s.half_x / s.half_z, wide = std::min(1.0f, wanted / aspect), high = std::min(1.0f, aspect / wanted);
+    return {s.half_x, s.half_z, {r[0] + r[2] * (1 - wide) / 2, (1 - high) / 2, r[2] * wide, high}};
+}
+
 std::string screen_name(const std::string& source) {
     if (source.starts_with("screen:")) return tr("Screen {}", source.substr(7));
     return source.ends_with(".exe") ? source.substr(0, source.size() - 4) : source;

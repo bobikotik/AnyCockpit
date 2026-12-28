@@ -69,6 +69,31 @@ TEST_CASE("mfd: names take their room from the picture, only on their side") {
     CHECK_THROWS(mfd({{"part", "top"}}));
 }
 
+TEST_CASE("mfd: a window covers the whole display, names or not") {
+    const Screen bare = *mfd()->screen(), window = *mfd({{"marks", names(1, 20)}, {"window", "a.exe"}})->screen();
+    CHECK(window.half_x == doctest::Approx(bare.half_x));
+    CHECK(window.half_z == doctest::Approx(bare.half_z));
+    CHECK(window.fill);
+    const Shown full = fitted(window, 16 / 9.0f);
+    CHECK(full.half_x == doctest::Approx(window.half_x));
+    CHECK(full.half_z == doctest::Approx(window.half_z));
+    CHECK(full.region[0] == doctest::Approx((1 - full.region[2]) / 2));  // the middle of it
+    CHECK(full.region[3] == 1);
+    // Nothing is stretched.
+    CHECK(16 / 9.0f * full.region[2] / full.region[3] == doctest::Approx(full.half_x / full.half_z));
+    const Shown tall = fitted(window, 0.5f);
+    CHECK(tall.region[2] == 1);
+    CHECK(0.5f / tall.region[3] == doctest::Approx(tall.half_x / tall.half_z));
+
+    const Shown half = fitted(*mfd({{"window", "a.exe"}, {"part", "right"}})->screen(), 32 / 9.0f);
+    CHECK(half.region[0] >= 0.5f);
+    CHECK(half.region[0] + half.region[2] <= 1.0001f);
+    const Shown whole = fitted(*mfd({{"window", "a.exe"}, {"picture", "whole"}})->screen(), 16 / 9.0f);
+    CHECK(whole.half_x / whole.half_z == doctest::Approx(16 / 9.0f));
+    CHECK(whole.region[2] == 1);
+    CHECK_THROWS(mfd({{"picture", "round"}}));
+}
+
 TEST_CASE("mfd: an open one has nothing in the middle, unless it shows a window") {
     const auto over_middle = [](const nlohmann::json& changes) {
         Decoration d;

@@ -6,6 +6,7 @@
   "mount": [0, 0, 0],
   "window": "",
   "part": "all",
+  "picture": "fill",
   "middle": "dark",
   "fps": 15,
   "marks": [],
