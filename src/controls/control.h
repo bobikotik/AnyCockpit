@@ -150,6 +150,17 @@ public:
     virtual std::vector<std::string> followers() const { return {}; }
     virtual void imitate(const std::map<std::string, float>& /*moves*/) {}
 
+    // What only stands in the cockpit feels how it moves. steering(): where the player steers with this now, x + to the right,
+    // y + nose up, each -1..1. sway(): every frame, how hard and where to the cockpit throws things about, in the space of the control.
+    virtual Vec3 steering() const { return {}; }
+    virtual void sway(Vec3 /*push*/) {}
+
+    // How far the fingers stay open round its handle, 0 .. 1: it is thicker than the controller.
+    virtual float loose_grip() const { return 0; }
+
+    // The parts whose nodes do not begin with "base" are not in their place, but within this sphere: they get a picture of their own.
+    virtual std::optional<GripPoint> away() const { return std::nullopt; }
+
     virtual void tick(float /*dt*/) {}
     virtual std::vector<Tunable> tunables() const { return {}; }
     virtual float radius() const { return 0; }  // if the size depends on the settings; otherwise ControlType::radius holds
@@ -223,7 +234,7 @@ private:
 };
 
 // The parts of the menu "Add a control", in this order. A new one needs its name in sections().
-enum class Section { Sticks, Throttles, Vehicles, Buttons, Dials, Panels, Keyboards };
+enum class Section { Sticks, Throttles, Vehicles, Buttons, Dials, Panels, Trinkets };
 const std::vector<std::pair<Section, std::string>>& sections();
 
 // What the editor lets the player change; `key` is the name in the JSON.

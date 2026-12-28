@@ -20,6 +20,27 @@ Settings in `params`:
 - `color` — Colour: `[0.6,0.04,0.02]` (red), `[0.75,0.35,0.02]` (yellow), `[0.03,0.55,0.1]` (green), `[0.03,0.2,0.7]` (blue)
 - `label` — short and in capitals: `"GEAR"`
 
+## `christmas_tree` — Christmas tree
+
+Pressed with a finger or the ray. Takes 2 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.13 m.
+
+Settings in `params`:
+
+- `swing_deg` — Swing, °: 0..45; normally `20`
+- `lights` — Lights: `"twinkle"` (twinkling), `"on"` (on), `"off"` (off); normally `"twinkle"`; only with `"garland": true`
+
+It has no channels: it sways when a joystick, a yoke, a wheel or a handlebar is moved, and when a finger flicks it.
+
+## `coffee_mug` — Mug of coffee
+
+Held by the hand. Takes 2 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.095 m.
+
+Settings in `params`:
+
+- `color` — Colour: `[0.6,0.04,0.02]` (red), `[0.75,0.35,0.02]` (yellow), `[0.03,0.55,0.1]` (green), `[0.03,0.2,0.7]` (blue)
+
+It has no channels: take it with the grip, let go and it returns to its holder.
+
 ## `collective_basic` — Collective
 
 Held by the hand. Takes 3 × 8 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.39 m.
@@ -48,6 +69,16 @@ Settings in `params`:
 - `rest_mm` — as for a throttle: 0..30; normally `0`
 - `follows` — repeats a real joystick, see below; what can follow: `value`, `mini_x`, `mini_y`, `trigger`, `lower`, `upper`, `click`
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
+
+## `drink_can` — Can of drink
+
+Held by the hand. Takes 2 × 2 cells of a panel; its slot is the far left one. Lies within a sphere with a radius of 0.085 m.
+
+Settings in `params`:
+
+- `color` — Colour: `[0.6,0.04,0.02]` (red), `[0.75,0.35,0.02]` (yellow), `[0.03,0.55,0.1]` (green), `[0.03,0.2,0.7]` (blue)
+
+It has no channels: take it with the grip, let go and it returns to its holder.
 
 ## `gear_lever` — Landing gear lever
 
@@ -281,6 +312,16 @@ Settings in `params`:
 - `label` — short and in capitals: `"GEAR"`
 - `marks` — names of the keys, clockwise from the far left corner, five to a side; `""` for none: `["NAV", "MAP", "", "TGT"]`
 - `window` — what is shown in the middle, as for `window_panel`; `""`: only `label` and the names
+
+## `mistletoe` — Mistletoe
+
+Pressed with a finger or the ray. Fits a cell of a panel. Lies within a sphere with a radius of 0.11 m.
+
+Settings in `params`:
+
+- `swing_deg` — Swing, °: 0..45; normally `25`
+
+It has no channels: it sways when a joystick, a yoke, a wheel or a handlebar is moved, and when a finger flicks it.
 
 ## `mode_lever` — Mode lever
 

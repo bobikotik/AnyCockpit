@@ -17,6 +17,9 @@ constexpr int kWrist = 1, kThumb = 2, kIndex = 6, kIndexTip = 10, kLittleTip = 2
 // The trigger does not move the index finger: what it points at must not run away while the trigger is pulled.
 void open_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, Vec3 aim, float grip);
 
+// The fingers round something thicker than the controller: opened by this share, 0 .. 1.
+void loosen_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, float share);
+
 // A hand that the headset sees without a controller. Made into what a controller gives: the pose of the palm, the grip and the
 // trigger. A fist is the grip. With a free hand the pinch is the trigger; in a fist, where every finger touches the thumb, it is the
 // index finger: stretch it, then bend it.

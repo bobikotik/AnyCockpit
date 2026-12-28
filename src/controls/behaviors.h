@@ -28,6 +28,8 @@ Behavior keyboard_behavior();
 Behavior grid_behavior();
 Behavior window_behavior();
 Behavior mfd_behavior();  // a window with keys around it
+Behavior swinging_behavior();  // for the mood: sways with the cockpit
+Behavior loose_behavior();     // for the mood: is taken in the hand and goes back to its holder
 
 template <typename T> std::unique_ptr<IControl> make(const nlohmann::json& params) { return std::make_unique<T>(params); }
 

@@ -82,6 +82,21 @@ inline Pose rotation(Vec3 a, float deg) {
     return r;
 }
 
+// The same turn, but only this share of it: 0 none .. 1 all.
+inline Pose part_of_turn(const Pose& a, float share) {
+    const float c = (a.m[0][0] + a.m[1][1] + a.m[2][2] - 1) / 2;
+    Vec3 axis{a.m[2][1] - a.m[1][2], a.m[0][2] - a.m[2][0], a.m[1][0] - a.m[0][1]};
+    if (c < -0.999f) {  // half a turn: the axis is what the turn leaves as it is
+        int k = 0;
+        for (int i = 1; i < 3; ++i)
+            if (a.m[i][i] > a.m[k][k]) k = i;
+        axis = {a.m[0][k] + (k == 0), a.m[1][k] + (k == 1), a.m[2][k] + (k == 2)};
+    }
+    const float l = length(axis);
+    if (l < 1e-5f) return {};
+    return rotation(axis * (1 / l), std::acos(std::fmax(-1.0f, std::fmin(1.0f, c))) * kDegreesPerRadian * share);
+}
+
 // The same turn about an axis through this point.
 inline Pose about(Vec3 pivot, const Pose& turn) { return translation(pivot) * turn * translation(pivot * -1.0f); }
 

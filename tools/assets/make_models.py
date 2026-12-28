@@ -820,7 +820,120 @@ def grid():
         write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
-MAKERS = [heads, stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, gear_lever, pull_handle, knob_round, selector, slider, keyboard, grid]
+GREEN, GOLD, HOLLY, SNOW = (.02, .22, .06), (.75, .42, .05), (.55, .02, .02), (.72, .78, .85)
+
+
+def ball(center, r, squash=1.0, sides=9):
+    x, y, z = center
+    return loft([(y + r * squash * math.sin(a), r * math.cos(a), r * math.cos(a), x, z) for a in np.radians(np.linspace(-80, 80, sides))])
+
+
+def moved_by(mesh, by):
+    return mesh[0] + np.array(by), mesh[1]
+
+
+def christmas_tree():
+    """A toy for the top of the instruments: a tree on a spring in a foot of snow."""
+    a = np.linspace(0, 2 * math.pi * 4, 4 * 14)
+    base = [(loft([(0, .030, .030, 0, 0), (.006, .030, .030, 0, 0), (.012, .022, .022, 0, 0), (.014, .012, .012, 0, 0)]), SNOW),
+            (pipe(np.stack([.0085 * np.cos(a), .013 + a / a[-1] * .020, .0085 * np.sin(a)], 1), .0013, sides=6), METAL)]
+    tree = [(slab(.031, .046, .0065, .0065, cut=.5), (.20, .08, .03))]
+    tiers = ((.042, .040, .036), (.066, .032, .034), (.088, .024, .032))  # where its lower edge is, how wide, how high
+    for y, r, h in tiers:
+        tree.append((loft([(y, r * .94, r * .94, 0, 0), (y + .003, r, r, 0, 0), (y + h, r * .22, r * .22, 0, 0)]), GREEN))
+        tree.append((loft([(y + .0031, r * 1.012, r * 1.012, 0, 0), (y + .0052, r * .955, r * .955, 0, 0)]), SNOW))
+    star = []
+    for k in range(5):  # flat towards the pilot
+        mesh = loft([(0, .0040, .0028, 0, 0), (.0135, .0004, .0004, 0, 0)], cut=.4)
+        star.append((moved_by(rotate_z(mesh, 72 * k), (0, .128, 0)), GOLD))
+    lights, balls = {1: [], 2: []}, []
+    n = 0
+    for (y, r, h), count in zip(tiers, (9, 7, 5)):
+        for k in range(count):
+            angle, up = 2 * math.pi * (k + .3 * n) / count, .42 if k % 2 else .28
+            wide = r - (r * .78) * up + .0008
+            at = (wide * math.cos(angle), y + .003 + (h - .003) * up, wide * math.sin(angle))
+            if k % 3 == 2:
+                balls.append((ball((at[0] * 1.03, at[1] - .003, at[2] * 1.03), .0042), HOLLY))
+            else:
+                lights[k % 3 + 1].append((ball(at, .0024, sides=6), GOLD))
+        n += 1
+    write("christmas_tree", {"base": base, "tree": tree + star + balls, "tree_lights_1": lights[1], "tree_lights_2": lights[2]})
+
+
+def mistletoe():
+    """Hangs from the canopy on a thread, with a red bow."""
+    base = [(loft([(-.004, .016, .016, 0, 0), (0, .019, .019, 0, 0)]), METAL), (torus_flat(.0045, .0011, (0, -.0085, 0)), METAL)]
+    sprig = [(loft([(-.062, .0007, .0007, 0, 0), (-.012, .0007, .0007, 0, 0)]), GOLD), (ball((0, -.064, 0), .0050), HOLLY)]
+    for side in (-1, 1):  # the bow
+        loop = loft([(.002, .0015, .0022, 0, 0), (.012, .0075, .0030, 0, 0), (.020, .0085, .0030, 0, 0), (.0235, .0040, .0020, 0, 0)], cut=.5)
+        tail = loft([(.002, .0018, .0010, 0, 0), (.026, .0042, .0010, 0, 0)])
+        sprig += [(moved_by(rotate_z(loop, -72 * side), (0, -.064, 0)), HOLLY), (moved_by(rotate_z(tail, 158 * side), (0, -.064, .002)), HOLLY)]
+    for k in range(9):
+        turn, out, long = k * 137.5, 122 + 11 * (k % 4), .034 + .004 * (k % 3)
+        leaf = loft([(.004, .0012, .0008, 0, 0), (long * .45, .0062, .0012, 0, 0), (long * .85, .0068, .0012, 0, 0), (long, .0028, .0008, 0, 0)], power=2)
+        sprig.append((moved_by(rotate_y(rotate_z(leaf, out), turn), (0, -.066, 0)), GREEN))
+    for k in range(7):
+        angle = math.radians(k * 137.5 + 40)
+        sprig.append((ball((.011 * math.cos(angle), -.078 - .0045 * (k % 3), .011 * math.sin(angle)), .0043), SNOW))
+    write("mistletoe", {"base": base, "sprig": sprig})
+
+
+def torus_flat(radius, tube_r, center):
+    return moved_by(torus(radius, tube_r, tube_r, sides=8, steps=24), center)
+
+
+def cup_holder(inner, high):
+    """A foot and a ring on three posts; the thing stands in it."""
+    wide = inner + .006
+    base = [(slab(0, .003, wide, wide, cut=.35), BODY), (loft([(.003, wide - .002, wide - .002, 0, 0), (.0055, wide - .004, wide - .004, 0, 0)]), RUBBER)]
+    base.append((moved_by(rotate_x(torus(inner + .0035, .0022, .0026, steps=48), 90, np.zeros(3)), (0, high, 0)), METAL))
+    for k in range(3):
+        a = math.radians(90 + 120 * k)
+        base.append((slab(.004, high, .0028, .0028, (inner + .0035) * math.cos(a), (inner + .0035) * math.sin(a), cut=.4), METAL))
+    return base
+
+
+def turned_shape(profile):
+    """A vessel turned on a lathe: (height, radius) up the outside and, for its hollow, down the inside."""
+    n, rings = SIDES, len(profile)
+    p = np.array([(r * math.cos(2 * math.pi * k / n), y, r * math.sin(2 * math.pi * k / n)) for y, r in profile for k in range(n)])
+    tri = []
+    for i in range(rings - 1):
+        for k in range(n):
+            a, b = i * n + k, i * n + (k + 1) % n
+            tri += [(a, a + n, b), (b, a + n, b + n)]
+    return p, np.array(tri)
+
+
+def coffee_mug():
+    foot, top, r, inner = .006, .098, .0400, .0368
+    body = turned_shape([(foot, .0005), (foot, r - .003), (foot + .003, r), (top - .0015, r), (top, r - .0008), (top, inner + .0008), (top - .0015, inner), (foot + .006, inner), (foot + .006, .0005)])
+    band = loft([(.028, r + .0004, r + .0004, 0, 0), (.0295, r + .0004, r + .0004, 0, 0)])
+    ear = [(.0385, .080, 0), (.056, .080, 0), (.0655, .070, 0), (.0655, .042, 0), (.055, .031, 0), (.0385, .033, 0)]
+    handle = [(pipe(curve(ear), .0052, sides=10), RED)]
+    write("coffee_mug", {"base": cup_holder(r, .030), "mug": [(body, RED)], "trim": [(band, LIGHT)], "mug_handle_right": handle, "mug_handle_left": mirrored(handle),
+                         "liquid": [(loft([(.0835, inner - .0035, inner - .0035, 0, 0), (.0840, inner - .0035, inner - .0035, 0, 0)]), (.106, .030, .004))]})
+
+
+def drink_can():
+    foot, r = .006, .0330
+    body = turned_shape([(foot, .0005), (foot, .024), (foot + .007, r), (foot + .108, r), (foot + .117, .0268), (foot + .117, .0005)])
+    trim = [(turned_shape([(foot + .1165, .0272), (foot + .1195, .0278), (foot + .1210, .0272), (foot + .1210, .0258), (foot + .1185, .0250), (foot + .1185, .0005)]), METAL),
+            (loft([(foot + .1186, .0085, .0125, 0, -.004), (foot + .1196, .0080, .0120, 0, -.004)]), LIGHT), (loft([(foot + .1196, .0030, .0030, 0, .002), (foot + .1203, .0026, .0026, 0, .002)]), METAL)]
+    for y in (.030, .104):
+        trim.append((loft([(y, r + .0004, r + .0004, 0, 0), (y + .002, r + .0004, r + .0004, 0, 0)]), LIGHT))
+    for side in (1, -1):  # a bolt of lightning, seen from both sides
+        for x1, y1, x2, y2 in ((.007, .092, -.007, .068), (-.007, .068, .006, .070), (.006, .070, -.006, .044)):
+            line = rotate_x(stroke(x1, -y1, x2, -y2, 0, .0016), 90, np.zeros(3))
+            p = line[0].copy()
+            angle, deep = p[:, 0] / r, r + .0002 + p[:, 2] * 1.0
+            p = np.stack([deep * np.sin(angle), p[:, 1], deep * np.cos(angle)], 1)
+            trim.append((rotate_y((p, line[1]), 0 if side > 0 else 180), LIGHT))
+    write("drink_can", {"base": cup_holder(r, .045), "can": [(body, RED)], "trim": trim})
+
+
+MAKERS = [heads, stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, gear_lever, pull_handle, knob_round, selector, slider, keyboard, grid, christmas_tree, mistletoe, coffee_mug, drink_can]
 for make in MAKERS:  # or only those named on the command line
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
         make()

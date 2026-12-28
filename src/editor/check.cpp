@@ -134,7 +134,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         const float left = length(at - Vec3{-0.18f, -0.2f, 0.05f}), right = length(at - Vec3{0.18f, -0.2f, 0.05f});
         if (std::min(left, right) > kArm) add(Kind::Warning, c.id + ": out of reach, from the shoulder " + trimmed(std::min(left, right)) + " m");
         if (at.z > kBehind) add(Kind::Warning, c.id + ": is behind the back");
-        if (!controls[c.id]->pads().empty() && dot(c.pose.rotate({0, 1, 0}), at * (-1 / std::max(length(at), 0.01f))) < kFacing)
+        if (!controls[c.id]->pads().empty() && behavior(type->second.behavior).section != Section::Trinkets && dot(c.pose.rotate({0, 1, 0}), at * (-1 / std::max(length(at), 0.01f))) < kFacing)
             add(Kind::Warning, c.id + ": faces away from the eyes, its label cannot be read; the second number of rotation is the tilt");
         for (const Placement& o : p.controls) {
             if (&o == &c) break;
@@ -256,6 +256,8 @@ std::string describe(const std::map<std::string, ControlType>& types) {
         if (b.settings.empty() && tunables.empty()) continue;
         s << "\nSettings in `params`:\n\n";
         for (const Setting& set : b.settings) {
+            // This model cannot have it.
+            if (!set.needs_key.empty() && !type.params.contains(set.needs_key) && std::none_of(b.settings.begin(), b.settings.end(), [&](const Setting& o) { return o.key == set.needs_key; })) continue;
             s << "- `" << set.key << "` — " << set.name << ": ";
             if (set.choices.empty()) s << trimmed(set.low) << ".." << trimmed(set.high);
             for (size_t i = 0; i < set.choices.size(); ++i) s << (i ? ", " : "") << "`" << set.choices[i].second.dump() << "` (" << set.choices[i].first << ")";

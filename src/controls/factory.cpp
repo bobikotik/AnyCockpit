@@ -46,14 +46,15 @@ Vec3 glowing(Vec3 color) { return color * 1.6f + Vec3{0.12f, 0.12f, 0.12f}; }
 const std::vector<Behavior>& behaviors() {
     // Register new behaviours here.
     static const std::vector<Behavior> all{stick_behavior(), lever_behavior(), twin_lever_behavior(), collective_behavior(), mode_lever_behavior(), yoke_behavior(), wheel_behavior(), shifter_behavior(), handbrake_behavior(), handlebar_behavior(),
-                                           button_behavior(), switch_behavior(), gear_lever_behavior(), pull_behavior(), rotary_behavior(), slider_behavior(), grid_behavior(), keyboard_behavior(), mfd_behavior(), window_behavior()};
+                                           button_behavior(), switch_behavior(), gear_lever_behavior(), pull_behavior(), rotary_behavior(), slider_behavior(), grid_behavior(), keyboard_behavior(), mfd_behavior(), window_behavior(),
+                                           swinging_behavior(), loose_behavior()};
     return all;
 }
 
 const std::vector<std::pair<Section, std::string>>& sections() {
     static const std::vector<std::pair<Section, std::string>> all{
         {Section::Sticks, "Joysticks"}, {Section::Throttles, "Throttles"}, {Section::Vehicles, "Car, motorcycle"}, {Section::Buttons, "Buttons, switches"},
-        {Section::Dials, "Dials, sliders"}, {Section::Panels, "Panels, screens"}, {Section::Keyboards, "Keyboards"}};
+        {Section::Dials, "Dials, sliders"}, {Section::Panels, "Panels, keyboards"}, {Section::Trinkets, "Trinkets"}};
     return all;
 }
 

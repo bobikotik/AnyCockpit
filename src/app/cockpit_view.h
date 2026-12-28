@@ -56,10 +56,14 @@ private:
     float opacity(int instance) const { return looks_.at(static_cast<size_t>(instance)).opacity; }
     // Each makes one picture of the scene, or a part of it.
     std::optional<ScenePanel> control_picture(const Cockpit& cockpit, int instance, const IVrBackend& vr);
+    std::optional<ScenePanel> away_picture(const Cockpit& cockpit, int instance, const IVrBackend& vr);  // of what has left it, see IControl::away()
+    void finish(ScenePanel& panel, const Cockpit& cockpit, int instance);  // the look of what is in it
+    void add_holders(ScenePanel& panel, const Cockpit& cockpit, int instance, const IVrBackend& vr);
     ScenePanel menu_picture(const Cockpit& cockpit);
     ScenePanel hand_picture(const Cockpit& cockpit, int which, const HandInput& hand);
-    void add_model(std::vector<Item>& items, const Cockpit& cockpit, int instance);
-    template <typename Place> void add_pieces(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place);
+    enum class Nodes { All, Base, Rest };
+    void add_model(std::vector<Item>& items, const Cockpit& cockpit, int instance, Nodes which = Nodes::All);
+    template <typename Place> void add_pieces(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place, Nodes which = Nodes::All);
     template <typename Place> void add_head(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place);
     void add_piece(std::vector<Item>& items, const IControl& control, const Covering& made, const Piece& piece, const Coat& coat, float glow, const Pose& at) const;
     void see_controllers(const IVrBackend& vr);

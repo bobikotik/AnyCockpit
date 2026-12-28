@@ -209,6 +209,7 @@ TEST_CASE("own colours for controls and gloves") {
     r.tap("Look");
     r.tap("Controls: Hologram");
     CHECK_FALSE(r.shows("Main colour"));  // a hologram only has its light
+    r.scroll_down();
     r.tap("Wood and brass");
     r.tap("+");  // the first one: the backlight
     CHECK(r.editor->profile().backlight == Approx(0.1f));
@@ -238,6 +239,7 @@ TEST_CASE("own colours for controls and gloves") {
     r.tap("Undo");
     CHECK(p.cover.paint.main);
     r.tap("Hologram");
+    r.scroll_down();
     r.tap("Wood and brass");  // the same one keeps them
     CHECK(p.cover.paint.main);
 

@@ -8,6 +8,7 @@
     {"id": "right", "type": "grid_panel", "panel": "table", "edge": "right", "angle": 45, "params": {"layout": "free", "width_cm": 30, "depth_cm": 20}, "position": [0, 0, 0], "rotation": [0, 0, 0]},
     {"id": "throttle", "type": "throttle_basic", "panel": "table", "place": [-0.35, 0.03, 0], "position": [0, 0, 0], "rotation": [0, 0, 0]},
     {"id": "stick", "type": "stick_basic", "panel": "table", "place": [0.34, 0.05, 0], "position": [0, 0, 0], "rotation": [0, 0, 0]},
+    {"id": "mug", "type": "coffee_mug", "panel": "table", "place": [0.12, 0.02, 0], "position": [0, 0, 0], "rotation": [0, 0, 0]},
     {"id": "switch1", "type": "toggle", "panel": "front", "slot": [0, 0], "params": {"label": "SW 1", "positions": 2}, "position": [0, 0, 0], "rotation": [0, 0, 0]},
     {"id": "switch2", "type": "toggle", "panel": "front", "slot": [1, 0], "params": {"label": "SW 2", "positions": 2}, "position": [0, 0, 0], "rotation": [0, 0, 0]},
     {"id": "switch3", "type": "toggle", "panel": "front", "slot": [2, 0], "params": {"label": "SW 3", "positions": 2}, "position": [0, 0, 0], "rotation": [0, 0, 0]},

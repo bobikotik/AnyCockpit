@@ -117,6 +117,7 @@ Places tried in the headset are in the templates:
 - Make a panel for every group: weapons, targets, systems, radio, ship. `"params": {"label": "RADIO"}` writes its name on the bar of the panel. What is used in a fight goes near the throttle and in front, the rest to the side.
 - `mfd_panel` has 20 keys `btn_1`… with names on its screen (`"marks"`): for pages of rare commands, in every game; `"middle": "open"` leaves only the frame, to go round a display in the cockpit of the game. `"cover": true` on a `toggle` and a `pull_handle` are for what must not happen by accident, `gear_lever` is for the landing gear.
 - Colours: red for danger, yellow for menus, green for systems, blue for the ship. Labels of up to 5–6 capitals.
+- `coffee_mug`, `drink_can`, `christmas_tree` and `mistletoe` are for the mood and have no channels. Only if the player asks for them.
 - `"mode": "two-sided"` for a throttle whose middle is neutral: the lever holds there and rests there at first. If thrust runs from 0 to 100 %, `"mode": "one-sided"`: it holds at 0, 80 and 100 %; set `"detent_percent"` to where the afterburner of the game begins, and bind `throttle.value` without `part`.
 
 ### 6. Response

@@ -162,6 +162,7 @@ private:
     void release(int hand);
     void settle(Instance& i) const;
     bool on_real(int hand, Vec3 palm) const;
+    void shake();
     bool driving() const;  // a hand is on a control of a car
     void pass_pedals(const std::array<HandFrame, 2>& frames);
     void unpress(int hand);

@@ -1,0 +1,13 @@
+{
+  "name": "Christmas tree",
+  "behavior": "swinging",
+  "bounds": {"center": [0, 0.075, 0], "radius": 0.13},
+  "cells": [2, 2],
+  "mount": [0, 0, 0],
+  "moving_node": "tree",
+  "pivot": [0, 0.016, 0],
+  "touch": {"center": [0, 0.125, 0], "half": [0.02, 0.02]},
+  "swing_deg": 20,
+  "garland": true,
+  "lights": "twinkle"
+}

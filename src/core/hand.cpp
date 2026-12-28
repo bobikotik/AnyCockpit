@@ -35,6 +35,17 @@ Pose between(const Pose& a, const Pose& b, float t) {
 }
 
 float ramp(float x, float from, float to) { return std::clamp((x - from) / (to - from), 0.0f, 1.0f); }
+
+// The pose `rest` with its wrist where that of `live` is.
+std::vector<Pose> moved_to(const std::vector<Pose>& live, std::vector<Pose> rest) {
+    const Pose moved = live[bone::kWrist] * inverse(rest[bone::kWrist]);
+    for (Pose& p : rest) p = moved * p;
+    return rest;
+}
+
+void blend_fingers(std::vector<Pose>& live, const std::vector<Pose>& to, float share) {
+    for (int i = bone::kThumb; i < bone::kCount; ++i) live[i] = between(live[i], to[i], i < bone::kIndex ? share * kThumbShare : share);
+}
 }  // namespace
 
 float bend_of(const std::vector<Pose>& bones, int finger) {
@@ -77,9 +88,7 @@ void open_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, Vec3 aim,
     const float open = std::clamp((kClosed - grip) / (kClosed - kOpen), 0.0f, 1.0f);
     if (open <= 0) return;
 
-    std::vector<Pose> to(rest.size());
-    const Pose moved = live[kWrist] * inverse(rest[kWrist]);
-    for (size_t i = 0; i < rest.size(); ++i) to[i] = moved * rest[i];
+    std::vector<Pose> to = moved_to(live, rest);
     // Joint by joint, so that the finger is straight.
     const Vec3 along = unit(to[kIndexTip].p - to[kIndex + 1].p);
     aim = unit(aim);
@@ -88,7 +97,13 @@ void open_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, Vec3 aim,
             const Pose turn = translation(to[joint].p) * turn_to(unit(to[joint + 1].p - to[joint].p), aim) * translation(to[joint].p * -1.0f);
             for (int i = joint; i <= kIndexTip; ++i) to[i] = turn * to[i];
         }
-    for (int i = kThumb; i < kCount; ++i) live[i] = between(live[i], to[i], i < kIndex ? open * kThumbShare : open);
+    blend_fingers(live, to, open);
+}
+
+void loosen_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, float share) {
+    if (rest.size() != bone::kCount) return;
+    if (live.size() != bone::kCount) live = rest;
+    else blend_fingers(live, moved_to(live, rest), share);
 }
 
 }  // namespace anycockpit

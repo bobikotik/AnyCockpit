@@ -82,6 +82,7 @@ public:
         channels[id + ".rudder"] = {ChannelKind::Axis, rudder_ ? hands_[1].pull - hands_[0].pull : 0};  // + right
         publish_buttons(id, channels, true);
     }
+    Vec3 steering() const override { return {roll_, pitch_, 0}; }
     std::vector<std::string> followers() const override { return {"x", "y"}; }
     void imitate(const std::map<std::string, float>& moves) override {
         roll_ = axis_in(moves, "x"), pitch_ = axis_in(moves, "y");

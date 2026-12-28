@@ -97,6 +97,7 @@ public:
         channels[id + ".brake"] = {ChannelKind::Slider, brake_};
         publish_buttons(id, channels, false);
     }
+    Vec3 steering() const override { return {angle_ / stop_at_, 0, 0}; }
     Pose part(const std::string& node) const override {
         if (node == node_ || node.starts_with(kRim)) return turned(-angle_) * inverse(frame_);
         const int hand = node.ends_with("_left") ? 0 : node.ends_with("_right") ? 1 : -1;

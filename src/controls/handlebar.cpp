@@ -115,6 +115,7 @@ public:
         channels[id + ".clutch"] = {ChannelKind::Slider, twist_ ? pull_[0] : 0};
         publish_buttons(id, channels, false);
     }
+    Vec3 steering() const override { return {angle_ / stop_at_, 0, 0}; }
     Pose part(const std::string& node) const override {
         Pose own;
         if (node == "throttle") own = sleeve();

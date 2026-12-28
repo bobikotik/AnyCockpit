@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "core/hand.h"
 #include "core/order.h"
 #include "platform/log.h"
 #include "editor/menu.h"
@@ -11,7 +12,8 @@
 namespace anycockpit {
 
 namespace {
-constexpr int kMenuPanel = 900, kWristPanel = 901, kHandPanel = 1000;  // panel ids below are control indices
+constexpr int kMenuPanel = 900, kWristPanel = 901, kHandPanel = 1000;  // panel ids below are control indices,
+constexpr int kAwayPanel = 450;                                     // and from here on what has left them
 constexpr float kHandRadius = 0.17f;
 constexpr float kRayGap = 0.012f, kRayShown = 0.045f;  // metres before the fingertip
 constexpr float kNearGlow = 0.45f, kPointedGlow = 0.7f, kGlowSeconds = 0.08f, kPinchSeconds = 0.05f;
@@ -42,11 +44,13 @@ Pose head_place(const IControl& control, const std::string& node, const HeadShap
     return control.part(std::string(kHead) + (left ? "_left" : "_right")) * control.held_buttons(left ? 0 : 1)->pressed(node, shape);
 }
 
+bool is_base(const std::string& node) { return node.starts_with("base"); }
+
 // A node of the model. What stands on the base changes with it, a handle only moves; see controls/size.h.
 Pose place(const Cockpit::Instance& i, const Pose& world, const std::string& node) {
     const Pose at = world * i.control->part(node);
     if (i.whole != 1 || i.base == 1) return at;
-    return at * (node.rfind("base", 0) == 0 ? scaled(i.base) : translation(i.shift));
+    return at * (is_base(node) ? scaled(i.base) : translation(i.shift));
 }
 void style(std::vector<Item>& items, size_t from, const Cover& as) {
     for (size_t k = from; k < items.size(); ++k) items[k].style = as.style;
@@ -197,7 +201,10 @@ void CockpitView::pinch(int which, const Cockpit& cockpit, const HandInput& hand
     else h.pinching += ((lever >= 0 ? 1.0f : 0.0f) - h.pinching) * blend;
     if (h.pinching < 0.01f) {
         h.pinching = 0;
-        renderer_.update_mesh(h.now->id, h.now->mesh.pose(hand.bones));
+        const int held = cockpit.held_by(which);
+        std::vector<Pose> bones = hand.bones;
+        if (const float open = held >= 0 ? cockpit.instances()[held].control->loose_grip() : 0; open > 0) loosen_hand(bones, h.bare.rest_bones(), open);
+        renderer_.update_mesh(h.now->id, h.now->mesh.pose(bones));
         return;
     }
     std::vector<Pose> bones = hand.bones.empty() ? h.bare.rest_bones() : hand.bones;
@@ -313,12 +320,12 @@ void CockpitView::light_up(const Cockpit& cockpit, const IVrBackend& vr, float b
 
 // The model as this control stands. `place` says where each node of it is.
 template <typename Place>
-void CockpitView::add_pieces(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place) {
+void CockpitView::add_pieces(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place, Nodes which) {
     const auto& pieces = models_.at(type);
     const auto& coats = made.coats.at(type);
     for (size_t k = 0; k < pieces.size(); ++k) {
         const Piece& p = pieces[k];
-        if (!drawn(control, p.node, side)) continue;
+        if (!drawn(control, p.node, side) || (which != Nodes::All && is_base(p.node) != (which == Nodes::Base))) continue;
         add_piece(items, control, made, p, coats[k], glow, place(p.node));
     }
 }
@@ -358,10 +365,11 @@ void CockpitView::see_controllers(const IVrBackend& vr) {
     }
 }
 
-void CockpitView::add_model(std::vector<Item>& items, const Cockpit& cockpit, int n) {
+void CockpitView::add_model(std::vector<Item>& items, const Cockpit& cockpit, int n, Nodes which) {
     const auto& i = cockpit.instances()[n];
     const Pose world = cockpit.world(i);
-    add_pieces(items, i.type.type, *i.control, covering(n), glow_[n], i.side(), [&](const std::string& node) { return place(i, world, node); });
+    add_pieces(items, i.type.type, *i.control, covering(n), glow_[n], i.side(), [&](const std::string& node) { return place(i, world, node); }, which);
+    if (which == Nodes::Base) return;
     add_head(items, i.type.type, *i.control, covering(n), glow_[n], i.side(), [&](const Pose& at) { return world * at; });
 }
 
@@ -417,26 +425,50 @@ std::optional<ScenePanel> CockpitView::control_picture(const Cockpit& cockpit, i
     panel.fine = i.board && i.board->carries && !i.board->free;
     const bool visible = shown_[n] > kInvisible;
     if (!visible && i.holder < 0) return std::nullopt;  // costs nothing
-    const Covering& made = covering(n);
-    if (visible) add_model(panel.items, cockpit, n);
+    const bool away = i.control->away().has_value();
+    if (visible) add_model(panel.items, cockpit, n, away ? Nodes::Base : Nodes::All);
     if (visible) add_decoration(panel.items, cockpit, n);
     if (const auto screen = i.control->screen(); visible && screen) add_screen(panel.items, world, *screen, vr.head());
+    finish(panel, cockpit, n);
+    if (!away) add_holders(panel, cockpit, n, vr);
+    return panel;
+}
+
+std::optional<ScenePanel> CockpitView::away_picture(const Cockpit& cockpit, int n, const IVrBackend& vr) {
+    const auto& i = cockpit.instances()[n];
+    const auto away = i.control->away();
+    if (!away) return std::nullopt;
+    ScenePanel panel;
+    panel.id = kAwayPanel + n;
+    panel.center = cockpit.world(i).apply(away->center);
+    panel.radius = away->radius * std::max(i.whole, 1.0f);  // the hand stays as large as it is
+    if (shown_[n] > kInvisible) add_model(panel.items, cockpit, n, Nodes::Rest);
+    finish(panel, cockpit, n);
+    add_holders(panel, cockpit, n, vr);
+    return panel;
+}
+
+void CockpitView::finish(ScenePanel& panel, const Cockpit& cockpit, int n) {
+    const int on = cockpit.instances()[n].panel;
+    const Covering& made = covering(n);
     // Fainter than its panel: the panel shows through, not the game behind it.
-    const bool veil = i.panel >= 0 && (opacity(n) < opacity(i.panel) || (made.cover.style == Style::Hologram && covering(i.panel).cover.style == Style::Metal));
-    for (Item& item : panel.items) item.opacity = shown_[n], item.veil = veil;
+    const bool veil = on >= 0 && (opacity(n) < opacity(on) || (made.cover.style == Style::Hologram && covering(on).cover.style == Style::Metal));
+    for (Item& item : panel.items) item.opacity = shown_[n], item.veil = veil, item.night = backlight;
     style(panel.items, 0, made.cover);
-    const size_t hands = panel.items.size();
-    // Drawn together with the control, so that fingers and handle cover each other correctly.
+}
+
+// The hands that hold it. Drawn together with the control, so that fingers and handle cover each other correctly.
+void CockpitView::add_holders(ScenePanel& panel, const Cockpit& cockpit, int n, const IVrBackend& vr) {
+    const size_t from = panel.items.size();
+    const bool through = cockpit.instances()[n].control->seats_hand() && covering(n).cover.style == Style::Hologram;  // the light of a hologram shows through the fingers
     for (int hand = 0; hand < 2; ++hand) {
         if (cockpit.held_by(hand) != n) continue;
         const HandInput& h = vr.hand(hand);
         panel.live = true;
-        add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device,
-                 h, i.control->seats_hand() && made.cover.style == Style::Hologram ? 0.4f : 0.8f, glove_opacity_held);  // the light of a hologram shows through the fingers
+        add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device, h, through ? 0.4f : 0.8f, glove_opacity_held);
     }
-    style(panel.items, hands, coverings_.front().cover);
-    for (Item& item : panel.items) item.night = backlight;
-    return panel;
+    style(panel.items, from, coverings_.front().cover);
+    for (size_t k = from; k < panel.items.size(); ++k) panel.items[k].night = backlight;
 }
 
 ScenePanel CockpitView::menu_picture(const Cockpit& cockpit) {
@@ -541,6 +573,8 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
             flat.back() = Seen::Flat{rigid(cockpit.world(i)) * translation({0, 0.002f * (hinged(i.mount) ? 0.0f : static_cast<float>(cockpit.depth(n))), 0}), i.board->half_x, i.board->half_z};
         panels.push_back(std::move(panel));
     }
+    for (const int n : order)
+        if (auto away = away_picture(cockpit, n, vr)) panels.push_back(std::move(*away));
     if (cockpit.menu()) panels.push_back(menu_picture(cockpit));
     for (int n = 0; n < 2; ++n)
         if (vr.hand(n).valid && cockpit.held_by(n) < 0) panels.push_back(hand_picture(cockpit, n, vr.hand(n)));

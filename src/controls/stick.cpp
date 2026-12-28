@@ -76,6 +76,7 @@ public:
         roll_ = axis_in(moves, "x"), pitch_ = axis_in(moves, "y"), twist_ = axis_in(moves, "twist");
         buttons_.imitate(moves);
     }
+    Vec3 steering() const override { return {roll_, pitch_, 0}; }
     void tick(float dt) override { buttons_.tick(dt); }
 
 private:

@@ -509,12 +509,21 @@ void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
             menu_->scroll(n, frames[n].state.stick_y, dt);
             hands_[n].haptic = strongest(hands_[n].haptic, menu_->take_haptic(n));
         }
+    shake();
     pass_pedals(frames);
     const bool in_use = hands_[0].holding >= 0 || hands_[1].holding >= 0;
     for (Hand& h : hands_) {
         const bool hide = h.holding >= 0 || h.pointer.instance >= 0 || h.near_control || (in_use && hide_both_) || editing_ || menu_open();
         h.hide_for = hide ? kHideAfter : h.hide_for - dt;
     }
+}
+
+// In a turn everything is thrown outwards, and to the pilot when the nose goes up.
+void Cockpit::shake() {
+    Vec3 all;
+    for (const Instance& i : instances_) all = all + i.control->steering();
+    const Vec3 push = seat_.rotate({-std::clamp(all.x, -1.0f, 1.0f), 0, std::clamp(all.y, -1.0f, 1.0f)});
+    for (Instance& i : instances_) i.control->sway(rigid(inverse(world(i))).rotate(push));
 }
 
 Pose Cockpit::shown_palm(int hand) const {
