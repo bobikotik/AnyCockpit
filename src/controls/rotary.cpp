@@ -5,7 +5,7 @@
 //   pos_1..pos_10      pressed while it stands there
 //   press_1..press_10  pressed while it stands there: turn to what is wanted, then push
 // With "turn": "endless" it goes round without an end, and only the first three work.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,12 +37,12 @@ class Rotary final : public IControl {
 public:
     explicit Rotary(const nlohmann::json& p)
         : node_(p.value("moving_node", "knob")),
-          grip_{vec3(p.at("grip").at("center")), p.at("grip").at("radius").get<float>()},
+          grip_(grip_from_json(p)),
           count_(p.value("positions", 4)),
           step_(p.value("step_deg", 25.0f)),
           dial_(p.value("dial_radius", 0.0f)),
           names_(p.value("marks", std::vector<std::string>{})),
-          label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f, p.value("dial_radius", 0.0f) > 0 ? 2 * kLabelFit : kLabelFit} {
+          label_(label_from_json(p, p.value("dial_radius", 0.0f) > 0 ? 2 * kLabelFit : kLabelFit)) {
         const std::string turn = p.value("turn", "endless");
         if (turn != "endless" && turn != "marks") throw std::runtime_error("rotary: turn must be \"endless\" or \"marks\"");
         endless_ = turn == "endless";
@@ -121,11 +121,10 @@ public:
             queue_ -= way_;
             pulse_left_ = kPulse;
         }
-        const float to = angle();
-        shown_ = std::fabs(to - shown_) < 0.1f ? to : shown_ + (to - shown_) * (1 - std::exp(-dt / kSettle));
+        shown_ = followed(shown_, angle(), 0.1f, kSettle, dt);
     }
     void publish(const std::string& id, Channels& channels) const override {
-        const auto put = [&](const std::string& name, bool on) { channels[id + "." + name] = {ChannelKind::Button, on ? 1.0f : 0.0f}; };
+        const auto put = [&](const std::string& name, bool on) { channels[id + "." + name] = as_button(on); };
         put("next", pulse_left_ > 0 && way_ > 0);
         put("previous", pulse_left_ > 0 && way_ < 0);
         put("press", pressed());

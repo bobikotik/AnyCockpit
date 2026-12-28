@@ -1,6 +1,6 @@
 // Steering wheel, held by one hand or both. "held": "rim": anywhere on it, the hands may slide and it turns as often as its
 // range allows; the heads with the buttons go along the rim with the hands. "sides": each hand on its own grip, as in a racing car.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <array>
@@ -8,8 +8,6 @@
 #include <cstdlib>
 #include <string_view>
 #include <utility>
-
-#include "core/feel.h"
 
 namespace anycockpit {
 
@@ -25,10 +23,11 @@ constexpr std::string_view kRim = "rim_";
 
 float wrapped(float degrees) { return std::remainder(degrees, 360.0f); }
 
-class Wheel final : public IControl {
+class Wheel final : public HeldByTwo {
 public:
     explicit Wheel(const nlohmann::json& p)
-        : node_(p.value("moving_node", "wheel")),
+        : HeldByTwo(p),
+          node_(p.value("moving_node", "wheel")),
           frame_(translation(vec3(p.at("center"))) * rotation({1, 0, 0}, -p.value("rake_deg", 0.0f))),
           rim_(p.at("rim").get<float>()),
           reach_(p.at("grip_radius").get<float>()),
@@ -36,13 +35,11 @@ public:
           response_(response_from(p, "steer", {0, p.value("curve", 1.0f)})),
           returns_(p.value("returns", true)),
           sides_(p.value("held", "rim") == "sides"),
-          paddle_(p.contains("paddle_pivot") ? vec3(p.at("paddle_pivot")) : Vec3{}),
-          hands_{Hand{p}, Hand{p}} {
+          paddle_(p.contains("paddle_pivot") ? vec3(p.at("paddle_pivot")) : Vec3{}) {
         if (!(rim_ > 0.02f) || !(stop_at_ > 0)) throw std::runtime_error("wheel: rim and range_deg must be positive");
         if (!sides_ && p.value("held", "rim") != "rim") throw std::runtime_error("wheel: held must be \"rim\" or \"sides\"");
     }
 
-    bool two_handed() const override { return true; }
     bool drives() const override { return true; }
     void pedals(float left, float right) override { brake_ = left, gas_ = right; }
 
@@ -62,9 +59,8 @@ public:
             stop_.reset(angle_ / stop_at_);
             away_ = false;
         }
-        h.on = true;
+        take(s.hand);
         h.at = angle_of(s.palm.p).value_or(-90);
-        h.haptic = {};
         settle();
         hold(s);
     }
@@ -76,51 +72,30 @@ public:
             const float moved = wrapped(*at - h.at);
             h.at = *at;
             h.wants -= moved;
-            const Hand& other = hands_[1 - s.hand];
-            const float wanted = !sides_ ? angle_ - (other.on ? moved / 2 : moved) : other.on ? (h.wants + other.wants) / 2 : h.wants;
+            const bool both = on(1 - s.hand);
+            const float wanted = !sides_ ? angle_ - (both ? moved / 2 : moved) : both ? (h.wants + hands_[1 - s.hand].wants) / 2 : h.wants;
             angle_ = std::clamp(wanted, -stop_at_, stop_at_);
         }
-        h.haptic = strongest(h.haptic, h.buttons.update(s, true));  // the trigger is a pedal, not a button
-        const Haptic felt = movement();
-        for (Hand& each : hands_)
-            if (each.on) each.haptic = strongest(each.haptic, felt);
+        feel(s.hand, buttons_[s.hand].update(s, true));  // the trigger is a pedal, not a button
+        feel(movement());
     }
     void release(int hand) override {
         Hand& h = hands_[hand];
-        h.on = false;
-        h.buttons.clear();
+        let_go(hand);
         h.slid = wrapped(h.at - side(hand) + angle_);
         settle();
     }
     void tick(float dt) override {
-        for (Hand& h : hands_) {
-            h.buttons.tick(dt);
-            h.slid = std::fabs(h.slid) < 0.1f ? 0 : h.slid * std::exp(-kParkRate * dt);
-        }
-        if (!returns_ || held()) return;
-        const float step = std::max(std::fabs(angle_) * kReturnRate, kReturnLeast) * dt;
-        angle_ = std::fabs(angle_) <= step ? 0 : angle_ - std::copysign(step, angle_);
+        tick_buttons(dt);
+        for (Hand& h : hands_) h.slid = std::fabs(h.slid) < 0.1f ? 0 : h.slid * std::exp(-kParkRate * dt);
+        if (returns_ && !held()) angle_ = sprung(angle_, kReturnRate, kReturnLeast, dt);
     }
 
     void publish(const std::string& id, Channels& channels) const override {
         channels[id + ".steer"] = {ChannelKind::Axis, response_.apply(angle_ / stop_at_)};  // + right
         channels[id + ".gas"] = {ChannelKind::Slider, gas_};
         channels[id + ".brake"] = {ChannelKind::Slider, brake_};
-        for (int n = 0; n < 2; ++n) {
-            const std::string side = id + (n ? ".right" : ".left");
-            hands_[n].buttons.publish(side, channels);
-            channels.erase(side + ".trigger");
-        }
-    }
-    std::vector<Tunable> tunables() const override {
-        std::vector<Tunable> all{{"steer", response_, angle_ / stop_at_}};
-        const size_t own = all.size();
-        for (const Hand& h : hands_) h.buttons.add_tunable(all);
-        if (all.size() > own + 1) {  // one setting for both thumbs: the one that moves is shown
-            all[own].deflection = std::max(all[own].deflection, all[own + 1].deflection);
-            all.pop_back();
-        }
-        return all;
+        publish_buttons(id, channels, false);
     }
     Pose part(const std::string& node) const override {
         if (node == node_ || node.starts_with(kRim)) return turned(-angle_) * inverse(frame_);
@@ -129,9 +104,9 @@ public:
         if (without_side(node) == "paddle") {
             const Vec3 pivot{hand ? paddle_.x : -paddle_.x, paddle_.y, paddle_.z};
             const float pull = hand ? gas_ : brake_;
-            return turned(-angle_) * translation(pivot) * rotation({0, 1, 0}, (hand ? -kPaddleSwing : kPaddleSwing) * pull) * translation(pivot * -1.0f) * inverse(frame_);
+            return turned(-angle_) * about(pivot, rotation({0, 1, 0}, (hand ? -kPaddleSwing : kPaddleSwing) * pull)) * inverse(frame_);
         }
-        return turned(head_at(hand)) * hands_[hand].buttons.part(node).value_or(Pose{}) * inverse(frame_);
+        return turned(head_at(hand)) * buttons_[hand].part(node).value_or(Pose{}) * inverse(frame_);
     }
     bool hidden(const std::string& node) const override {
         if (!node.starts_with(kRim)) return false;
@@ -142,32 +117,26 @@ public:
         }
         return false;
     }
-    bool lit(const std::string& node) const override { return node != node_ && hands_[node.ends_with("_left") ? 0 : 1].buttons.lit(node); }
-    bool seats_hand() const override { return hands_[0].buttons.palm(0).has_value(); }
     Pose hand_anchor(int hand) const override {
-        if (const auto palm = hands_[hand].buttons.palm(hand)) return turned(head_at(hand)) * *palm;
+        if (const auto palm = buttons_[hand].palm(hand)) return turned(head_at(hand)) * *palm;
         return turned(sides_ ? side(hand) - angle_ : hands_[hand].at) * translation({rim_, 0, 0});
     }
-    Haptic take_haptic(int hand) override { return std::exchange(hands_[hand].haptic, {}); }
 
 private:
+    std::vector<Tunable> axes() const override { return {{"steer", response_, angle_ / stop_at_}}; }
+
     struct Hand {
-        explicit Hand(const nlohmann::json& params) : buttons(params) {}
-        bool on = false;
         float at = 0;  // where it is on the rim: degrees, counterclockwise from the right
         float wants = 0;  // the angle of the wheel by this hand alone, also past the stops
         float slid = 0;   // how far its head still is from its place on the wheel, after letting go
-        Haptic haptic;
-        HeldButtons buttons;
     };
 
-    bool held() const { return hands_[0].on || hands_[1].on; }
     static float side(int hand) { return hand ? 0.0f : 180.0f; }
     Pose turned(float degrees) const { return frame_ * rotation({0, 0, 1}, degrees); }
     // By how much the head of a hand is turned from where it is in the model.
     float head_at(int hand) const {
         const Hand& h = hands_[hand];
-        return h.on && !sides_ ? h.at - side(hand) : (sides_ ? 0 : h.slid) - angle_;
+        return on(hand) && !sides_ ? h.at - side(hand) : (sides_ ? 0 : h.slid) - angle_;
     }
     void settle() {  // a hand that comes or goes does not turn it
         for (Hand& h : hands_) h.wants = angle_;
@@ -211,7 +180,7 @@ private:
 Behavior wheel_behavior() {
     return {.name = "wheel", .make = make<Wheel>, .shelf = Behavior::Shelf::Held, .place = translation({0, -0.35f, -0.45f}),
             .settings = {{"range_deg", "Lock to lock, °", 180, 1080, 90},
-                         {"returns", "Returns to centre", 0, 0, 0, {{"yes", true}, {"no", false}}},
+                         yes_no("returns", "Returns to centre", true),
                          ministick_setting()},
             .more = {"curve", "held", "paddle_pivot"},
             .reference = "- `held`: `\"rim\"`, the hands may take it anywhere and slide; `\"sides\"`, each hand has its own grip and stays on it. It belongs to the model.\n"};

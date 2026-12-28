@@ -82,6 +82,9 @@ inline Pose rotation(Vec3 a, float deg) {
     return r;
 }
 
+// The same turn about an axis through this point.
+inline Pose about(Vec3 pivot, const Pose& turn) { return translation(pivot) * turn * translation(pivot * -1.0f); }
+
 // Frustum given by the tangents of its sides; left and down are negative.
 struct Fov { float left = -1, right = 1, down = -1, up = 1; };
 

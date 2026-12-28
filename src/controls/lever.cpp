@@ -3,7 +3,7 @@
 // Two-sided: the middle is zero and has a detent. One-sided: thrust from 0 to 100 %, with detents at both ends and at a mark
 // between them, where many games begin the afterburner. In a detent the handle stands still until the hand has moved far enough.
 // With "rest_mm" it does so everywhere: a lever that has stopped does not follow a trembling hand, only a real push.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <array>
@@ -12,26 +12,22 @@
 #include <string>
 #include <utility>
 
-#include "core/feel.h"
-
 namespace anycockpit {
 
 namespace {
 
-class Lever final : public IControl {
+class Lever final : public HeldByOne {
 public:
     explicit Lever(const nlohmann::json& p)
-        : node_(p.value("moving_node", "handle")),
+        : HeldByOne(p),
           swing_(p.value("swing_deg", 0.0f)),
           pivot_(swing_ != 0 ? vec3(p.at("pivot")) : Vec3{}),
           travel_(swing_ != 0 ? Vec3{} : vec3(p.at("travel"))),
-          grip_{vec3(p.at("grip").at("center")), p.at("grip").at("radius").get<float>()},
           one_sided_(one_sided(p)),
           mark_(one_sided_ ? p.value("detent_percent", 80.0f) / 100 : 0.5f),
           notches_(one_sided_ ? std::vector<float>{0, mark_ * 100, 100} : p.value("notches_percent", std::vector<float>{0, 50, 100})),
           value_(std::clamp(p.value("initial", p.contains("mode") && !one_sided_ ? 0.5f : 0.0f), 0.0f, 1.0f)),
-          rest_(p.value("rest_mm", 0.0f) / 1000),
-          buttons_(p) {
+          rest_(p.value("rest_mm", 0.0f) / 1000) {
         if (!(rest_ >= 0 && rest_ <= 0.03f)) throw std::runtime_error("lever: rest_mm must be 0..30");
         if (!(swing_ >= 0 && swing_ <= 90)) throw std::runtime_error("lever: swing_deg must be 0..90");
         way_ = swing_ != 0 ? std::hypot(grip_.center.y - pivot_.y, grip_.center.z - pivot_.z) * swing_ / kDegreesPerRadian : length(travel_);
@@ -52,12 +48,12 @@ public:
     }
 
     float at() const { return handle(); }  // 0..1, what the game gets
-    Pose moved() const {
+    Pose moved() const override {
         if (swing_ == 0) return translation(travel_ * handle());
-        return translation(pivot_) * rotation({1, 0, 0}, swing_ * handle()) * translation(pivot_ * -1.0f);
+        return about(pivot_, rotation({1, 0, 0}, swing_ * handle()));
     }
+    using HeldByOne::feel;
 
-    GripPoint grip() const override { return {moved().apply(grip_.center), grip_.radius}; }
     void grab(const HandState& hand) override {
         from_ = hand.palm.p;
         value_at_grab_ = value_;
@@ -70,20 +66,14 @@ public:
         palm_ = hand.palm.p;
         if (standing_) {
             if (std::fabs(since(stood_at_, palm_)) * way_ < rest_) {
-                haptic_ = strongest(haptic_, buttons_.update(hand));
+                feel(buttons_.update(hand));
                 return;
             }
             standing_ = false;
             value_at_grab_ = value_;  // goes on from here without a jump
             from_ = palm_;
         }
-        const float wanted = value_at_grab_ + since(from_, hand.palm.p);
-        value_ = std::clamp(wanted, 0.0f, 1.0f);
-        // Pushing past the end stop must not have to be undone before the lever moves back.
-        if (wanted != value_) {
-            value_at_grab_ = value_;
-            from_ = hand.palm.p;
-        }
+        value_ = within_way(value_at_grab_ + since(from_, hand.palm.p), 0, 1, value_at_grab_);
         Haptic felt = buttons_.update(hand);
         if (steps_.update({handle(), 0, 0})) felt = strongest(felt, haptic::step(0.22f));
         for (const float mark : notches_.update(value_ * 100))
@@ -96,7 +86,7 @@ public:
             felt = strongest(felt, caught_ < 0 ? haptic::kUnlock : end ? haptic::kNotch : haptic::kLock);
         }
         if (stop_.update(value_ * 2 - 1)) felt = haptic::kStop;
-        haptic_ = strongest(haptic_, felt);
+        feel(felt);
     }
     void release(int) override {
         held_ = standing_ = false;
@@ -106,18 +96,6 @@ public:
     void publish(const std::string& id, Channels& channels) const override {
         channels[id + ".value"] = {ChannelKind::Slider, handle()};
         buttons_.publish(id, channels);
-    }
-    Pose part(const std::string& node) const override {
-        const Pose slid = moved();
-        if (const auto button = buttons_.part(node)) return slid * *button;
-        return without_side(node) == node_ ? slid : Pose{};
-    }
-    Pose hand_anchor(int hand) const override { return moved() * buttons_.palm(hand).value_or(translation(grip_.center)); }
-    bool seats_hand() const override { return buttons_.palm(0).has_value(); }
-    std::vector<Tunable> tunables() const override {
-        std::vector<Tunable> all;
-        buttons_.add_tunable(all);
-        return all;
     }
     // Marks beside the slot show which mode it is.
     void decorate(Decoration& d) const override {
@@ -131,7 +109,6 @@ public:
         mark(mark_, one_sided_ ? percent_.c_str() : "0");
         mark(1, one_sided_ ? "100" : "");
     }
-    bool lit(const std::string& node) const override { return buttons_.lit(node); }
     std::vector<std::string> followers() const override {
         std::vector<std::string> all{"value"};
         HeldButtons::add_followers(all);
@@ -151,8 +128,6 @@ public:
             stand(palm_);
         }
     }
-    Haptic take_haptic(int) override { return std::exchange(haptic_, {}); }
-    void feel(Haptic h) { haptic_ = strongest(haptic_, h); }
 
 private:
     static constexpr float kStill = 0.003f, kStillSeconds = 0.3f;  // metres; moved less than that for so long: it has stopped
@@ -160,8 +135,7 @@ private:
     // How far a hand that went from one place to another pushes the lever, as a share of the travel.
     float since(Vec3 from, Vec3 to) const {
         if (swing_ == 0) return dot(to - from, travel_) / dot(travel_, travel_);
-        const auto angle = [&](Vec3 at) { return std::atan2(at.y - pivot_.y, pivot_.z - at.z) * kDegreesPerRadian; };
-        return (angle(to) - angle(from)) / swing_;
+        return (swing_angle(to, pivot_) - swing_angle(from, pivot_)) / swing_;
     }
 
     void stand(Vec3 palm) {
@@ -194,11 +168,9 @@ private:
         return between(1, 1);
     }
 
-    std::string node_;
     float swing_;  // degrees; 0: it slides
     Vec3 pivot_, travel_;
     float way_ = 0;  // of the grip from end to end, metres
-    GripPoint grip_;
     bool one_sided_;
     float mark_;  // where the main detent is
     Notches notches_;
@@ -211,12 +183,10 @@ private:
     int caught_ = -1;
     std::optional<Vec3> scale_;  // beside the slot at 0 %
     std::string percent_ = std::to_string(std::lround(mark_ * 100));
-    Haptic haptic_;
     float rest_;  // metres the hand must move to push a lever that stands
     bool held_ = false, standing_ = false;
     Vec3 palm_, stood_at_;
     float still_value_ = 0, still_for_ = 0;
-    HeldButtons buttons_;
 };
 
 // Two levers side by side, one for each engine, and a switch that says which of them the hand takes: left, both, right.
@@ -268,8 +238,7 @@ public:
     GripPoint pinch() const override { return {switch_ + Vec3{knob(), 0.006f, 0}, 0.035f}; }
     void pinched(Vec3 by) override {
         if (!std::exchange(pinched_, true)) from_ = static_cast<float>(chosen_);
-        const float wanted = from_ + by.x / step_, to = std::clamp(wanted, 0.0f, 2.0f);
-        from_ += to - wanted;  // beyond the end: on the way back it answers at once
+        const float to = within_way(from_ + by.x / step_, 0, 2, from_);
         const int was = chosen_;
         if (std::fabs(to - static_cast<float>(chosen_)) > 0.65f) choose(static_cast<int>(std::lround(to)));
         lean_ = to - static_cast<float>(chosen_);

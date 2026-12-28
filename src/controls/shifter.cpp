@@ -1,11 +1,9 @@
 // Gear lever: an H-shaped gate where a gear stays engaged, or a sequential one that springs back.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
-
-#include "core/feel.h"
 
 namespace anycockpit {
 
@@ -25,14 +23,12 @@ const char* channel_of(int gear) {
     return kNames[gear];
 }
 
-class Shifter final : public IControl {
+class Shifter final : public HeldByOne {
 public:
     explicit Shifter(const nlohmann::json& p)
-        : node_(p.value("moving_node", "handle")),
+        : HeldByOne(p),
           pivot_(vec3(p.at("pivot"))),
-          grip_{vec3(p.at("grip").at("center")), p.at("grip").at("radius").get<float>()},
-          plate_(p.at("plate_height").get<float>()),
-          buttons_(p) {
+          plate_(p.at("plate_height").get<float>()) {
         const std::string gate = p.value("gate", "6");
         if (gate == "sequential") gears_ = {{kDown, kUp}};
         else if (gate == "5") gears_ = {{1, 2}, {3, 4}, {5, kReverse}};
@@ -45,7 +41,6 @@ public:
     }
 
     bool drives() const override { return true; }
-    GripPoint grip() const override { return {tilt().apply(grip_.center), grip_.radius}; }
 
     void grab(const HandState& hand) override {
         held_ = true;
@@ -56,12 +51,9 @@ public:
         hold(hand);
     }
     void hold(const HandState& hand) override {
-        float x = base_x_ + hand.palm.p.x - from_.x;
-        float y = base_y_ - (hand.palm.p.z - from_.z);  // + forward
-        // Pushing past the end must not have to be undone before the lever moves back.
-        if (const float in = std::clamp(x, column_x(0), column_x(last())); in != x) base_x_ += in - x, x = in;
-        if (const float in = std::clamp(y, -kThrow, kThrow); in != y) {
-            base_y_ += in - y, y = in;
+        float x = within_way(base_x_ + hand.palm.p.x - from_.x, column_x(0), column_x(last()), base_x_);
+        const float forward = base_y_ - (hand.palm.p.z - from_.z), y = within_way(forward, -kThrow, kThrow, base_y_);
+        if (y != forward) {
             if (side_) base_x_ += column_x(column_) - x, x = column_x(column_);  // the gear is in: the next way starts from it
         }
 
@@ -114,25 +106,15 @@ public:
     void tick(float dt) override {
         buttons_.tick(dt);
         if (!side_) neutral_for_ += dt;
-        const float blend = 1 - std::exp(-dt / kSettle);
-        const auto follow = [blend](float& shown, float to) { shown = std::fabs(to - shown) < 0.0002f ? to : shown + (to - shown) * blend; };
-        follow(shown_x_, x_);
-        follow(shown_y_, y_);
+        shown_x_ = followed(shown_x_, x_, 0.0002f, kSettle, dt);
+        shown_y_ = followed(shown_y_, y_, 0.0002f, kSettle, dt);
     }
 
     void publish(const std::string& id, Channels& channels) const override {
-        for (int gear = 1; gear <= kDown; ++gear) channels[id + channel_of(gear)] = {ChannelKind::Button, gear == gear_ ? 1.0f : 0.0f};
+        for (int gear = 1; gear <= kDown; ++gear) channels[id + channel_of(gear)] = as_button(gear == gear_);
         buttons_.publish(id, channels);
         channels.erase(id + ".trigger");
     }
-    std::vector<Tunable> tunables() const override {
-        std::vector<Tunable> all;
-        buttons_.add_tunable(all);
-        return all;
-    }
-    Pose part(const std::string& node) const override { return node == node_ ? tilt() : Pose{}; }
-    Pose hand_anchor(int) const override { return tilt() * translation(grip_.center); }
-    Haptic take_haptic(int) override { return std::exchange(haptic_, {}); }
 
     // The gate is where the lever passes through the plate.
     void decorate(Decoration& d) const override {
@@ -173,19 +155,16 @@ private:
         gear_ = now;
     }
     void feel(Haptic h) {
-        if (held_) haptic_ = strongest(haptic_, h);
+        if (held_) HeldByOne::feel(h);
     }
-    Pose tilt() const {
+    Pose moved() const override {
         const float side = std::asin(shown_x_ / length_), forward = std::asin(shown_y_ / length_ / std::cos(side));
-        return translation(pivot_) * rotation({1, 0, 0}, -forward * kDegreesPerRadian) * rotation({0, 0, 1}, -side * kDegreesPerRadian) * translation(pivot_ * -1.0f);
+        return about(pivot_, rotation({1, 0, 0}, -forward * kDegreesPerRadian) * rotation({0, 0, 1}, -side * kDegreesPerRadian));
     }
 
-    std::string node_;
     Vec3 pivot_;
-    GripPoint grip_;
     float plate_, length_ = 0;
     std::vector<Column> gears_;
-    HeldButtons buttons_;
     bool held_ = false;
     int column_ = 0, side_ = 0;  // the gear slot it is in: 1 forward, -1 back, 0 the neutral lane
     float x_ = 0, y_ = 0;        // of the knob: right, forward

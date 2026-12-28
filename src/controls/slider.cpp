@@ -3,7 +3,7 @@
 // A finger or the ray puts the cap where it touches and moves it on from there; taken with the trigger, the cap follows the hand
 // from where it stands. With "steps" it only stops at that many equal steps, with "middle" it holds in the middle, with
 // "spring" it returns there when let go.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,7 +23,7 @@ public:
         : node_(p.value("moving_node", "cap")), start_(vec3(p.at("start"))), travel_(vec3(p.at("travel"))),
           spring_(p.value("spring", false)), middle_(spring_ || p.value("middle", false)), steps_(p.value("steps", 0)),
           hand_(std::clamp(p.value("initial", middle_ ? 0.5f : 0.0f), 0.0f, 1.0f)),
-          label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f, kLabelFit} {
+          label_(label_from_json(p)) {
         const float way = length(travel_), wide = p.value("half_width", 0.015f);
         if (way < 0.01f) throw std::runtime_error("slider: travel is too short");
         if (steps_ < 0 || steps_ > kMostSteps) throw std::runtime_error("slider: steps must be 0..10");
@@ -44,8 +44,7 @@ public:
     void pinched(Vec3 by) override {
         if (!std::exchange(pinched_, true)) from_ = level();
         const float wanted = from_ + dot(by, travel_) / dot(travel_, travel_);
-        from_ += std::clamp(wanted, 0.0f, 1.0f) - wanted;  // beyond the end: on the way back it answers at once
-        move(wanted);
+        move(within_way(wanted, 0, 1, from_));
     }
     void unpinch() override {
         pinched_ = false;
@@ -118,8 +117,8 @@ private:
 
 Behavior slider_behavior() {
     return {.name = "slider", .make = make<Slider>, .shelf = Behavior::Shelf::ForPanels, .label = "SL",
-            .settings = {{"middle", "Holds in the middle", 0, 0, 0, {{"no", false}, {"yes", true}}},
-                         {"spring", "Returns to middle", 0, 0, 0, {{"no", false}, {"yes", true}}},
+            .settings = {yes_no("middle", "Holds in the middle", false),
+                         yes_no("spring", "Returns to middle", false),
                          {"steps", "Steps", 0, kMostSteps, 1}},
             .more = {"initial"},
             .reference = "- `steps` — 0 is smooth; 3 stops at 0, 1/3, 2/3 and 1, for flaps\n"

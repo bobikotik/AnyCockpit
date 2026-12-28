@@ -1,14 +1,12 @@
 #include <algorithm>
 #include <cmath>
 
-#include "controls/control.h"
-#include "core/feel.h"
+#include "controls/held.h"
 
 namespace anycockpit {
 
 namespace {
 constexpr float kLongestTap = 0.25f;
-constexpr float kTapSeconds = 0.12f;  // long enough for a game running at a low frame rate
 constexpr Response kMini{0.12f, 1.3f};
 
 bool is_hat(const nlohmann::json& params) {
@@ -36,8 +34,6 @@ std::optional<std::array<Pose, 2>> heads_of(const nlohmann::json& params) {
     };
     return std::array{turned(-1), turned(1)};
 }
-
-Pose about(Vec3 pivot, const Pose& turn) { return translation(pivot) * turn * translation(pivot * -1.0f); }
 }  // namespace
 
 HeldButtons::HeldButtons(const nlohmann::json& params) : HeldButtons(is_hat(params), heads_of(params), response_from(params, "mini", kMini)) {}
@@ -97,7 +93,7 @@ Haptic HeldButtons::update(const HandState& h, bool gas) {
     lean_y_ = std::clamp(h.stick_y, -1.0f, 1.0f);
     rest_.update(h.thumbrest);
     const bool tapped = rested && !rest_.on && touched_for_ <= kLongestTap;
-    if (tapped) tap_left_ = kTapSeconds;
+    if (tapped) tap_left_ = kShortPress;
     if (!rest_.on) touched_for_ = 0;
     if (gas) trigger_ = {};
     else trigger_.update(h.trigger > (trigger_.on ? 0.4f : 0.6f));

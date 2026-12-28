@@ -5,7 +5,7 @@
 //   leave_1..leave_7  a short press on the way out
 //   thrust            the trigger, + forward, - back, as the position says
 // A position counts once the lever has stood there for a moment, so that the game does not see those it is only pushed through.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <cmath>
@@ -24,7 +24,6 @@ constexpr float kGive = 0.5f;      // how much of the way of the hand the handle
 constexpr float kStiff = 0.025f;   // metres more to push it into a stiff position
 constexpr float kStiffGive = 0.3f;  // of the way to the next; there the handle waits until it breaks through
 constexpr float kArrive = 0.15f;   // seconds
-constexpr float kPulse = 0.12f;    // seconds; long enough for a game running at a low frame rate
 constexpr float kSettle = 0.03f;   // seconds
 constexpr Response kThrust{0.05f, 1.0f};
 constexpr Haptic kBreak{0.060f, 100, 1.00f, 260};  // through into a stiff position
@@ -74,14 +73,12 @@ std::vector<float> places(const nlohmann::json& p) {
     return all;
 }
 
-class ModeLever final : public IControl {
+class ModeLever final : public HeldByOne {
 public:
     explicit ModeLever(const nlohmann::json& p)
-        : node_(p.value("moving_node", "handle")),
-          grip_{vec3(p.at("grip").at("center")), p.at("grip").at("radius").get<float>()},
+        : HeldByOne(p),
           scale_(vec3(p.at("scale"))),
-          response_(response_from(p, "thrust", kThrust)),
-          buttons_(p) {
+          response_(response_from(p, "thrust", kThrust)) {
         const int count = p.value("positions", 5), first = p.value("initial", 1);
         if (count < 2 || count > kMost) throw std::runtime_error("mode_lever: positions must be 2..7");
         if (first < 1 || first > kMost) throw std::runtime_error("mode_lever: initial must be 1..7");
@@ -101,7 +98,6 @@ public:
         shown_ = places_[at_];
     }
 
-    GripPoint grip() const override { return {moved().apply(grip_.center), grip_.radius}; }
     void grab(const HandState& hand) override {
         last_ = hand.palm.p;
         offset_ = 0;
@@ -158,14 +154,13 @@ public:
             if (positions_[at_].way != positions_[seen_].way) pull_ = 0, pulling_ = false;  // full ahead must not become full astern
             left_ = seen_;
             seen_ = at_;
-            pulse_left_ = kPulse;
+            pulse_left_ = kShortPress;
         }
-        const float to = places_[at_] + give();
-        shown_ = std::fabs(to - shown_) < 0.0001f ? to : shown_ + (to - shown_) * (1 - std::exp(-dt / kSettle));
+        shown_ = followed(shown_, places_[at_] + give(), 0.0001f, kSettle, dt);
     }
     void publish(const std::string& id, Channels& channels) const override {
         buttons_.publish(id, channels);
-        const auto put = [&](const std::string& name, bool on) { channels[id + "." + name] = {ChannelKind::Button, on ? 1.0f : 0.0f}; };
+        const auto put = [&](const std::string& name, bool on) { channels[id + "." + name] = as_button(on); };
         if (keeps_) put("lower", false);  // it takes the thrust off
         channels[id + ".thrust"] = {ChannelKind::Axis, static_cast<float>(positions_[seen_].way) * response_.apply(pull_)};
         for (int n = 0; n < kMost; ++n) {
@@ -176,19 +171,7 @@ public:
         }
     }
 
-    Pose part(const std::string& node) const override {
-        const Pose slid = moved();
-        if (const auto button = buttons_.part(node)) return slid * *button;
-        return without_side(node) == node_ ? slid : Pose{};
-    }
-    Pose hand_anchor(int hand) const override { return moved() * buttons_.palm(hand).value_or(translation(grip_.center)); }
-    bool seats_hand() const override { return buttons_.palm(0).has_value(); }
     bool lit(const std::string& node) const override { return buttons_.lit(node) || (pull_ > 0 && without_side(node) == "trigger"); }
-    std::vector<Tunable> tunables() const override {
-        std::vector<Tunable> all{{"thrust", response_, pull_}};
-        buttons_.add_tunable(all);
-        return all;
-    }
     // Names on both sides of the slot: the hand hides one of them.
     void decorate(Decoration& d) const override {
         constexpr float kHalf = 0.0145f;
@@ -205,11 +188,10 @@ public:
             }
         }
     }
-    Haptic take_haptic(int) override { return std::exchange(haptic_, {}); }
 
 private:
-    void feel(Haptic h) { haptic_ = strongest(haptic_, h); }
-    Pose moved() const { return translation(along_ * shown_); }
+    Pose moved() const override { return translation(along_ * shown_); }
+    std::vector<Tunable> axes() const override { return {{"thrust", response_, pull_}}; }
     float give() const {
         const int to = at_ + (offset_ > 0 ? 1 : -1);
         if (to < 0 || to >= static_cast<int>(positions_.size())) return 0;
@@ -217,8 +199,6 @@ private:
         return std::clamp(offset_ * kGive, -most, most);
     }
 
-    std::string node_;
-    GripPoint grip_;
     Vec3 scale_, along_;  // names beside the slot at its near end; the way of the lever
     std::vector<Position> positions_;
     std::vector<float> places_;  // metres along the slot, ascending
@@ -236,8 +216,6 @@ private:
     float pull_ = 0;
     Response response_;
     Ratchet steps_{0.005f};
-    Haptic haptic_;
-    HeldButtons buttons_;
 };
 
 bool any_trigger(const nlohmann::json& params, bool button) {

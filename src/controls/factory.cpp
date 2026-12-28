@@ -1,4 +1,5 @@
 #include "controls/behaviors.h"
+#include "controls/held.h"
 
 namespace anycockpit {
 
@@ -21,6 +22,20 @@ Response response_from(const nlohmann::json& params, const std::string& key, Res
 }
 
 Setting ministick_setting() { return {"ministick", "Thumbstick", 0, 0, 0, {{"axis", "axis"}, {"hat", "hat"}}}; }
+
+Setting yes_no(const std::string& key, const std::string& name, bool usual) {
+    Setting s{key, name, 0, 0, 0, {{"no", false}, {"yes", true}}};
+    if (usual) std::swap(s.choices[0], s.choices[1]);
+    return s;
+}
+
+Setting color_setting() {
+    using nlohmann::json;
+    return {"color", "Colour", 0, 0, 0, {{"red", json::array({0.6, 0.04, 0.02})}, {"yellow", json::array({0.75, 0.35, 0.02})},
+                                         {"green", json::array({0.03, 0.55, 0.1})}, {"blue", json::array({0.03, 0.2, 0.7})}}};
+}
+
+Vec3 glowing(Vec3 color) { return color * 1.6f + Vec3{0.12f, 0.12f, 0.12f}; }
 
 const std::vector<Behavior>& behaviors() {
     // Register new behaviours here.

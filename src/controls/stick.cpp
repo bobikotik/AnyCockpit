@@ -2,33 +2,29 @@
 // wrist's. The hand pose at the grab is the centre. It centres itself when released; with "returns": false it keeps its lean, as the
 // cyclic of a helicopter does, and the next grab goes on from there.
 // Near the centre every axis locks at zero: the handle stands still there and the hand feels a click.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
-
-#include "core/feel.h"
 
 namespace anycockpit {
 
 namespace {
 
 
-class Stick final : public IControl {
+class Stick final : public HeldByOne {
 public:
     explicit Stick(const nlohmann::json& p)
-        : node_(p.value("moving_node", "handle")),
+        : HeldByOne(p),
           pivot_(vec3(p.at("pivot"))),
-          grip_{vec3(p.at("grip").at("center")), p.at("grip").at("radius").get<float>()},
           range_(p.value("range_deg", 25.0f)),
           twist_range_(p.value("twist_range_deg", 30.0f)),
           lock_deg_(p.value("centre_lock_deg", 0.0f)),
           x_(response_from(p, "x", usual(p))),
           y_(response_from(p, "y", usual(p))),
           z_(response_from(p, "twist", usual(p))),
-          returns_(p.value("returns", true)),
-          buttons_(p) {
+          returns_(p.value("returns", true)) {
         const std::string lean = p.value("lean", "wrist");
         if (lean != "wrist" && lean != "hand") throw std::runtime_error("stick: lean must be \"wrist\" or \"hand\"");
         by_hand_ = lean == "hand";
@@ -37,7 +33,6 @@ public:
         if (!(lock_deg_ >= 0) || lock_deg_ >= std::min(range_, twist_range_)) throw std::runtime_error("stick: centre_lock_deg must be from 0 to less than the range");
     }
 
-    GripPoint grip() const override { return {tilt().apply(grip_.center), grip_.radius}; }
     void grab(const HandState& hand) override {
         at_grab_ = hand.palm;
         kept_roll_ = roll_ * range_;
@@ -57,7 +52,7 @@ public:
         roll_ = std::clamp((kept_roll_ + a.bank) / range_, -1.0f, 1.0f);
         pitch_ = std::clamp((kept_pitch_ + a.elevation) / range_, -1.0f, 1.0f);
         twist_ = std::clamp(a.heading / twist_range_, -1.0f, 1.0f);
-        haptic_ = strongest(haptic_, strongest(buttons_.update(hand), movement()));
+        feel(strongest(buttons_.update(hand), movement()));
     }
     void release(int) override {
         twist_ = 0;
@@ -72,30 +67,16 @@ public:
         put(".twist", all[2].output(twist_));  // + clockwise
         buttons_.publish(id, channels);
     }
-    Pose part(const std::string& node) const override {
-        if (const auto button = buttons_.part(node)) return tilt() * *button;
-        return without_side(node) == node_ ? tilt() : Pose{};
-    }
-    Pose hand_anchor(int hand) const override { return tilt() * buttons_.palm(hand).value_or(translation(grip_.center)); }
-    bool seats_hand() const override { return buttons_.palm(0).has_value(); }
-    std::vector<Tunable> tunables() const override {
-        std::vector<Tunable> all = axes();
-        buttons_.add_tunable(all);
-        return all;
-    }
-    bool lit(const std::string& node) const override { return buttons_.lit(node); }
     std::vector<std::string> followers() const override {
         std::vector<std::string> all{"x", "y", "twist"};
         HeldButtons::add_followers(all);
         return all;
     }
     void imitate(const std::map<std::string, float>& moves) override {
-        const auto at = [&](const char* name) { const auto m = moves.find(name); return m == moves.end() ? 0.0f : std::clamp(m->second, -1.0f, 1.0f); };
-        roll_ = at("x"), pitch_ = at("y"), twist_ = at("twist");
+        roll_ = axis_in(moves, "x"), pitch_ = axis_in(moves, "y"), twist_ = axis_in(moves, "twist");
         buttons_.imitate(moves);
     }
     void tick(float dt) override { buttons_.tick(dt); }
-    Haptic take_haptic(int) override { return std::exchange(haptic_, {}); }
 
 private:
     // The same for all axes, unless "response" says otherwise.
@@ -110,7 +91,7 @@ private:
 
     float lock() const { return lock_deg_ / range_; }
     float twist_lock() const { return lock_deg_ / twist_range_; }
-    std::vector<Tunable> axes() const {
+    std::vector<Tunable> axes() const override {
         return {{"x", x_, roll_, lock()}, {"y", y_, pitch_, lock()}, {"twist", z_, twist_, twist_lock()}};
     }
     // Where the handle stands: still inside the lock, from there on smoothly up to the stop.
@@ -148,22 +129,18 @@ private:
         return one ? haptic::kAxisLock : Haptic{};
     }
 
-    Pose tilt() const {
+    Pose moved() const override {
         const Vec3 at = handle();
-        return translation(pivot_) * rotation({1, 0, 0}, at.y * range_) * rotation({0, 0, 1}, -at.x * range_) *
-               rotation({0, 1, 0}, -at.z * twist_range_) * translation(pivot_ * -1.0f);
+        return about(pivot_, rotation({1, 0, 0}, at.y * range_) * rotation({0, 0, 1}, -at.x * range_) * rotation({0, 1, 0}, -at.z * twist_range_));
     }
 
-    std::string node_;
     Vec3 pivot_;
-    GripPoint grip_;
     float range_, twist_range_, lock_deg_;
     bool by_hand_ = false, returns_;
     Response x_, y_, z_;
     Pose at_grab_;
     float roll_ = 0, pitch_ = 0, twist_ = 0;
     float kept_roll_ = 0, kept_pitch_ = 0;  // degrees, at the grab
-    HeldButtons buttons_;
     Ratchet steps_{0.15f};
     EndStop stops_[3];
     CentreLock locks_[3];
@@ -179,7 +156,7 @@ Behavior stick_behavior() {
                          {"range_deg", "Full lean, °", 10, 45, 5},
                          {"twist_range_deg", "Full twist, °", 10, 60, 5},
                          {"centre_lock_deg", "Centre lock, °", 0, 8, 1},
-                         {"returns", "Returns to centre", 0, 0, 0, {{"yes", true}, {"no", false}}},
+                         yes_no("returns", "Returns to centre", true),
                          ministick_setting()},
             .more = {"deadzone", "curve"}};
 }

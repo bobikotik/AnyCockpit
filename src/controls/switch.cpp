@@ -8,7 +8,7 @@
 // alone for a while where it stood at first.
 // Taken with the trigger, the lever follows the hand. On the way from one end to the other the middle is felt, but it
 // only counts when the lever stops there: the game must not get a command that was only passed.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,7 +19,6 @@ namespace anycockpit {
 
 namespace {
 
-constexpr float kFlipSeconds = 0.12f;  // long enough for a game running at a low frame rate
 constexpr float kTravel = 0.015f;      // metres of the hand from one position to the next, unless "throw" gives the whole way
 constexpr float kOver = 0.65f;         // share of it after which the lever jumps: no flutter between two
 constexpr float kStop = 0.15f;         // seconds in the middle
@@ -30,7 +29,7 @@ class Switch final : public IControl {
 public:
     explicit Switch(const nlohmann::json& p)
         : node_(p.value("moving_node", "bat")), pivot_(vec3(p.at("pivot"))), angle_(p.value("angle_deg", 24.0f)),
-          spring_(p.value("spring", false)), three_(spring_ || p.value("positions", 2) == 3), pulse_(p.value("pulse", false)), position_(three_ ? 0 : -1), label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f, kLabelFit} {
+          spring_(p.value("spring", false)), three_(spring_ || p.value("positions", 2) == 3), pulse_(p.value("pulse", false)), position_(three_ ? 0 : -1), label_(label_from_json(p)) {
         const int positions = p.value("positions", 2);
         if (positions != 2 && positions != 3) throw std::runtime_error("switch: positions must be 2 or 3");
         home_ = position_;
@@ -59,7 +58,7 @@ public:
         const int before = position_;
         if (spring_) position_ = 0;
         position_ = three_ ? std::clamp(position_ + (pad == 0 ? 1 : -1), -1, 1) : -position_;
-        if (position_ != before || spring_) flip_left_ = kFlipSeconds;
+        if (position_ != before || spring_) flip_left_ = kShortPress;
         pressed_ = true;
     }
     void unpress(int) override { pressed_ = false; }
@@ -86,10 +85,7 @@ public:
             at_ = index();
             from_ = static_cast<float>(at_);
         }
-        float to = from_ - by.z / travel_;  // away from the player is up
-        const float in = std::clamp(to, 0.0f, static_cast<float>(last));
-        from_ += in - to;  // beyond the end: on the way back it answers at once
-        to = in;
+        const float to = within_way(from_ - by.z / travel_, 0, static_cast<float>(last), from_);  // away from the player is up
         const int was = at_;
         while (to - static_cast<float>(at_) > kOver) ++at_;
         while (static_cast<float>(at_) - to > kOver) --at_;
@@ -117,7 +113,7 @@ public:
         lid_ = std::clamp(lid_ + (open_ ? dt : -dt) / kLidSeconds, 0.0f, 1.0f);
     }
     void publish(const std::string& id, Channels& channels) const override {
-        const auto put = [&](const char* name, bool on) { channels[id + name] = {ChannelKind::Button, on ? 1.0f : 0.0f}; };
+        const auto put = [&](const char* name, bool on) { channels[id + name] = as_button(on); };
         const bool on = !pulse_ || flip_left_ > 0;
         put(".up", on && position_ > 0);
         if (three_ && !spring_) put(".middle", on && position_ == 0);
@@ -126,9 +122,9 @@ public:
         if (hinge_) put(".cover", open_);
     }
     Pose part(const std::string& node) const override {
-        if (node == kLid && hinge_) return translation(*hinge_) * rotation({1, 0, 0}, -kLidOpens * lid_) * translation(*hinge_ * -1.0f);
+        if (node == kLid && hinge_) return about(*hinge_, rotation({1, 0, 0}, -kLidOpens * lid_));
         if (node != node_) return {};
-        return translation(pivot_) * rotation({1, 0, 0}, -angle_ * shown()) * translation(pivot_ * -1.0f);
+        return about(pivot_, rotation({1, 0, 0}, -angle_ * shown()));
     }
     bool hidden(const std::string& node) const override { return node == kLid && !hinge_; }
     float radius() const override { return hinge_ ? 0.065f : 0; }  // with the open lid
@@ -145,7 +141,7 @@ private:
     int index() const { return three_ ? position_ + 1 : (position_ + 1) / 2; }
     void settle() {  // the position under the hand becomes the one the game gets
         const int to = three_ ? at_ - 1 : at_ * 2 - 1;
-        if (std::exchange(position_, to) != to) flip_left_ = kFlipSeconds;
+        if (std::exchange(position_, to) != to) flip_left_ = kShortPress;
     }
     float shown() const {
         if (!pinched_) return static_cast<float>(position_);
@@ -181,8 +177,8 @@ Behavior switch_behavior() {
     return {.name = "switch", .make = make<Switch>, .shelf = Behavior::Shelf::ForPanels, .label = "SW",
             .settings = {{"positions", "Positions", 0, 0, 0, {{"2", 2}, {"3", 3}}},
                          {"pulse", "Signal of a position", 0, 0, 0, {{"hold", false}, {"pulse", true}}},
-                         {"spring", "Returns to middle", 0, 0, 0, {{"no", false}, {"yes", true}}},
-                         {"cover", "Safety cover", 0, 0, 0, {{"no", false}, {"yes", true}}}},
+                         yes_no("spring", "Returns to middle", false),
+                         yes_no("cover", "Safety cover", false)},
             .unused = [](const std::string& channel, const nlohmann::json& params) {
                 return (channel.ends_with(".middle") && params.value("positions", 2) == 2) || (channel.ends_with(".cover") && !params.value("cover", false));
             },

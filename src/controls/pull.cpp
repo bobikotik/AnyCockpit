@@ -1,12 +1,10 @@
 // A handle that is pulled out of the panel: ejection, jettison, a fire handle. Channel "on": it is pulled out. It only counts near
 // the end of its way, so that touching it does nothing. Let go, it goes back; or, with "stays", it stays out until pushed in.
-#include "controls/behaviors.h"
+#include "controls/held.h"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
-
-#include "core/feel.h"
 
 namespace anycockpit {
 
@@ -14,14 +12,14 @@ namespace {
 
 constexpr float kOn = 0.85f, kOff = 0.5f;     // shares of the way
 constexpr float kBackSeconds = 0.15f;         // from the end into the panel
-constexpr float kPulse = 0.12f, kGap = 0.12f;  // seconds; long enough for a game running at a low frame rate
+constexpr float kBeat = 2 * kShortPress;       // a press and the pause after it
 
 class Pull final : public IControl {
 public:
     explicit Pull(const nlohmann::json& p)
         : node_(p.value("moving_node", "handle")), way_(p.at("way").get<float>()),
-          grip_{vec3(p.at("grip").at("center")), p.at("grip").at("radius").get<float>()}, color_(vec3(p.at("color"))),
-          stays_(p.value("stays", false)), label_{p.value("label", ""), vec3(p.at("label_at")), 0.011f, 2 * kLabelFit} {
+          grip_(grip_from_json(p)), color_(vec3(p.at("color"))),
+          stays_(p.value("stays", false)), label_(label_from_json(p, 2 * kLabelFit)) {
         if (!(way_ >= 0.02f && way_ <= 0.2f)) throw std::runtime_error("pull: way must be 0.02..0.2");
         const std::string signal = p.value("signal", "held");
         if (signal != "held" && signal != "once" && signal != "three") throw std::runtime_error("pull: signal must be \"held\", \"once\" or \"three\"");
@@ -37,9 +35,7 @@ public:
         stop_.reset(out_);
     }
     void hold(const HandState& hand) override {
-        const float wanted = base_ + (hand.palm.p.y - from_) / way_;
-        out_ = std::clamp(wanted, 0.0f, 1.0f);
-        base_ += out_ - wanted;  // beyond the end: on the way back it answers at once
+        out_ = within_way(base_ + (hand.palm.p.y - from_) / way_, 0, 1, base_);
         if (steps_.update({0, out_ * way_, 0})) feel(haptic::step(0.3f + 0.5f * out_));  // harder and harder
         settle();
         if (stop_.update(out_)) feel(haptic::kStop);
@@ -53,11 +49,11 @@ public:
         settle();
     }
     void publish(const std::string& id, Channels& channels) const override {
-        const bool pulse = sent_for_ < static_cast<float>(presses_) * (kPulse + kGap) && std::fmod(sent_for_, kPulse + kGap) < kPulse;
-        channels[id + ".on"] = {ChannelKind::Button, (presses_ ? pulse : on_) ? 1.0f : 0.0f};
+        const bool pulse = sent_for_ < static_cast<float>(presses_) * kBeat && std::fmod(sent_for_, kBeat) < kShortPress;
+        channels[id + ".on"] = as_button(presses_ ? pulse : on_);
     }
     Pose part(const std::string& node) const override { return node.rfind(node_, 0) == 0 ? moved() : Pose{}; }
-    std::optional<Vec3> tint(const std::string& node) const override { return node == node_ ? std::optional(on_ ? color_ * 1.6f + Vec3{0.12f, 0.12f, 0.12f} : color_) : std::nullopt; }
+    std::optional<Vec3> tint(const std::string& node) const override { return node == node_ ? std::optional(on_ ? glowing(color_) : color_) : std::nullopt; }
     Pose hand_anchor(int) const override { return translation(grip().center); }
     void decorate(Decoration& d) const override {
         d.labels.push_back(label_);
@@ -99,8 +95,7 @@ Behavior pull_behavior() {
     return {.name = "pull", .make = make<Pull>, .shelf = Behavior::Shelf::ForPanels, .label = "PULL",
             .settings = {{"stays", "Let go", 0, 0, 0, {{"goes back", false}, {"stays out", true}}},
                          {"signal", "Signal", 0, 0, 0, {{"while out", "held"}, {"once", "once"}, {"three times", "three"}}},
-                         {"color", "Colour", 0, 0, 0, {{"red", json::array({0.6, 0.04, 0.02})}, {"yellow", json::array({0.75, 0.35, 0.02})},
-                                                       {"green", json::array({0.03, 0.55, 0.1})}, {"blue", json::array({0.03, 0.2, 0.7})}}}},
+                         color_setting()},
             .stands = [](const std::string&, const json& params) { return params.value("signal", "held") == "held"; },
             .reference = "\nIt counts from 85 % of its way of 7 cm. `\"signal\": \"three\"` presses three times in a row, for games that eject only then.\n"};
 }
