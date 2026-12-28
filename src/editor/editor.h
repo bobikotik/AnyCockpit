@@ -75,7 +75,7 @@ public:
     void show(int page);         // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock };
     enum class Tab { Cockpit, Control, Look, Profile };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -93,6 +93,9 @@ private:
     void main_page();
     void control_page();
     void on_board(const Placement& p, int n);
+    std::vector<int> joined_to(const std::string& id) const;  // panels at its edges, and at theirs
+    void undock(int n);
+    void undock_page();
     void add_turn(int row, const std::string& name, const Placement& p, int n, float Mount::* what, float step);  // degrees
     void settings_page();
     void curves_page();

@@ -447,7 +447,7 @@ void Editor::follow(int used) {
 Editor::Tab Editor::tab() const {
     if (page_ == Page::Confirm) return question_.back == Page::Profiles ? Tab::Profile : Tab::Control;
     if (page_ == Page::Name) return naming_profile_ ? Tab::Profile : Tab::Control;
-    if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
+    if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || page_ == Page::Undock || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
     return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
 }
@@ -457,6 +457,7 @@ void Editor::build() {
     if (page_ == Page::Colors && colors_from_ == Page::Dress && !(selected() && selected()->cover)) go(Page::Dress);  // another one was selected, or it is undone
     if ((page_ == Page::Dress || page_ == Page::Marks) && !selected()) go(Page::Control);
     if (page_ == Page::Follow && !(selected() && !cockpit_.instances()[cockpit_.selected()].control->followers().empty())) go(Page::Control);
+    if (page_ == Page::Undock && !(selected() && !joined_to(selected()->id).empty())) go(Page::Control);
     if (page_ == Page::Window && !(selected() && cockpit_.instances()[cockpit_.selected()].control->screen())) go(Page::Control);
     menu_.clear();
     title_.clear();
@@ -488,6 +489,7 @@ void Editor::build() {
         case Page::Name: name_page(); break;
         case Page::When: when_page(); break;
         case Page::Follow: follow_page(); break;
+        case Page::Undock: undock_page(); break;
         case Page::Confirm: confirm_page(); break;
         case Page::Dress: dress_page(); break;
         case Page::Marks: marks_page(); break;

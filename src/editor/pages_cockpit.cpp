@@ -22,7 +22,7 @@ void Editor::main_page() {
     }, snap_);
     if (editing) {
         menu_.text(4, 0, 12, tr("One hand: the whole. The other: a part, or at the edge the size"));
-        menu_.text(7, 0, 12, tr("Trigger: undock the panel in the hand"));
+        menu_.text(7, 0, 12, tr("Trigger of the other hand: undock its panel"));
     }
     menu_.button(5, 0, 12, tr("Add a control"), [this] { go(Page::Add); });
     menu_.button(6, 0, 12, tr("All controls: {}", std::to_string(profile_.controls.size())), [this] { go(Page::Controls); });

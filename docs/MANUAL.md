@@ -297,7 +297,7 @@ With "Layout: anywhere" a panel has a width and a depth, up to 150 × 100 cm, in
 - **Join panels**: bring the edge of a panel, with cells or without, to an edge of another one. Let go and it is docked. "Angle" on its page goes from -150° to 150° in steps of 5°: 45° for a console that looks at you, 90° for a wall, below zero for one that hangs down, 0° makes the surface larger, for an L or a U for example. "Add to the panel" or "Put on it" → "Panel" adds one that is joined already. A panel can also stand in the middle of a free one, its angle and turn are then in "Properties". A window of the desktop is joined and stands in the same way, only nothing can be put on it.
 - **Move everything**: take any part of it with one hand.
 - **Turn a joint**: hold the desk with one hand and take the joined panel with the other. It swings about its joint like a door and slides along the edge. With "Snap to 5 mm, 5°" in steps of 5° and 1 cm, without it at any angle. Pulling does not part it.
-- **Undock**: pull the trigger of the hand that has the joined panel. It comes off and joins again only after it was away from the edge.
+- **Undock**: press "Undock" on the page of the joined panel, or on that of the main one, where with several of them you choose which. Or with your hands: hold the main panel with one, take the joined one with the other and pull the trigger of that hand. It comes off and joins again only after it was away from the edge.
 - **On the page of a control that stands there**: "To the right", "Towards me" and "Turn by 45°", or for a joined panel "Along the edge", the angle and which edge. "Take off" makes it stand on its own again.
 - What stands on a free panel has a size of its own. When a panel is deleted, everything stays where it is.
 

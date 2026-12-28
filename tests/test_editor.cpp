@@ -1373,6 +1373,41 @@ TEST_CASE("a free panel in the menu: put on it, attach, join, turn, move, change
     CHECK(length(r.control(wing).pose.p - side) < 1e-4f);
 }
 
+TEST_CASE("joined panels are undocked in the menu, from their own page and from that of the main one") {
+    Rig r;
+    r.editor->adjust([&](Profile& p) {
+        p.controls = {{"desk", "grid_panel", translation({0, -0.3f, -0.5f}), nlohmann::json::object()}, {"left", "grid_panel", {}, {{"label", "SIDE"}}}, {"far", "grid_panel", {}, nlohmann::json::object()}, {"b", "button_round", {}, nlohmann::json::object()}};
+        p.controls[1].board = p.controls[2].board = "desk";
+        p.controls[1].mount = {Edge::Left, 0, 0, 0, 45}, p.controls[2].mount = {Edge::Far, 0, 0, 0, 90};
+        p.controls[3].panel = "left", p.controls[3].slot = {0, 0};
+        p.bindings.clear();
+        arrange(p, r.cockpit->types());
+    });
+    r.cockpit->apply(r.editor->profile());
+    r.editor->show(3);
+    r.step();
+    const auto& all = r.editor->profile().controls;
+    r.cockpit->select(0);
+    r.step(2);
+    r.tap("Undock");
+    CHECK(r.shows("What to undock"));
+    const Vec3 was = r.cockpit->instances()[1].pose.p, button = r.cockpit->instances()[3].pose.p;
+    r.tap("SIDE");
+    CHECK(all[1].board.empty());
+    CHECK(all[2].board == "desk");
+    CHECK(length(all[1].pose.p - was) == Approx(0.1f));
+    CHECK(length(all[3].pose.p - button) == Approx(0.1f));  // what is on it goes along
+    r.tap("Undock");  // only one is left: at once
+    CHECK(all[2].board.empty());
+    CHECK_FALSE(r.shows("Undock"));
+    r.tap("Undo");
+    CHECK(all[2].board == "desk");
+    r.cockpit->select(2);
+    r.step(2);
+    r.tap("Undock");
+    CHECK(all[2].board.empty());
+}
+
 TEST_CASE("ten marks of a rotary switch have names, an order and buttons of their own") {
     CHECK(channel_name("dial.pos_10") == "Mark 10");
     CHECK(channel_name("dial.press_10") == "Press at mark 10");

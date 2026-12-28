@@ -78,10 +78,13 @@ void Editor::control_page() {
         return;
     }
     if (!p.board.empty()) return on_board(p, n);
-    menu_.button(4, 0, 6, tr("Set level"), [this, n] {
+    const std::vector<int> others = panel ? joined_to(p.id) : std::vector<int>{};
+    const float half = others.empty() ? 6.0f : 4.0f;
+    if (!others.empty()) menu_.button(4, 8, 12, tr("Undock"), [this, others] { others.size() == 1 ? undock(others.front()) : go(Page::Undock); });
+    menu_.button(4, 0, half, tr("Set level"), [this, n] {
         change([n](Profile& q) { q.controls[n].pose = with_angles(q.controls[n].pose.p, {angles(q.controls[n].pose).yaw, 0, 0}); });
     });
-    menu_.button(4, 6, 12, tr("Turn to me"), [this, n] {
+    menu_.button(4, half, 2 * half, tr("Turn to me"), [this, n] {
         change([n](Profile& q) {
             const Pose& at = q.controls[n].pose;
             q.controls[n].pose = with_angles(at.p, {std::round(std::atan2(-at.p.x, -at.p.z) * kDegreesPerRadian / 5) * 5, angles(at).pitch, 0});
@@ -103,6 +106,37 @@ void Editor::control_page() {
     nudge(6, tr("Height from the eyes"), 1);
 }
 
+std::vector<int> Editor::joined_to(const std::string& id) const {
+    std::vector<int> all;
+    std::vector<std::string> from{id};
+    for (size_t k = 0; k < from.size() && k < profile_.controls.size(); ++k)
+        for (size_t i = 0; i < profile_.controls.size(); ++i)
+            if (const Placement& c = profile_.controls[i]; c.board == from[k] && hinged(c.mount)) all.push_back(static_cast<int>(i)), from.push_back(c.id);
+    return all;
+}
+
+// With all that is on it or joined to it. It goes a little away, or it would join again as soon as a hand takes it.
+void Editor::undock(int n) {
+    change([&](Profile& q) {
+        Placement& c = q.controls[n];
+        const bool joined = hinged(c.mount);
+        c.board.clear();
+        c.mount = {};
+        c.pose = c.pose * translation(joined ? Vec3{0, 0, -0.1f} : Vec3{0, 0.08f, 0});
+    });
+}
+
+void Editor::undock_page() {
+    header(tr("What to undock"), Page::Control);
+    std::vector<Entry> entries;
+    for (const int n : joined_to(selected()->id)) {
+        const Placement& c = profile_.controls[static_cast<size_t>(n)];
+        const std::string label = c.params.value("label", "");
+        entries.push_back({label.empty() ? c.id : label, [this, n] { undock(n); go(Page::Control); }});
+    }
+    add_list(menu_, entries, 1, 2, 7);
+}
+
 // The part of the page about the place of what stands on a panel without a cell, or is joined to it.
 void Editor::on_board(const Placement& p, int n) {
     const bool joined = p.mount.edge != Edge::None;
@@ -110,14 +144,7 @@ void Editor::on_board(const Placement& p, int n) {
         for (size_t k = 0; k < profile_.controls.size(); ++k)
             if (profile_.controls[k].id == id) cockpit_.select(static_cast<int>(k));
     });
-    menu_.button(4, 4.5f, 8, tr("Take off"), [this, n, joined] {
-        change([&](Profile& q) {
-            Placement& c = q.controls[n];
-            c.board.clear();
-            c.mount = {};
-            c.pose = c.pose * translation(joined ? Vec3{0, 0, -0.1f} : Vec3{0, 0.08f, 0});
-        });
-    });
+    menu_.button(4, 4.5f, 8, hinged(p.mount) ? tr("Undock") : tr("Take off"), [this, n] { undock(n); });
     const auto put = [this, n](const Mount& mount) {
         return [this, n, mount] { change([&](Profile& q) { q.controls[n].mount = mount; }); };
     };
