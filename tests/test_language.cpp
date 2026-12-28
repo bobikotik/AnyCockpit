@@ -35,7 +35,7 @@ std::set<std::string> all_texts() {
         const std::string text{std::istreambuf_iterator<char>(file), {}};
         for (std::sregex_iterator i(text.begin(), text.end(), call), end; i != end; ++i) add((*i)[1]), add((*i)[2]);
         if (e.path().filename() != "assign.cpp") continue;
-        const std::string names = text.substr(text.find("kChannels{"));
+        const std::string names = text.substr(text.find("kController{"));
         for (std::sregex_iterator i(names.begin(), names.end(), channel), end; i != end; ++i) add((*i)[1]);
     }
     for (const auto& [id, type] : load_control_types(kRoot / "assets/controls")) {
@@ -51,6 +51,8 @@ std::set<std::string> all_texts() {
         }
     }
     for (const auto& [section, name] : sections()) found.insert(name);
+    for (const Behavior& b : behaviors())
+        for (const ChannelInfo& c : b.channels) found.insert(c.name);
     for (const Glove& g : load_gloves(kRoot / "assets/gloves")) found.insert(g.name);
     std::vector<std::string> problems;
     for (const Material& m : load_materials(kRoot / "assets/materials", problems)) found.insert(m.name);

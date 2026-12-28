@@ -207,9 +207,6 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Fi
 
 | Channel | Kind | What it is |
 |---|---|---|
-| `next` | button | Click clockwise |
-| `previous` | button | Click back |
-| `press` | button | Press |
 | `pos_1` | button | Mark 1 (with another setting) |
 | `pos_2` | button | Mark 2 (with another setting) |
 | `pos_3` | button | Mark 3 (with another setting) |
@@ -220,6 +217,9 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Fi
 | `pos_8` | button | Mark 8 (with another setting) |
 | `pos_9` | button | Mark 9 (with another setting) |
 | `pos_10` | button | Mark 10 (with another setting) |
+| `press` | button | Press |
+| `next` | button | Click clockwise |
+| `previous` | button | Click back |
 | `press_1` | button | Press at mark 1 (with another setting) |
 | `press_2` | button | Press at mark 2 (with another setting) |
 | `press_3` | button | Press at mark 3 (with another setting) |
@@ -289,18 +289,6 @@ Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. L
 | Channel | Kind | What it is |
 |---|---|---|
 | `thrust` | axis | Thrust |
-| `mini_x` | axis | Thumbstick: sideways |
-| `mini_y` | axis | Thumbstick: up |
-| `trigger` | button | Trigger (with another setting) |
-| `lower` | button | Button A/X |
-| `upper` | button | Button B/Y |
-| `click` | button | Stick click |
-| `hat_up` | button | Hat up (with another setting) |
-| `hat_right` | button | Hat right (with another setting) |
-| `hat_down` | button | Hat down (with another setting) |
-| `hat_left` | button | Hat left (with another setting) |
-| `rest_tap` | button | Tap on the rest |
-| `rest` | button | Thumb on the rest |
 | `pos_1` | button | Mark 1 |
 | `pos_2` | button | Mark 2 |
 | `pos_3` | button | Mark 3 |
@@ -322,6 +310,18 @@ Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. L
 | `leave_5` | button | Leaving mark 5 |
 | `leave_6` | button | Leaving mark 6 (with another setting) |
 | `leave_7` | button | Leaving mark 7 (with another setting) |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger (with another setting) |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
 
 Settings in `params`:
 
@@ -345,18 +345,6 @@ Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. L
 | Channel | Kind | What it is |
 |---|---|---|
 | `thrust` | axis | Thrust |
-| `mini_x` | axis | Thumbstick: sideways |
-| `mini_y` | axis | Thumbstick: up |
-| `trigger` | button | Trigger (with another setting) |
-| `lower` | button | Button A/X |
-| `upper` | button | Button B/Y |
-| `click` | button | Stick click |
-| `hat_up` | button | Hat up (with another setting) |
-| `hat_right` | button | Hat right (with another setting) |
-| `hat_down` | button | Hat down (with another setting) |
-| `hat_left` | button | Hat left (with another setting) |
-| `rest_tap` | button | Tap on the rest |
-| `rest` | button | Thumb on the rest |
 | `pos_1` | button | Mark 1 |
 | `pos_2` | button | Mark 2 |
 | `pos_3` | button | Mark 3 |
@@ -378,6 +366,18 @@ Held by the hand. Takes 3 × 5 cells of a panel; its slot is the far left one. L
 | `leave_5` | button | Leaving mark 5 |
 | `leave_6` | button | Leaving mark 6 (with another setting) |
 | `leave_7` | button | Leaving mark 7 (with another setting) |
+| `mini_x` | axis | Thumbstick: sideways |
+| `mini_y` | axis | Thumbstick: up |
+| `trigger` | button | Trigger (with another setting) |
+| `lower` | button | Button A/X |
+| `upper` | button | Button B/Y |
+| `click` | button | Stick click |
+| `hat_up` | button | Hat up (with another setting) |
+| `hat_right` | button | Hat right (with another setting) |
+| `hat_down` | button | Hat down (with another setting) |
+| `hat_left` | button | Hat left (with another setting) |
+| `rest_tap` | button | Tap on the rest |
+| `rest` | button | Thumb on the rest |
 
 Settings in `params`:
 
@@ -423,9 +423,6 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Ta
 
 | Channel | Kind | What it is |
 |---|---|---|
-| `next` | button | Click clockwise |
-| `previous` | button | Click back |
-| `press` | button | Press |
 | `pos_1` | button | Mark 1 |
 | `pos_2` | button | Mark 2 |
 | `pos_3` | button | Mark 3 |
@@ -436,6 +433,9 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. Ta
 | `pos_8` | button | Mark 8 (with another setting) |
 | `pos_9` | button | Mark 9 (with another setting) |
 | `pos_10` | button | Mark 10 (with another setting) |
+| `press` | button | Press |
+| `next` | button | Click clockwise |
+| `previous` | button | Click back |
 | `press_1` | button | Press at mark 1 |
 | `press_2` | button | Press at mark 2 |
 | `press_3` | button | Press at mark 3 |

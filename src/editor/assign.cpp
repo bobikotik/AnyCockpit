@@ -37,34 +37,8 @@ std::string plain(const std::string& channel) {
     return dot == std::string::npos ? s : s.substr(dot + 1);
 }
 
-// What the channels are called for people, in the order of lists, important axes first; and the vJoy axis they usually have.
-struct ChannelInfo { std::string channel, name, axis = {}; };
-const std::vector<ChannelInfo> kChannels{
-    {"steer", "Steering", "X"},
-    {"gas", "Gas", "Y"},
-    {"brake", "Brake", "Z"},
-    {"clutch", "Clutch", "RZ"},
-    {"lean", "Lean", "RX"},
-    {"gear_1", "1st gear"},
-    {"gear_2", "2nd gear"},
-    {"gear_3", "3rd gear"},
-    {"gear_4", "4th gear"},
-    {"gear_5", "5th gear"},
-    {"gear_6", "6th gear"},
-    {"gear_7", "7th gear"},
-    {"gear_r", "Reverse"},
-    {"shift_up", "Shift up"},
-    {"shift_down", "Shift down"},
-    {"x", "Roll", "X"},
-    {"y", "Pitch", "Y"},
-    {"twist", "Yaw", "Z"},
-    {"rudder", "Rudder", "RZ"},
-    {"value", "Lever", "SL0"},
-    {"left", "Left lever", "SL0"},
-    {"right", "Right lever", "SL1"},
-    {"on", "Pulled"},
-    {"thrust", "Thrust", "SL0"},
-    {"level", "Level", "SL1"},
+// Those of the controller on the handle, see HeldButtons.
+const std::vector<ChannelInfo> kController{
     {"mini_x", "Thumbstick: sideways", "RX"},
     {"mini_y", "Thumbstick: up", "RY"},
     {"trigger", "Trigger"},
@@ -77,20 +51,20 @@ const std::vector<ChannelInfo> kChannels{
     {"hat_left", "Hat left"},
     {"rest_tap", "Tap on the rest"},
     {"rest", "Thumb on the rest"},
-    {"next", "Click clockwise"},
-    {"previous", "Click back"},
-    {"press", "Press"},
-    {"btn_", "Key {}"},
-    {"pos_", "Mark {}"},
-    {"press_", "Press at mark {}"},
-    {"enter_", "Arrival at mark {}"},
-    {"leave_", "Leaving mark {}"},
-    {"up", "Up / on"},
-    {"middle", "Middle"},
-    {"down", "Down / off"},
-    {"flip", "Every flip"},
-    {"cover", "Cover open"},
 };
+
+// All there are: what is a control's own goes before its buttons.
+const std::vector<ChannelInfo>& channel_infos() {
+    static const std::vector<ChannelInfo> all = [] {
+        std::vector<ChannelInfo> v;
+        for (const Behavior& b : behaviors())
+            for (const ChannelInfo& c : b.channels)
+                if (std::none_of(v.begin(), v.end(), [&](const ChannelInfo& o) { return o.channel == c.channel; })) v.push_back(c);
+        v.insert(v.end(), kController.begin(), kController.end());
+        return v;
+    }();
+    return all;
+}
 
 // At the end of a name: "pos_10" -> 10; 0 if there is none.
 int number_of(const std::string& name) {
@@ -100,11 +74,12 @@ int number_of(const std::string& name) {
 
 // "pos_3" is "pos_" with a number. The size of the list if it is not there.
 size_t row_of(const std::string& name) {
-    const auto row = std::find_if(kChannels.begin(), kChannels.end(), [&](const ChannelInfo& c) {
+    const auto& all = channel_infos();
+    const auto row = std::find_if(all.begin(), all.end(), [&](const ChannelInfo& c) {
         return c.channel == name || (c.channel.back() == '_' && name.rfind(c.channel, 0) == 0 && number_of(name) > 0 &&
                                      name.find_first_not_of("0123456789", c.channel.size()) == std::string::npos);
     });
-    return static_cast<size_t>(row - kChannels.begin());
+    return static_cast<size_t>(row - all.begin());
 }
 
 // Of a control for two hands: 0 none, 1 right, 2 left.
@@ -166,7 +141,7 @@ bool bind_free(Profile& profile, const Channels& channels) {
             const auto f = free_axes(device);
             if (f.empty()) continue;
             const size_t row = row_of(plain(channel));
-            const std::string usual = row < kChannels.size() && hand_of(channel) != 2 ? kChannels[row].axis : "";
+            const std::string usual = row < channel_infos().size() && hand_of(channel) != 2 ? channel_infos()[row].axis : "";
             const bool has = std::find(f.begin(), f.end(), usual) != f.end();
             // Up on a small stick is towards the minimum, as on real ones.
             profile.bindings.push_back({channel, axis_target(device, has ? usual : f.front()), plain(channel) == "mini_y"});
@@ -200,7 +175,7 @@ std::string unique_id(const Profile& profile, const std::string& type) {
 int channel_rank(const std::string& channel) {
     const std::string name = plain(channel);
     const size_t row = row_of(name);
-    const int number = row < kChannels.size() && kChannels[row].channel.back() == '_' ? number_of(name) : 0;
+    const int number = row < channel_infos().size() && channel_infos()[row].channel.back() == '_' ? number_of(name) : 0;
     return hand_of(channel) * 10000 + static_cast<int>(row) * 100 + number;
 }
 
@@ -208,8 +183,9 @@ std::string channel_name(const std::string& channel) {
     const std::string name = plain(channel);
     const size_t row = row_of(name);
     const std::string hand = hand_of(channel) == 1 ? tr("R: ") : hand_of(channel) == 2 ? tr("L: ") : "";
-    if (row == kChannels.size()) return hand + name;
-    return hand + (kChannels[row].channel.back() == '_' ? tr(kChannels[row].name, std::to_string(number_of(name))) : tr(kChannels[row].name));
+    if (row == channel_infos().size()) return hand + name;
+    const ChannelInfo& c = channel_infos()[row];
+    return hand + (c.channel.back() == '_' ? tr(c.name, std::to_string(number_of(name))) : tr(c.name));
 }
 
 std::string target_name(const std::string& target) {

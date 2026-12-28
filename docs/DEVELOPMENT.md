@@ -17,7 +17,11 @@ You need Visual Studio 2022 or its Build Tools with "Desktop development with C+
 Hand → control (`IControl`) → named channels → bindings of the profile → output (`IOutput`).
 
 - **A new model**: a folder in `assets\controls` with `control.json` and `model.glb`, no code. The moving part is the glTF node named in `moving_node`. No textures are needed: sharp edges glow by themselves, a saturated material keeps its colour, a grey one takes the colour of the hologram, and the lighter it is, the brighter the part. Materials go by four greys: 0.02 inset, 0.06 body and grip, 0.35 parts, 0.8 trim.
-- **A new behaviour**: a class `IControl` and beside it its `Behavior`: settings, group in the menu, lines for the reference; then a line in `src\controls\factory.cpp`.
+- **A new behaviour**: one file in `src\controls`, and its line in `behaviors.h` and `factory.cpp`. The file has
+  - the class. What a hand holds derives from `HeldByOne` (a handle; it only says where the handle is, `moved()`, and what the hand does to it) or `HeldByTwo` (a wheel, a yoke), and has the buttons of the controller, their vibration and the place of the hand from there; anything else from `IControl`. The small rules that all follow, such as "beyond the end it answers at once on the way back", are in `held.h`;
+  - its `Behavior`: the section of the menu, the names of its channels, its settings, lines for the reference. The menu, its picture there, the check and the reference are made from that.
+
+  A new section of the menu is a line in `Section` and in `sections()`. A new setting of the whole cockpit is a member of `Taste` and a row of `kTaste` in `src\core\config.cpp`.
 - **A new output**: a class `IOutput` and a line in `make_outputs()`.
 
 Every control is drawn on its own stereo panel (`src\core\panel.h`), which SteamVR holds in its place in the world. The picture is drawn again only when the control has changed or when it would be off by more than a pixel because the head has moved (`src\vr\picture.h`); what is out of view is not drawn. SteamVR lays whole pictures over each other, by their distance in every point and not by the sort order it is told; so `src\core\stack.h` stands them one before the other, in the order of `src\core\order.h`; where one that comes later is behind an earlier one, it is left out (`ScenePanel::hiding`). `--picture` puts them together in the same way. Common projection overlays did not work out: SteamVR compensates them for the turning of the head but not for its shifting. The model of the hands is taken from the installed SteamVR.

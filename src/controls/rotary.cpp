@@ -200,6 +200,7 @@ private:
 
 Behavior rotary_behavior() {
     return {.name = "rotary", .make = make<Rotary>, .section = Section::Dials, .label = "DIAL",
+            .channels = {{"next", "Click clockwise"}, {"previous", "Click back"}, {"press", "Press"}, {"pos_", "Mark {}"}, {"press_", "Press at mark {}"}},
             .settings = {{"turn", "Turns", 0, 0, 0, {{"without end", "endless"}, {"between marks", "marks"}}},
                          {"positions", "Marks", 2, kMost, 1, {}, "turn", "marks"},
                          {"step_deg", "Turn per click, °", 15, 45, 5}},

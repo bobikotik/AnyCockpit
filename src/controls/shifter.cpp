@@ -181,6 +181,7 @@ private:
 
 Behavior shifter_behavior() {
     return {.name = "shifter", .make = make<Shifter>, .section = Section::Vehicles, .place = translation({0.3f, -0.55f, -0.4f}),
+            .channels = {{"gear_1", "1st gear"}, {"gear_2", "2nd gear"}, {"gear_3", "3rd gear"}, {"gear_4", "4th gear"}, {"gear_5", "5th gear"}, {"gear_6", "6th gear"}, {"gear_7", "7th gear"}, {"gear_r", "Reverse"}, {"shift_up", "Shift up"}, {"shift_down", "Shift down"}},
             .settings = {{"gate", "Pattern", 0, 0, 0, {{"5 + R", "5"}, {"6 + R", "6"}, {"7 + R", "7"}, {"sequential", "sequential"}}}, ministick_setting()},
             .unused = [](const std::string& channel, const nlohmann::json& params) {
                 const std::string gate = params.value("gate", "");

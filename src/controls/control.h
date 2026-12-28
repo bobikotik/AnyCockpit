@@ -217,14 +217,21 @@ struct Setting {
     std::vector<float> (*row)(const nlohmann::json& params) = nullptr;  // a number of each mark: all as they are used now, ascending
 };
 
+// What a channel is called for people. "pos_" stands for "pos_1", "pos_2"..., its number goes to the {} in the name.
+struct ChannelInfo {
+    std::string channel, name;
+    std::string axis = {};  // of vJoy that it usually has
+};
+
 // All that the menu, the check and the reference have to know of a behaviour. Nothing else knows any of them by name,
-// except for the panel that carries others, see core/grid.h and core/board.h. Channels with new names get theirs for people in editor/assign.cpp.
+// except for the panel that carries others, see core/grid.h and core/board.h.
 struct Behavior {
     std::string name;  // "behavior" in control.json
     std::unique_ptr<IControl> (*make)(const nlohmann::json& params) = nullptr;
     Section section = Section::Panels;
     Pose place = with_angles({0, -0.3f, -0.45f}, {0, 40, 0});  // of a new one, relative to the head, unless control.json has its own
     std::string label = "BTN";  // on a new one, with a number, if the model has a label
+    std::vector<ChannelInfo> channels = {};  // its own, in the order of lists, important axes first; those of HeldButtons are known. One name means the same in all of them
     std::vector<Setting> settings = {};
     std::vector<Setting> mark_settings = {};  // the same for each of its `marks`: in "params" a list with an entry for each
     std::vector<std::string> more = {};  // other names in "params" that it reads

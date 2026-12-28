@@ -232,6 +232,7 @@ private:
 
 Behavior handlebar_behavior() {
     return {.name = "handlebar", .make = make<Handlebar>, .section = Section::Vehicles, .place = translation({0, -0.42f, -0.48f}),
+            .channels = {{"steer", "Steering", "X"}, {"gas", "Gas", "Y"}, {"brake", "Brake", "Z"}, {"clutch", "Clutch", "RZ"}, {"lean", "Lean", "RX"}},
             .settings = {{"range_deg", "Lock to lock, °", 30, 110, 10},
                          {"throttle", "Gas", 0, 0, 0, {{"twist grip", "twist"}, {"trigger", "trigger"}}},
                          {"throttle_deg", "Grip travel, °", 30, 90, 10},

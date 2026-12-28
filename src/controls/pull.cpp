@@ -93,6 +93,7 @@ private:
 Behavior pull_behavior() {
     using nlohmann::json;
     return {.name = "pull", .make = make<Pull>, .section = Section::Buttons, .label = "PULL",
+            .channels = {{"on", "Pulled"}},
             .settings = {{"stays", "Let go", 0, 0, 0, {{"goes back", false}, {"stays out", true}}},
                          {"signal", "Signal", 0, 0, 0, {{"while out", "held"}, {"once", "once"}, {"three times", "three"}}},
                          color_setting()},

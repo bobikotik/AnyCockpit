@@ -93,6 +93,7 @@ private:
 
 Behavior handbrake_behavior() {
     return {.name = "handbrake", .make = make<Handbrake>, .section = Section::Vehicles, .place = translation({0.3f, -0.6f, -0.14f}),
+            .channels = {{"value", "Lever", "SL0"}, {"on", "Pulled"}},
             .settings = {yes_no("lock", "Lock", true), {"swing_deg", "Travel, °", 20, 50, 5}, ministick_setting()},
             .unused = [](const std::string& channel, const nlohmann::json& params) { return params.value("lock", true) && channel.ends_with(".lower"); },
             .reference = "- `lock` — `true`: it stays where it is let go, and goes down only while A/X is pressed; `false`: it falls when let go, and A/X is a button like the others\n",

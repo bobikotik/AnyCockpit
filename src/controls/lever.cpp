@@ -330,6 +330,7 @@ Behavior twin_lever_behavior() {
     Behavior b = lever_behavior();
     b.name = "twin_lever";
     b.make = make<TwinLever>;
+    b.channels = {{"left", "Left lever", "SL0"}, {"right", "Right lever", "SL1"}};
     b.settings.insert(b.settings.begin(), {"levers", "Hand takes at first", 0, 0, 0, {{"both", "both"}, {"left", "left"}, {"right", "right"}}});
     b.reference = "- `initial` — where both levers stand at first: 0..1; normally in the middle with `\"mode\": \"two-sided\"`, otherwise `0`\n"
                   "- `rest_mm` — as for a throttle: 0..30; normally `0`\n"
@@ -340,6 +341,7 @@ Behavior twin_lever_behavior() {
 
 Behavior lever_behavior() {
     return {.name = "lever", .make = make<Lever>, .section = Section::Throttles, .place = translation({0, -0.45f, -0.45f}),
+            .channels = {{"value", "Lever", "SL0"}},
             .settings = {{"mode", "Mode", 0, 0, 0, {{"two-sided", "two-sided"}, {"one-sided", "one-sided"}}},
                          {"detent_percent", "Detent at, %", 50, 95, 5, {}, "mode", "one-sided"},
                          {"middle_zone", "Detent width", 0, 0.4f, 0.05f},
@@ -351,6 +353,7 @@ Behavior lever_behavior() {
 
 Behavior collective_behavior() {
     return {.name = "collective", .make = make<Lever>, .section = Section::Throttles, .place = translation({0, -0.45f, -0.45f}),
+            .channels = {{"value", "Lever", "SL0"}},
             .settings = {{"swing_deg", "Travel, °", 15, 45, 5}, ministick_setting()},
             .more = {"initial", "rest_mm", "notches_percent"},
             .reference = "- `initial` — where the lever stands at first: 0..1, 1 is up; normally `0`\n- `rest_mm` — as for a throttle: 0..30; normally `0`\n"};

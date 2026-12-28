@@ -179,6 +179,7 @@ private:
 
 Behavior wheel_behavior() {
     return {.name = "wheel", .make = make<Wheel>, .section = Section::Vehicles, .place = translation({0, -0.35f, -0.45f}),
+            .channels = {{"steer", "Steering", "X"}, {"gas", "Gas", "Y"}, {"brake", "Brake", "Z"}},
             .settings = {{"range_deg", "Lock to lock, °", 180, 1080, 90},
                          yes_no("returns", "Returns to centre", true),
                          ministick_setting()},

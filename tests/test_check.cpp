@@ -5,6 +5,7 @@
 #include <set>
 
 #include "controls/control.h"
+#include "editor/assign.h"
 #include "editor/check.h"
 
 using namespace anycockpit;
@@ -108,6 +109,23 @@ TEST_CASE("the reference in templates/ is up to date") {
     std::erase(text, '\r');
     // If this fails: build\bin\AnyCockpit-cli.exe --describe templates\REFERENCE.md
     CHECK((text == describe(types())));
+}
+
+TEST_CASE("every channel has a name for people, so a new control is not forgotten") {
+    for (const auto& [id, type] : types()) {
+        CAPTURE(id);
+        const Behavior& b = behavior(type.behavior);
+        for (const json& params : {type.params, all_params(type, b.all_channels)}) {
+            const auto control = make_control(type.behavior, params);
+            if (!control->default_bindings("").empty()) continue;  // keys, called by what they send
+            Channels channels;
+            control->publish("c", channels);
+            for (const auto& [name, c] : channels) {
+                CAPTURE(name);
+                CHECK(channel_name(name) != name.substr(name.rfind('.') + 1));
+            }
+        }
+    }
 }
 
 TEST_CASE("check: a setting that belongs to another behaviour has no effect") {

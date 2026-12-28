@@ -152,6 +152,7 @@ private:
 
 Behavior stick_behavior() {
     return {.name = "stick", .make = make<Stick>, .section = Section::Sticks, .place = translation({0, -0.45f, -0.45f}),
+            .channels = {{"x", "Roll", "X"}, {"y", "Pitch", "Y"}, {"twist", "Yaw", "Z"}},
             .settings = {{"lean", "Lean with", 0, 0, 0, {{"wrist", "wrist"}, {"whole hand", "hand"}}},
                          {"range_deg", "Full lean, °", 10, 45, 5},
                          {"twist_range_deg", "Full twist, °", 10, 60, 5},

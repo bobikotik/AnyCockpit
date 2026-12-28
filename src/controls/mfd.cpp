@@ -101,6 +101,7 @@ private:
 
 Behavior mfd_behavior() {
     return {.name = "mfd", .make = make<Mfd>, .place = with_angles({-0.2f, -0.3f, -0.5f}, {10, 50, 0}), .label = "MFD",
+            .channels = {{"btn_", "Key {}"}},
             .settings = {{"middle", "Without a window", 0, 0, 0, {{"dark", "dark"}, {"see-through", "open"}}},
                          {"part", "Part of the window", 0, 0, 0, {{"all", "all"}, {"left half", "left"}, {"right half", "right"}}},
                          {"fps", "Pictures a second", 0, 0, 0, {{"5", 5}, {"15", 15}, {"30", 30}}}},
