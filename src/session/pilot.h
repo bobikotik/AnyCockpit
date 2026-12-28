@@ -31,8 +31,8 @@ struct PilotOutput {
 
 class Pilot {
 public:
-    // `menu`: always shows this page, for pictures; -1: the menu opens and closes as usual.
-    Pilot(Cockpit& cockpit, Editor& editor, int menu = -1);
+    // `menu`: always shows this page and this part of it, for pictures; -1: the menu opens and closes as usual.
+    Pilot(Cockpit& cockpit, Editor& editor, int menu = -1, int section = 1);
 
     void seat(const Pose& head);  // for the first time
     bool seated() const { return seated_; }
@@ -46,7 +46,7 @@ private:
 
     Cockpit& cockpit_;
     Editor& editor_;
-    const int menu_;
+    const int menu_, section_;
     int bindings_version_;
     bool seated_ = false, recentre_ = false, clicks_done_ = false;
     float clicks_held_ = 0;

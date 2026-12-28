@@ -72,7 +72,7 @@ public:
     bool wants_devices() const { return page_ == Page::Follow && shown_; }  // see Cockpit::set_devices(): one is being chosen
 
     void pin(const Pose& pose);  // keeps the menu open there, for pictures and tests
-    void show(int page);         // likewise; selects something to show
+    void show(int page, int section = 1);  // likewise; selects something to show
 
 private:
     enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock };
@@ -181,6 +181,7 @@ private:
     Page page_ = Page::Main;
     int controls_top_ = 0;  // where the list of controls was left
     std::string filling_;  // the panel that the Add page puts new controls on
+    std::array<Section, 2> section_{Section::Sticks, Section::Buttons};  // that this page shows: for the cockpit, for a panel
     std::string channel_;  // being bound
     std::string when_;     // under this condition; "": always
     std::string tuned_;    // Tunable::key on the page with the curves

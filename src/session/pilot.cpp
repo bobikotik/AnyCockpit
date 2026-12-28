@@ -10,7 +10,7 @@ constexpr float kHoldToRecentre = 1;  // seconds
 constexpr Haptic kRecentred{0.1f, 160, 0.7f};
 }
 
-Pilot::Pilot(Cockpit& cockpit, Editor& editor, int menu) : cockpit_(cockpit), editor_(editor), menu_(menu), bindings_version_(editor.bindings_version()) {}
+Pilot::Pilot(Cockpit& cockpit, Editor& editor, int menu, int section) : cockpit_(cockpit), editor_(editor), menu_(menu), section_(section), bindings_version_(editor.bindings_version()) {}
 
 void Pilot::seat(const Pose& head) {
     cockpit_.seat(head);
@@ -37,7 +37,7 @@ PilotOutput Pilot::frame(const PilotInput& in, float dt, const Outputs& outputs)
     cockpit_.update(in.hands, dt);
     if (menu_ >= 0) editor_.pin(translation({0, 1.45f, 0.35f}) * rotation({1, 0, 0}, -40) * translation({0, 0, -0.32f}) * rotation({1, 0, 0}, 90));
     editor_.update(in.head, in.carrier_valid, in.carrier, dt);
-    if (menu_ >= 0) editor_.show(menu_);
+    if (menu_ >= 0) editor_.show(menu_, section_);
     if (editor_.take_recentre()) recentre_ = true;
 
     if (editor_.bindings_version() != bindings_version_) {

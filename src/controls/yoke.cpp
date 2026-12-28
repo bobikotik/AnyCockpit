@@ -142,7 +142,7 @@ private:
 }  // namespace
 
 Behavior yoke_behavior() {
-    return {.name = "yoke", .make = make<Yoke>, .shelf = Behavior::Shelf::Held, .place = translation({0, -0.36f, -0.42f}),
+    return {.name = "yoke", .make = make<Yoke>, .section = Section::Sticks, .place = translation({0, -0.36f, -0.42f}),
             .settings = {{"range_deg", "Stop to stop, °", 90, 270, 30},
                          {"travel_cm", "Push and pull, cm", 8, 16, 2},
                          yes_no("returns", "Returns to centre", true),

@@ -61,7 +61,9 @@ The game gets the real joystick directly, as without AnyCockpit. The control tha
 
 ### All controls
 
-All of them come from "Add a control" in the menu. A name that is a link leads to the details. The other model of a control ("from the floor", "hand on top", "racing", "wide") is under its "Properties" → "Model".
+All of them come from "Add a control" in the menu. A name that is a link leads to the details. The menu shows them by sections, at the left; at the right every control of the section has a tile with a small model of it. Those that come in several models ("from the floor", "hand on top", "racing", "wide") have a tile for each, side by side. The model can also be changed later: "Properties" → "Model".
+
+<img src="menu-add.png" alt="Add a control: the section with the throttles" width="400">
 
 | <img src="controls/joystick.png" alt="Joystick" width="200"> | <img src="controls/joystick-floor.png" alt="Floor joystick" width="200"> | <img src="controls/throttle.png" alt="Throttle" width="200"> | <img src="controls/throttle-flat.png" alt="Throttle, hand on top" width="200"> |
 |:---:|:---:|:---:|:---:|
@@ -81,7 +83,7 @@ All of them come from "Add a control" in the menu. A name that is a link leads t
 
 ### Floor joystick
 
-"Add a control" → "Joystick", then "Properties" → "Model" → "from the floor": a long stick between the knees, as in an F/A-18. It leans with the movement of the whole hand, not the wrist: the grip stays under your palm, the stop is about 11 cm to the side. Yaw is the twist of the wrist, with a wide dead zone, because a hand turns a little by itself when it moves sideways. If you do not want it, leave `twist` unbound.
+"Add a control" → "Joystick, from the floor": a long stick between the knees, as in an F/A-18. It leans with the movement of the whole hand, not the wrist: the grip stays under your palm, the stop is about 11 cm to the side. Yaw is the twist of the wrist, with a wide dead zone, because a hand turns a little by itself when it moves sideways. If you do not want it, leave `twist` unbound.
 
 "Properties" → "Lean with" changes this for both joysticks: wrist or whole hand (`"lean": "wrist"` or `"hand"`). Set the height for your chair with "Height from the eyes" on the page of the control.
 

@@ -180,7 +180,7 @@ private:
 }  // namespace
 
 Behavior shifter_behavior() {
-    return {.name = "shifter", .make = make<Shifter>, .shelf = Behavior::Shelf::Held, .place = translation({0.3f, -0.55f, -0.4f}),
+    return {.name = "shifter", .make = make<Shifter>, .section = Section::Vehicles, .place = translation({0.3f, -0.55f, -0.4f}),
             .settings = {{"gate", "Pattern", 0, 0, 0, {{"5 + R", "5"}, {"6 + R", "6"}, {"7 + R", "7"}, {"sequential", "sequential"}}}, ministick_setting()},
             .unused = [](const std::string& channel, const nlohmann::json& params) {
                 const std::string gate = params.value("gate", "");

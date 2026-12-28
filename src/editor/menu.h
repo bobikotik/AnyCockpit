@@ -30,10 +30,14 @@ public:
     // For a list of `total` lines of which `rows` fit on the page: returns the first one to show. If they do not all fit, there
     // is a bar at the right, from column kBar on; it is dragged, and the thumbstick moves the list as well.
     static constexpr float kBar = 11.1f;
-    int scrollbar(int row, int rows, int total);
+    int scrollbar(int row, int rows, int total, float height = 1);  // each line is that many rows high
     int top() const { return top_; }
     void scroll_to(int line) { top_ = line; }
     void text(int row, float from, float to, const std::string& text);
+    // A control to choose: small as it is, with its name below. `row` and `rows` may be fractions.
+    struct Tile { std::string type, name, more; };  // `more`: a second line, what sets it apart
+    void tile(float row, float rows, float from, float to, const Tile& tile, Action action);
+    void button_with(int row, float from, float to, const std::string& type, const std::string& text, Action action, bool active);  // the control to the left of the text
     // A line through y(x), both 0..1, in a square whose top is at `row`; a bright spot on it at `x` if that is not 0.
     void graph(int row, float from, float to, const std::function<float(float)>& y, float x);
     Action take_pressed() { return std::exchange(pressed_, nullptr); }

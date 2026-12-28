@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -56,6 +57,11 @@ private:
     ScenePanel menu_picture(const Cockpit& cockpit);
     ScenePanel hand_picture(const Cockpit& cockpit, int which, const HandInput& hand);
     void add_model(std::vector<Item>& items, const Cockpit& cockpit, int instance);
+    template <typename Place> void add_pieces(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place);
+    int cap_of(const std::string& type) const;  // the shape for its blocks: the model may bring its own
+    static void add_block(std::vector<Item>& items, const Pose& world, const Block& b, int cap, float glow, const Covering& made, bool painted);
+    void add_miniature(std::vector<Item>& items, const Pose& menu, const Miniature& m, float glow);
+    void measure_sample(const ControlType& type, const std::vector<ModelPiece>& model);
     void add_decoration(std::vector<Item>& items, const Cockpit& cockpit, int instance);  // or Cockpit::kMenu
     void light_up(const Cockpit& cockpit, const IVrBackend& vr, float blend);
     static void stack(std::vector<ScenePanel>& panels, const std::vector<std::optional<Seen::Flat>>& flat, const Pose& head);
@@ -83,6 +89,11 @@ private:
     Renderer& renderer_;
     TextRenderer text_;
     std::map<std::string, std::vector<Piece>> models_;  // by control type
+    struct Sample {  // one of each type at rest, for the miniatures
+        std::unique_ptr<IControl> control;
+        Vec3 low, high;  // what it takes, seen as a miniature is
+    };
+    std::map<std::string, Sample> samples_;
     HandModel hands_[2];
     std::vector<Glove> gloves_;
     std::vector<Material> materials_;

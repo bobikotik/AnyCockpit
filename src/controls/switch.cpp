@@ -174,7 +174,7 @@ private:
 }  // namespace
 
 Behavior switch_behavior() {
-    return {.name = "switch", .make = make<Switch>, .shelf = Behavior::Shelf::ForPanels, .label = "SW",
+    return {.name = "switch", .make = make<Switch>, .section = Section::Buttons, .label = "SW",
             .settings = {{"positions", "Positions", 0, 0, 0, {{"2", 2}, {"3", 3}}},
                          {"pulse", "Signal of a position", 0, 0, 0, {{"hold", false}, {"pulse", true}}},
                          yes_no("spring", "Returns to middle", false),

@@ -75,9 +75,16 @@ struct Block {
     bool active = false;
     float tilt = 0;  // degrees about X, + raises the far end
 };
+struct Miniature {  // a control as it looks at rest, made as small as this place; for the menu
+    std::string type;  // ControlType
+    Vec3 at;           // the middle of the place; it stands on that
+    float half_x = 0, half_z = 0;
+    int pad = -1;      // as for a block
+};
 struct Decoration {
     std::vector<Block> blocks;
     std::vector<Label> labels;
+    std::vector<Miniature> miniatures = {};
 };
 
 // Where a control shows a window of the desktop; it lies like a pad.
@@ -197,6 +204,10 @@ private:
     int hat_ = -1;  // 0 up, 1 right, 2 down, 3 left
 };
 
+// The parts of the menu "Add a control", in this order. A new one needs its name in sections().
+enum class Section { Sticks, Throttles, Vehicles, Buttons, Dials, Panels, Keyboards };
+const std::vector<std::pair<Section, std::string>>& sections();
+
 // What the editor lets the player change; `key` is the name in the JSON.
 struct Setting {
     std::string key, name;
@@ -209,11 +220,9 @@ struct Setting {
 // All that the menu, the check and the reference have to know of a behaviour. Nothing else knows any of them by name,
 // except for the panel that carries others, see core/grid.h and core/board.h. Channels with new names get theirs for people in editor/assign.cpp.
 struct Behavior {
-    enum class Shelf { Held, ForPanels, Other };  // the group in the menu "Add a control"
-
     std::string name;  // "behavior" in control.json
     std::unique_ptr<IControl> (*make)(const nlohmann::json& params) = nullptr;
-    Shelf shelf = Shelf::Other;
+    Section section = Section::Panels;
     Pose place = with_angles({0, -0.3f, -0.45f}, {0, 40, 0});  // of a new one, relative to the head, unless control.json has its own
     std::string label = "BTN";  // on a new one, with a number, if the model has a label
     std::vector<Setting> settings = {};

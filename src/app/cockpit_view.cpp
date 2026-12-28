@@ -25,6 +25,15 @@ Item::Backlit backlit(Vec3 c) {
     const float high = std::max({c.x, c.y, c.z}), low = std::min({c.x, c.y, c.z});
     return high - low >= 0.1f ? Item::Backlit::Own : high >= 0.45f ? Item::Backlit::Light : Item::Backlit::No;
 }
+// How a miniature is turned in the menu, which lies flat: from the front, somewhat from the right and above.
+const Pose kMiniatureView = rotation({1, 0, 0}, -45) * rotation({0, 1, 0}, -25);
+
+constexpr float kMiniatureDeep = 0.035f;  // metres at most, or it would hide its name from someone who looks from the side
+
+bool drawn(const IControl& control, const std::string& node, int side) {
+    return node != kBlockNode && !control.hidden(node) && (control.two_handed() || !node.ends_with(side ? "_left" : "_right"));
+}
+
 // A node of the model. What stands on the base changes with it, a handle only moves; see controls/size.h.
 Pose place(const Cockpit::Instance& i, const Pose& world, const std::string& node) {
     const Pose at = world * i.control->part(node);
@@ -48,6 +57,7 @@ CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, Control
         } catch (const std::exception& e) {  // a model by the player; the control works, only its labels are seen
             logf("The model of '%s': %s", name.c_str(), e.what());
         }
+        measure_sample(type, model);
         for (const ModelPiece& p : model) {
             const int mesh = renderer.add_mesh(p.vertices, p.indices);
             if (mesh < 0) throw std::runtime_error("no GPU memory for the model of '" + name + "'");
@@ -200,6 +210,20 @@ float CockpitView::wanted_glow(const Cockpit& cockpit, int n, const IVrBackend& 
     return glow;
 }
 
+int CockpitView::cap_of(const std::string& type) const {
+    for (const Piece& p : models_.at(type))
+        if (p.node == kBlockNode) return p.mesh;
+    return block_;
+}
+
+void CockpitView::add_block(std::vector<Item>& items, const Pose& world, const Block& b, int cap, float glow, const Covering& made, bool painted) {
+    Color color{b.color.x, b.color.y, b.color.z, 1};
+    if (b.active && made.cover.style == Style::Hologram) color = {0.6f, 0.6f, 0.6f, 1};  // shines in the tint
+    items.push_back({b.tilt == 0 ? world * translation(b.center) : world * translation(b.center) * rotation({1, 0, 0}, b.tilt), b.half, color, cap, b.active ? 1.0f : glow});
+    items.back().backlit = b.active ? Item::Backlit::Light : backlit(b.color);
+    if (painted && !b.active) made.paint(items.back(), coat_of(made.material, kBlockNode, b.color));
+}
+
 void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpit, int n) {
     const bool menu = n == Cockpit::kMenu;
     const IControl& control = menu ? *cockpit.menu() : *cockpit.instances()[n].control;
@@ -215,20 +239,14 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
         }
         return false;
     };
-    int cap = block_;  // the model may bring its own shape for blocks
-    if (!menu)
-        for (const Piece& p : models_.at(cockpit.instances()[n].type.type))
-            if (p.node == kBlockNode) cap = p.mesh;
+    const int cap = menu ? block_ : cap_of(cockpit.instances()[n].type.type);
     Decoration d;
     control.decorate(d);
     for (const Block& b : d.blocks) {
         const bool lit = b.active || (b.pad >= 0 && pointed(b.pad));
-        Color color{b.color.x, b.color.y, b.color.z, 1};
-        if (b.active && hologram) color = {0.6f, 0.6f, 0.6f, 1};  // shines in the tint
-        items.push_back({b.tilt == 0 ? world * translation(b.center) : world * translation(b.center) * rotation({1, 0, 0}, b.tilt), b.half, color, cap, lit ? 1.0f : glow});
-        items.back().backlit = b.active ? Item::Backlit::Light : backlit(b.color);
-        if (!menu && !b.active) made.paint(items.back(), coat_of(made.material, kBlockNode, b.color));
+        add_block(items, world, b, cap, lit ? 1.0f : glow, made, !menu);
     }
+    for (const Miniature& m : d.miniatures) add_miniature(items, world, m, m.pad >= 0 && pointed(m.pad) ? kPointedGlow : glow);
     for (int hand = 0; hand < 2; ++hand) {
         const auto& p = cockpit.pointer(hand);
         if (p.instance != n || !p.ray) continue;
@@ -269,24 +287,62 @@ void CockpitView::light_up(const Cockpit& cockpit, const IVrBackend& vr, float b
     }
 }
 
-// The model as the control stands now.
+// The model as this control stands. `place` says where each node of it is.
+template <typename Place>
+void CockpitView::add_pieces(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place) {
+    const auto& pieces = models_.at(type);
+    const auto& coats = made.coats.at(type);
+    for (size_t k = 0; k < pieces.size(); ++k) {
+        const Piece& p = pieces[k];
+        if (!drawn(control, p.node, side)) continue;
+        Item item{place(p.node), {1, 1, 1}, p.color, p.mesh, glow};
+        made.paint(item, coats[k]);
+        item.backlit = backlit({p.color.r, p.color.g, p.color.b});
+        Color& c = item.color;
+        if (control.lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a}, item.backlit = Item::Backlit::Own;
+        if (const auto tint = control.tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a}, item.backlit = backlit(*tint);
+        items.push_back(item);
+    }
+}
+
 void CockpitView::add_model(std::vector<Item>& items, const Cockpit& cockpit, int n) {
     const auto& i = cockpit.instances()[n];
     const Pose world = cockpit.world(i);
-    const Covering& made = covering(n);
-    const auto& pieces = models_.at(i.type.type);
-    for (size_t k = 0; k < pieces.size(); ++k) {
-        const Piece& p = pieces[k];
-        if (p.node == kBlockNode || i.control->hidden(p.node) || (!i.control->two_handed() && p.node.ends_with(i.side() ? "_left" : "_right"))) continue;
-        const Pose at = place(i, world, p.node);
-        Item item{at, {1, 1, 1}, p.color, p.mesh, glow_[n]};
-        made.paint(item, made.coats.at(i.type.type)[k]);
-        item.backlit = backlit({p.color.r, p.color.g, p.color.b});
-        Color& c = item.color;
-        if (i.control->lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a}, item.backlit = Item::Backlit::Own;
-        if (const auto tint = i.control->tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a}, item.backlit = backlit(*tint);
-        items.push_back(item);
+    add_pieces(items, i.type.type, *i.control, covering(n), glow_[n], i.side(), [&](const std::string& node) { return place(i, world, node); });
+}
+
+void CockpitView::measure_sample(const ControlType& type, const std::vector<ModelPiece>& model) {
+    Sample s{make_control(type.behavior, type.params), {1, 1, 1}, {-1, -1, -1}};
+    const auto take = [&](Vec3 v) {
+        s.low = {std::min(s.low.x, v.x), std::min(s.low.y, v.y), std::min(s.low.z, v.z)};
+        s.high = {std::max(s.high.x, v.x), std::max(s.high.y, v.y), std::max(s.high.z, v.z)};
+    };
+    for (const ModelPiece& p : model) {
+        if (!drawn(*s.control, p.node, 1)) continue;
+        const Pose at = kMiniatureView * s.control->part(p.node);
+        for (const Vertex& v : p.vertices) take(at.apply(v.position));
     }
+    Decoration d;
+    s.control->decorate(d);
+    for (const Block& b : d.blocks)
+        for (const float x : {-1.0f, 1.0f})
+            for (const float z : {-1.0f, 1.0f}) take(kMiniatureView.apply(b.center + Vec3{x * b.half.x, b.half.y, z * b.half.z}));
+    if (s.low.x < s.high.x) samples_[type.type] = std::move(s);
+}
+
+// It stands on its place and comes out of the menu towards the eyes.
+void CockpitView::add_miniature(std::vector<Item>& items, const Pose& menu, const Miniature& m, float glow) {
+    const auto found = samples_.find(m.type);
+    if (found == samples_.end()) return;
+    const Sample& s = found->second;
+    const Vec3 size = s.high - s.low, middle = (s.high + s.low) * 0.5f;
+    const float by = std::min({2 * m.half_x / size.x, 2 * m.half_z / size.z, kMiniatureDeep / size.y});
+    const Pose world = menu * translation(m.at) * scaled(by) * translation({-middle.x, -s.low.y, -middle.z}) * kMiniatureView;
+    const Covering& made = coverings_.front();
+    add_pieces(items, m.type, *s.control, made, glow, 1, [&](const std::string& node) { return world * s.control->part(node); });
+    Decoration d;
+    s.control->decorate(d);  // the letters would be too small to read
+    for (const Block& b : d.blocks) add_block(items, world, b, cap_of(m.type), glow, made, true);
 }
 
 // A control with the hands that hold it. nullopt: it is not seen now.

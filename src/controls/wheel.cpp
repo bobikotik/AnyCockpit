@@ -178,7 +178,7 @@ private:
 }  // namespace
 
 Behavior wheel_behavior() {
-    return {.name = "wheel", .make = make<Wheel>, .shelf = Behavior::Shelf::Held, .place = translation({0, -0.35f, -0.45f}),
+    return {.name = "wheel", .make = make<Wheel>, .section = Section::Vehicles, .place = translation({0, -0.35f, -0.45f}),
             .settings = {{"range_deg", "Lock to lock, °", 180, 1080, 90},
                          yes_no("returns", "Returns to centre", true),
                          ministick_setting()},

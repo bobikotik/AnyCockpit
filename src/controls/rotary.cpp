@@ -199,7 +199,7 @@ private:
 }  // namespace
 
 Behavior rotary_behavior() {
-    return {.name = "rotary", .make = make<Rotary>, .shelf = Behavior::Shelf::ForPanels, .label = "DIAL",
+    return {.name = "rotary", .make = make<Rotary>, .section = Section::Dials, .label = "DIAL",
             .settings = {{"turn", "Turns", 0, 0, 0, {{"without end", "endless"}, {"between marks", "marks"}}},
                          {"positions", "Marks", 2, kMost, 1, {}, "turn", "marks"},
                          {"step_deg", "Turn per click, °", 15, 45, 5}},

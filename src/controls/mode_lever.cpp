@@ -227,7 +227,7 @@ bool any_trigger(const nlohmann::json& params, bool button) {
 }  // namespace
 
 Behavior mode_lever_behavior() {
-    return {.name = "mode_lever", .make = make<ModeLever>, .shelf = Behavior::Shelf::Held, .place = translation({0, -0.45f, -0.45f}),
+    return {.name = "mode_lever", .make = make<ModeLever>, .section = Section::Throttles, .place = translation({0, -0.45f, -0.45f}),
             .settings = {{"positions", "Positions", 2, kMost, 1},
                          {"thrust", "Thrust", 0, 0, 0, {{"while pulled", "held"}, {"stays", "kept"}}},
                          ministick_setting()},

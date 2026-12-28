@@ -44,6 +44,13 @@ const std::vector<Behavior>& behaviors() {
     return all;
 }
 
+const std::vector<std::pair<Section, std::string>>& sections() {
+    static const std::vector<std::pair<Section, std::string>> all{
+        {Section::Sticks, "Joysticks"}, {Section::Throttles, "Throttles"}, {Section::Vehicles, "Car, motorcycle"}, {Section::Buttons, "Buttons, switches"},
+        {Section::Dials, "Dials, sliders"}, {Section::Panels, "Panels, screens"}, {Section::Keyboards, "Keyboards"}};
+    return all;
+}
+
 const Behavior& behavior(const std::string& name) {
     static const Behavior none;
     for (const Behavior& b : behaviors())

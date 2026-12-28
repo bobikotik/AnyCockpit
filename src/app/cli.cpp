@@ -30,7 +30,7 @@ constexpr const char* kHelp =
     "  --gloves NAME                 instead of the gloves of the profile\n"
     "  --watch off|left|right        instead of the watch of the profile\n"
     "  --language CODE               instead of the player's: en, ru or another one of assets/lang\n"
-    "  --menu N                      with --desktop or --script: show this page of the menu\n"
+    "  --menu N                      with --desktop or --script: show this page of the menu; 2.4: its fourth section\n"
     "  --joysticks                   name the real joysticks and where their axes and buttons are now\n"
     "  --describe FILE               write the reference of all controls, channels and targets\n";
 
@@ -88,7 +88,10 @@ int main(int argc, char** argv) {
             to = argv[++i];
             return true;
         };
-        if (std::string page; value("--menu", page)) options.menu = std::atoi(page.c_str());
+        if (std::string page; value("--menu", page)) {
+            options.menu = std::atoi(page.c_str());  // "2.4": the fourth section of the page 2
+            if (const size_t dot = page.find('.'); dot != std::string::npos) options.menu_section = std::atoi(page.c_str() + dot + 1);
+        }
         else if (std::strcmp(argv[i], "--desktop") == 0) desktop = true;
         else if (std::strcmp(argv[i], "--joysticks") == 0) joysticks = true;
         else if (!value("--script", script) && !value("--language", language) && !value("--picture", picture) && !value("--check", check_name) && !value("--describe", describe_file) &&

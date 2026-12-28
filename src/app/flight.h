@@ -24,6 +24,7 @@ struct EngineOptions {
     std::filesystem::path picture;  // folder: only look, send nothing
     std::string mirror;    // see app/cli.cpp
     int menu = -1;         // show this page of the menu
+    int menu_section = 1;  // of that page
 };
 
 struct Looks {  // to choose from

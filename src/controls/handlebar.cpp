@@ -231,7 +231,7 @@ private:
 }  // namespace
 
 Behavior handlebar_behavior() {
-    return {.name = "handlebar", .make = make<Handlebar>, .shelf = Behavior::Shelf::Held, .place = translation({0, -0.42f, -0.48f}),
+    return {.name = "handlebar", .make = make<Handlebar>, .section = Section::Vehicles, .place = translation({0, -0.42f, -0.48f}),
             .settings = {{"range_deg", "Lock to lock, °", 30, 110, 10},
                          {"throttle", "Gas", 0, 0, 0, {{"twist grip", "twist"}, {"trigger", "trigger"}}},
                          {"throttle_deg", "Grip travel, °", 30, 90, 10},

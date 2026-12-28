@@ -116,7 +116,7 @@ private:
 }  // namespace
 
 Behavior slider_behavior() {
-    return {.name = "slider", .make = make<Slider>, .shelf = Behavior::Shelf::ForPanels, .label = "SL",
+    return {.name = "slider", .make = make<Slider>, .section = Section::Dials, .label = "SL",
             .settings = {yes_no("middle", "Holds in the middle", false),
                          yes_no("spring", "Returns to middle", false),
                          {"steps", "Steps", 0, kMostSteps, 1}},

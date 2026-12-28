@@ -2,6 +2,7 @@
 #include "editor/editor.h"
 
 #include <algorithm>
+#include <map>
 
 #include "controls/control.h"
 #include "core/board.h"
@@ -72,23 +73,52 @@ void Editor::controls_list() {
     }
 }
 
+// Everything there is, by sections: they stand at the left, and each model of the chosen one has a tile.
 void Editor::add_page() {
-    const auto onto = std::find_if(profile_.controls.begin(), profile_.controls.end(), [&](const Placement& p) { return p.id == filling_; });
-    const bool cells = onto != profile_.controls.end() && is_grid(cockpit_.types().at(onto->type)) && !grid_of(onto->params).free;
+    const Placement* onto = find_control(profile_, filling_);
+    const bool cells = onto && is_grid(cockpit_.types().at(onto->type)) && !grid_of(onto->params).free;
     if (filling_.empty()) header(tr("Add a control"), Page::Main);
-    else if (!cells) header(tr("Put on {}", onto == profile_.controls.end() ? filling_ : display_name(*onto)), Page::Control);
+    else if (!cells) header(tr("Put on {}", onto ? display_name(*onto) : filling_), Page::Control);
     else header(tr("Free cells: {}", std::to_string(free_cells(profile_, filling_, cockpit_.types()))), Page::Control);
-    std::vector<Group> all{{tr("Sticks and wheels"), {}}, {tr("For panels"), {}}, {tr("Panels and keys"), {}}};  // Behavior::Shelf
-    for (const Behavior& b : behaviors())
-        for (const auto& [id, type] : cockpit_.types()) {
-            if (type.behavior != b.name || (cells && !joins(type) && !b.on_panels) || family_of(id, cockpit_.types()) != id) continue;
-            const Cells size = type.cells;
-            const std::string takes = !cells || joins(type) || size.columns * size.rows == 1 ? "" : " " + std::to_string(size.columns) + "×" + std::to_string(size.rows);
-            all[static_cast<size_t>(b.shelf)].entries.push_back({tr(type.name) + takes,
-                !cells || joins(type) || has_room(profile_, filling_, type, cockpit_.types()) ? Menu::Action([this, id = id] { add_control(id, filling_); }) : nullptr});
-        }
-    if (cells) std::rotate(all.begin(), all.begin() + 1, all.end());  // the sticks last
-    add_groups(menu_, all, kFirstRow, kRows);
+
+    const auto& types = cockpit_.types();
+    std::map<Section, std::vector<const ControlType*>> all;
+    for (const Behavior& b : behaviors()) {
+        const auto add = [&](const std::string& family) {
+            for (const auto& [id, type] : types)
+                if (type.behavior == b.name && family_of(id, types) == family && (!cells || joins(type) || b.on_panels)) all[b.section].push_back(&type);
+        };
+        for (const auto& [id, type] : types)  // the models of one family side by side
+            if (type.behavior == b.name && family_of(id, types) == id) add(id);
+    }
+
+    constexpr float kNames = 3.9f;
+    Section& now = section_[filling_.empty() ? 0 : 1];
+    if (!all.count(now) && !all.empty()) now = all.begin()->first;
+    int row = kFirstRow;
+    for (const auto& [section, name] : sections()) {
+        const bool any = all.count(section) > 0;
+        menu_.button_with(row++, 0, kNames, any ? all[section].front()->type : "", tr(name),
+                          any ? Menu::Action([this, &now, section = section] { now = section, menu_.scroll_to(0); }) : nullptr, section == now);
+    }
+
+    constexpr int kColumns = 3, kLines = 2;
+    constexpr float kHigh = static_cast<float>(kRows) / kLines;
+    const std::vector<const ControlType*>& tiles = all[now];
+    const int lines = (static_cast<int>(tiles.size()) + kColumns - 1) / kColumns, top = menu_.scrollbar(kFirstRow, kLines, lines, kHigh);
+    const float width = ((lines > kLines ? Menu::kBar : 12.0f) - kNames) / kColumns;
+    for (int k = 0; k < kColumns * kLines && top * kColumns + k < static_cast<int>(tiles.size()); ++k) {
+        const ControlType& type = *tiles[static_cast<size_t>(top * kColumns + k)];
+        const ControlType& family = types.at(family_of(type.type, types));
+        const bool one_of_many = std::count_if(types.begin(), types.end(), [&](const auto& t) { return family_of(t.first, types) == family.type; }) > 1;
+        Menu::Tile tile{type.type, tr(family.name), one_of_many && !type.variant.empty() ? tr(type.variant) : ""};
+        if (const Cells size = type.cells; cells && !joins(type) && size.columns * size.rows > 1)
+            tile.more += (tile.more.empty() ? "" : " ") + std::to_string(size.columns) + "×" + std::to_string(size.rows);
+        const bool room = !cells || joins(type) || has_room(profile_, filling_, type, types);
+        const float x = kNames + width * static_cast<float>(k % kColumns);
+        menu_.tile(kFirstRow + kHigh * static_cast<float>(k / kColumns), kHigh, x, x + width, tile,
+                   room ? Menu::Action([this, id = type.type] { add_control(id, filling_); }) : nullptr);
+    }
 }
 
 }  // namespace anycockpit

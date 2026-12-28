@@ -36,7 +36,7 @@ Copy `assets\lang\ru.json` under the code of the language, `de.json` for example
 2. Replace `model.glb` with a model from Blender: metres, +Y up, -Z away from the pilot, origin at the centre of the base. Name the moving part `handle`; the rest as you like.
 3. In `control.json` adjust:
    - `name`: the name in the menu, in English; translations are in `assets\lang`;
-   - `variant`: with `"variant_of": "stick_basic"` it is offered as one more model in the "Properties" of the joystick, under this short name; delete both lines for an entry of its own in "Add a control";
+   - `variant`: with `"variant_of": "stick_basic"` it is one more model of the joystick: its tile in "Add a control" stands beside that one with this short name below, and "Properties" → "Model" changes one for the other; delete both lines for a control of its own;
    - `bounds`: a sphere that the model fits into in any position, otherwise it is cut off;
    - `pivot`: the point around which the handle swings; for a throttle `travel` is the vector of its travel;
    - `grip`: where a hand takes hold and from how far;

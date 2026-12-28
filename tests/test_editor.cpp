@@ -1,6 +1,7 @@
 #include <doctest.h>
 
 #include <fstream>
+#include <set>
 
 #include "core/grid.h"
 #include "core/language.h"
@@ -74,6 +75,15 @@ struct Rig {
         }
         hands[1] = idle();
         step();
+    }
+    // On the page "Add a control", whatever section it is in.
+    void pick(const std::string& name) {
+        CAPTURE(name);
+        for (const auto& [section, title] : sections()) {
+            if (editor->menu().pad_of(name) >= 0) break;
+            if (editor->menu().pad_of(title) >= 0) tap(title);
+        }
+        tap(name);
     }
     void scroll_down() {  // to the end of a list
         hands[1].state.stick_y = -1;
@@ -161,7 +171,7 @@ TEST_CASE("adding, copying and removing") {
     Rig r;
     const size_t controls = r.start.controls.size(), bindings = r.start.bindings.size();
     r.tap("Add a control");
-    r.tap("Joystick");
+    r.pick("Joystick, on the desk");
     REQUIRE(r.editor->profile().controls.size() == controls + 1);
     // The first device has no axes left: the new stick goes to the second one as a whole, with the usual axes.
     CHECK(user_of(r.editor->profile(), "vjoy:2:axis:X") == "stick2.x");
@@ -200,14 +210,14 @@ TEST_CASE("a control put in place of a deleted one takes over its bindings") {
         CHECK(of(r, "throttle").empty());
         r.tap("Cockpit");
         r.tap("Add a control");
-        r.tap("Throttle");
+        r.pick("Throttle, upright grip");
         CHECK(of(r, "throttle") == before);
         CHECK(count(r) == all);
         CHECK(r.control("throttle").params.value("mode", "") == "one-sided");
         CHECK_FALSE(r.control("throttle").params.contains("size"));
         r.tap("Cockpit");
         r.tap("Add a control");
-        r.tap("Throttle");  // the next one is an ordinary new one
+        r.pick("Throttle, upright grip");  // the next one is an ordinary new one
         CHECK(r.editor->profile().controls.back().id == "throttle2");
         for (const auto& [channel, target] : of(r, "throttle2"))
             for (const auto& [c, t] : before) CHECK(t != target);
@@ -220,7 +230,7 @@ TEST_CASE("a control put in place of a deleted one takes over its bindings") {
         r.tap("Undo");
         r.tap("Cockpit");
         r.tap("Add a control");
-        r.tap("Throttle");
+        r.pick("Throttle, upright grip");
         CHECK(of(r, "throttle") == before);
         CHECK(of(r, "throttle2").at(".value") != before.at(".value"));
     }
@@ -230,7 +240,7 @@ TEST_CASE("a control put in place of a deleted one takes over its bindings") {
             Rig r;
             const auto before = of(r, "throttle");
             r.tap("Add a control");
-            r.tap("Throttle");
+            r.pick("Throttle, upright grip");
             r.tap("Properties");
             r.tap("hand on top");
             const auto given = of(r, "throttle2");
@@ -250,7 +260,7 @@ TEST_CASE("a control put in place of a deleted one takes over its bindings") {
     SUBCASE("added first and already bound by the player: does not ask") {
         Rig r;
         r.tap("Add a control");
-        r.tap("Throttle");
+        r.pick("Throttle, upright grip");
         r.editor->adjust([](Profile& p) { p.bindings.back().target = "key:G"; });
         open(r);
         r.tap("Delete");
@@ -483,13 +493,30 @@ TEST_CASE("a joystick becomes one from the floor and the hand finds it in the sa
 
     r.tap("Cockpit");
     r.tap("Add a control");
-    CHECK(r.shows("Joystick"));
-    CHECK(r.shows("Throttle"));
-    CHECK_FALSE(r.shows("Floor joystick"));  // one entry for both
-    CHECK_FALSE(r.shows("Throttle, hand on top"));
-    r.scroll_down();
-    CHECK(r.shows("Slider"));
-    CHECK(r.shows("Keyboard"));
+    for (const char* model : {"Joystick, on the desk", "Joystick, from the floor", "Yoke"}) CHECK(r.editor->menu().pad_of(model) >= 0);
+    CHECK(r.editor->menu().pad_of("Slider") < 0);
+    r.tap("Dials, sliders");
+    CHECK(r.editor->menu().pad_of("Slider") >= 0);
+    CHECK(r.editor->menu().pad_of("Yoke") < 0);
+}
+
+TEST_CASE("every control can be added from the menu, with its picture") {
+    Rig r;
+    r.tap("Cockpit");
+    r.tap("Add a control");
+    std::set<std::string> seen;
+    for (const auto& [section, title] : sections()) {
+        CAPTURE(title);
+        r.tap(title);
+        for (int again = 0; again < 2; ++again) {
+            Decoration d;
+            r.editor->menu().decorate(d);
+            for (const Miniature& m : d.miniatures)
+                if (m.half_x > 0.015f) seen.insert(m.type);  // a tile, not the sign of a section
+            r.scroll_down();
+        }
+    }
+    CHECK(seen.size() == r.cockpit->types().size());
 }
 
 TEST_CASE("the size of a control and of a panel is changed in the menu") {
@@ -516,8 +543,7 @@ TEST_CASE("a window and a panel are stretched with two hands, and the profile ke
     r.editor->offer_windows([] { return std::vector<WindowName>{"a.exe"}; });
     r.tap("Cockpit");
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("Desktop window");
+    r.pick("Desktop window");
     const std::string id = r.editor->profile().controls.back().id;
     const int n = static_cast<int>(r.cockpit->instances().size()) - 1;
     REQUIRE(r.cockpit->editing());
@@ -581,7 +607,7 @@ TEST_CASE("names are typed in the menu") {
     Rig r;
     r.tap("Cockpit");
     r.tap("Add a control");
-    r.tap("Button");
+    r.pick("Button");
     const std::string button = r.editor->profile().controls.back().id, before = r.control(button).params.at("label");
     r.tap("Rename");
     r.tap("Erase all");
@@ -604,8 +630,7 @@ TEST_CASE("names are typed in the menu") {
 
     r.tap("Cockpit");
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("Rotary switch");
+    r.pick("Rotary switch");
     const std::string dial = r.editor->profile().controls.back().id;
     r.tap("Rename");
     r.tap("→");
@@ -633,8 +658,7 @@ TEST_CASE("what a button does can depend on a rotary switch") {
     Rig r;
     r.tap("Cockpit");
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("Rotary switch");
+    r.pick("Rotary switch");
     const std::string dial = r.editor->profile().controls.back().id;
     r.tap("Rename");
     r.tap("Erase all");
@@ -771,14 +795,14 @@ TEST_CASE("unchanged controls keep their state when the profile changes") {
     CHECK(before > 0.3f);
     r.tap("Cockpit");  // the menu shows what was used last
     r.tap("Add a control");
-    r.tap("Toggle switch");
+    r.pick("Toggle switch");
     CHECK(value() == before);
 }
 
 TEST_CASE("profiles: save, save as, switch") {
     Rig r;
     r.tap("Add a control");
-    r.tap("Button");
+    r.pick("Button");
     r.tap("Profile");
     r.tap("xbox");
     CHECK(r.shows("Save first"));
@@ -792,7 +816,7 @@ TEST_CASE("profiles: save, save as, switch") {
     CHECK(r.editor->file().stem() == "xbox");
     CHECK(r.cockpit->instances().size() == 2);
     r.tap("Add a control");
-    r.tap("Button");
+    r.pick("Button");
     CHECK(r.shows("Bind its actions yourself"));  // a gamepad game does not see joysticks
     r.tap("Save");
     CHECK(std::filesystem::exists(r.folder / "xbox.json.bak"));
@@ -966,7 +990,7 @@ TEST_CASE("a profile for every game") {
     // Unsaved work is not thrown away.
     r.step();
     r.tap("Add a control");
-    r.tap("Throttle");
+    r.pick("Throttle, upright grip");
     r.editor->set_game("Other.exe", true);
     CHECK(r.editor->file().stem() == "ES2");
     CHECK(r.editor->unsaved());
@@ -1008,7 +1032,7 @@ TEST_CASE("an empty profile grows into a HOSAS") {
     r.tap("New, empty");
     CHECK(r.cockpit->instances().empty());
     for (int i = 0; i < 2; ++i) {
-        r.tap("Joystick");
+        r.pick("Joystick, on the desk");
         r.tap("Cockpit");
         r.tap("Add a control");
     }
@@ -1022,7 +1046,7 @@ TEST_CASE("a floor stick is put on the floor") {
     Rig r;
     r.tap("Profile");
     r.tap("New, empty");
-    r.tap("Joystick");
+    r.pick("Joystick, on the desk");
     const Pose desk = r.control("stick").pose;
     r.tap("Properties");
     r.tap("on the desk");
@@ -1075,7 +1099,7 @@ TEST_CASE("a new handlebar gets its axes") {
     Rig r;
     r.tap("Profile");
     r.tap("New, empty");
-    r.tap("Handlebar");
+    r.pick("Handlebar, sport");
     const Profile& p = r.editor->profile();
     CHECK(p.controls.at(0).id == "handlebar");
     CHECK(p.controls[0].pose.p.y == Approx(-0.47f));
@@ -1190,14 +1214,13 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
     };
 
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("Panel");
+    r.pick("Panel");
     CHECK_FALSE(r.shows("Bind its actions yourself"));
     r.tap("Add to the panel");
     CHECK(r.shows("Free cells: 8"));
     CHECK(r.shows("Panel"));  // joined to its edge
-    r.tap("Button");
-    r.tap("Toggle switch");
+    r.pick("Button");
+    r.pick("Toggle switch");
     CHECK(r.shows("Free cells: 6"));
     const std::string button = r.editor->profile().controls[r.start.controls.size() + 1].id, toggle = r.editor->profile().controls.back().id;
     CHECK(placed(button) == "grid");
@@ -1303,8 +1326,7 @@ TEST_CASE("a free panel in the menu: put on it, attach, join, turn, move, change
         r.step();
     };
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("Panel");
+    r.pick("Panel");
     const std::string table = r.editor->profile().controls.back().id;
     CHECK_FALSE(r.shows("Bind its actions yourself"));
     CHECK_FALSE(r.shows("Attach"));
@@ -1317,16 +1339,15 @@ TEST_CASE("a free panel in the menu: put on it, attach, join, turn, move, change
     r.tap("Attach");
     r.step(400);  // the message is gone
     r.tap("Put on it");
-    r.tap("Joystick");
+    r.pick("Joystick, on the desk");
     const std::string stick_id = r.editor->profile().controls.back().id;
     CHECK(r.control(stick_id).board == table);
     select(table);
     r.tap("Put on it");
-    r.tap("Button");
+    r.pick("Button");
     const std::string button = r.editor->profile().controls.back().id;
     CHECK(r.control(button).board == table);
-    r.scroll_down();
-    r.tap("Panel");
+    r.pick("Panel");
     const std::string wing = r.editor->profile().controls.back().id;
     CHECK(r.control(wing).mount.edge == Edge::Far);
     CHECK(r.control(wing).mount.angle == 45);
@@ -1435,11 +1456,10 @@ TEST_CASE("ten marks of a rotary switch have names, an order and buttons of thei
 TEST_CASE("a rotary switch takes 2 x 2 cells of a panel") {
     Rig r;
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("Panel");  // 4 x 2
+    r.pick("Panel");  // 4 x 2
     r.tap("Add to the panel");
-    r.tap("Button");
-    r.tap("Rotary switch 2×2");
+    r.pick("Button");
+    r.pick("Rotary switch, 2×2");
     CHECK(r.shows("Free cells: 3"));
     const std::string button = r.editor->profile().controls[r.start.controls.size() + 1].id, dial = r.editor->profile().controls.back().id;
     CHECK(r.control(dial).panel == "grid");
@@ -1448,7 +1468,7 @@ TEST_CASE("a rotary switch takes 2 x 2 cells of a panel") {
     CHECK(std::fabs(at.x) < 1e-4f);  // between the columns 1 and 2
     CHECK(std::fabs(at.z) < 0.005f);
     CHECK(r.editor->menu().pad_of("Rotary switch 2×2") < 0);  // three cells are free, but not 2 x 2
-    for (int i = 0; i < 3; ++i) r.tap("Button");
+    for (int i = 0; i < 3; ++i) r.pick("Button");
     CHECK(r.shows("Free cells: 0"));
 
     const auto types = load_control_types(kRoot / "assets/controls");
@@ -1543,12 +1563,11 @@ TEST_CASE("the menu: a long list of controls is scrolled") {
     CHECK(r.editor->menu().pad_of("scroll") < 0);  // they all fit
     r.tap("Cockpit");
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("Panel");
+    r.pick("Panel");
     const std::string panel = "Panel " + r.editor->profile().controls.back().id;
     r.tap("Add to the panel");
-    r.tap("Rotary switch 2×2");
-    for (int i = 0; i < 4; ++i) r.tap("Button");
+    r.pick("Rotary switch, 2×2");
+    for (int i = 0; i < 4; ++i) r.pick("Button");
     r.tap("Cockpit");
     r.tap(all());
     CHECK(r.editor->menu().pad_of("Joystick stick") >= 0);
@@ -1897,8 +1916,7 @@ TEST_CASE("an MFD has both keys to bind and a window to choose, which can be tak
     r.editor->offer_windows([] { return std::vector<WindowName>{"Discord.exe"}; });
     r.tap("Cockpit");
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("MFD display");
+    r.pick("MFD display");
     const std::string id = r.editor->profile().controls.back().id;
     CHECK(r.shows("Bindings"));
     r.tap("Window: choose");
@@ -1919,8 +1937,7 @@ TEST_CASE("a window of the desktop is added, chosen and kept") {
     const size_t bindings = r.editor->profile().bindings.size();
     r.tap("Cockpit");
     r.tap("Add a control");
-    r.scroll_down();
-    r.tap("Desktop window");
+    r.pick("Desktop window");
     CHECK(r.editor->profile().bindings.size() == bindings);  // it sends nothing
     const std::string id = r.editor->profile().controls.back().id;
     r.tap("Window: choose");
@@ -1956,7 +1973,7 @@ TEST_CASE("each position of a mode lever has its own settings and names in the m
     Rig r;
     r.tap("Cockpit");
     r.tap("Add a control");
-    r.tap("Mode lever");
+    r.pick("Mode lever, upright grip");
     const std::string id = r.editor->profile().controls.back().id;
     std::string bound;
     for (const Binding& b : r.editor->profile().bindings)

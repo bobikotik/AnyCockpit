@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 #include "core/language.h"
 
@@ -11,13 +12,25 @@ namespace {
 constexpr float kColumn = (Menu::kWidth - 0.012f) / 12;
 constexpr float kText = 0.0095f;
 
-Pad area(int row, float from, float to) {
+Pad area(float row, float from, float to, float rows = 1) {
     const float gap = 0.0015f, x = -Menu::kWidth / 2 + 0.006f;
     Pad p;
-    p.center = {x + (from + to) / 2 * kColumn, 0, -Menu::kHeight / 2 + 0.006f + (static_cast<float>(row) + 0.5f) * Menu::kRow};
+    p.center = {x + (from + to) / 2 * kColumn, 0, -Menu::kHeight / 2 + 0.006f + (row + rows / 2) * Menu::kRow};
     p.half_x = (to - from) / 2 * kColumn - gap;
-    p.half_z = Menu::kRow / 2 - gap;
+    p.half_z = rows * Menu::kRow / 2 - gap;
     return p;
+}
+
+// The space at which a long name is best divided into two lines; npos: it is short, or a single word.
+size_t middle_gap(const std::string& name) {
+    constexpr size_t kShort = 14;  // letters; of UTF-8 only the first bytes count
+    const auto letters = [](const std::string& s) { return static_cast<int>(std::count_if(s.begin(), s.end(), [](char c) { return (c & 0xC0) != 0x80; })); };
+    size_t best = std::string::npos;
+    if (letters(name) <= static_cast<int>(kShort)) return best;
+    int uneven = 1000;
+    for (size_t at = name.find(' '); at != std::string::npos; at = name.find(' ', at + 1))
+        if (const int off = std::abs(letters(name.substr(0, at)) - letters(name.substr(at + 1))); off < uneven) uneven = off, best = at;
+    return best;
 }
 }  // namespace
 
@@ -51,7 +64,7 @@ void Menu::clear() {
 }
 
 void Menu::button(int row, float from, float to, const std::string& text, Action action, bool active, std::optional<Vec3> color) {
-    const Pad p = area(row, from, to);
+    const Pad p = area(static_cast<float>(row), from, to);
     if (action) {
         const int index = static_cast<int>(pads_.size()) - 1;  // before the sheet
         pads_.insert(pads_.end() - 1, p);
@@ -62,14 +75,12 @@ void Menu::button(int row, float from, float to, const std::string& text, Action
     shown_.labels.push_back({text, {p.center.x, 0.0006f, p.center.z}, kText, p.half_x * 2 - 0.003f, active, color && dot(*color, {0.21f, 0.72f, 0.07f}) > 0.6f});
 }
 
-int Menu::scrollbar(int row, int rows, int total) {
+int Menu::scrollbar(int row, int rows, int total, float height) {
     top_ = std::clamp(top_, 0, std::max(0, total - rows));
     lines_ = total;
     visible_ = rows;
     if (total <= rows) return top_;
-    Pad p = area(row, kBar, 12);
-    p.center.z += static_cast<float>(rows - 1) * kRow / 2;
-    p.half_z += static_cast<float>(rows - 1) * kRow / 2;
+    const Pad p = area(static_cast<float>(row), kBar, 12, static_cast<float>(rows) * height);
     bar_ = static_cast<int>(pads_.size()) - 1;
     pads_.insert(pads_.end() - 1, p);
     actions_.push_back(nullptr);
@@ -109,10 +120,40 @@ void Menu::scroll(int hand, float stick_y, float dt) {
     if (top_ != before) felt_[hand] = haptic::step(0.2f);
 }
 
+void Menu::tile(float row, float rows, float from, float to, const Tile& t, Action action) {
+    constexpr float kLine = 0.0115f, kEdge = 0.004f;
+    const Pad p = area(row, from, to, rows);
+    const bool can = static_cast<bool>(action);
+    const int index = can ? static_cast<int>(pads_.size()) - 1 : -1;
+    if (can) {
+        pads_.insert(pads_.end() - 1, p);
+        actions_.push_back(std::move(action));
+        names_.push_back(t.more.empty() ? t.name : t.name + ", " + t.more);
+        shown_.blocks.push_back({{p.center.x, -0.001f, p.center.z}, {p.half_x, 0.001f, p.half_z}, {0.06f, 0.065f, 0.075f}, index});
+    }
+    const float bottom = p.center.z + p.half_z - kEdge, room = 2 * p.half_x - 0.003f;
+    std::string first = t.name, second = t.more;
+    float height = kText * 0.85f;
+    if (const size_t gap = middle_gap(t.name); second.empty() && gap != std::string::npos) first = t.name.substr(0, gap), second = t.name.substr(gap + 1), height = kText;
+    shown_.labels.push_back({first, {p.center.x, 0.0006f, bottom - 1.5f * kLine}, kText, room});
+    if (!second.empty()) shown_.labels.push_back({second, {p.center.x, 0.0006f, bottom - 0.5f * kLine}, height, room});
+    const float top = p.center.z - p.half_z + kEdge, low = bottom - 2 * kLine - kEdge;
+    shown_.miniatures.push_back({t.type, {p.center.x, 0.0005f, (top + low) / 2}, p.half_x - 2 * kEdge, (low - top) / 2, index});
+}
+
+void Menu::button_with(int row, float from, float to, const std::string& type, const std::string& text, Action action, bool active) {
+    const float after = from + kRow / kColumn;
+    const bool can = static_cast<bool>(action);
+    button(row, from, to, text, std::move(action), active);
+    const Pad name = area(static_cast<float>(row), after, to), place = area(static_cast<float>(row), from, after);
+    shown_.labels.back().at.x = name.center.x, shown_.labels.back().fit = 2 * name.half_x;
+    if (can) shown_.miniatures.push_back({type, {place.center.x, 0.0005f, place.center.z}, place.half_x * 0.8f, place.half_z * 0.8f, static_cast<int>(pads_.size()) - 2});
+}
+
 void Menu::text(int row, float from, float to, const std::string& text) { button(row, from, to, text, nullptr); }
 
 void Menu::graph(int row, float from, float to, const std::function<float(float)>& y, float x) {
-    const Pad top = area(row, from, to);
+    const Pad top = area(static_cast<float>(row), from, to);
     const float half = top.half_x, middle_z = top.center.z - top.half_z + half;
     const auto at = [&](float u, float v, float height) { return Vec3{top.center.x + (u * 2 - 1) * half, height, middle_z - (v * 2 - 1) * half}; };
     const auto put = [&](Vec3 center, float half_x, float half_z, Vec3 color, bool active = false) {

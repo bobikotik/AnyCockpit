@@ -203,7 +203,8 @@ void Editor::pin(const Pose& pose) {
     pose_ = pose;
 }
 
-void Editor::show(int page) {
+void Editor::show(int page, int section) {
+    section_[0] = sections()[std::clamp<size_t>(static_cast<size_t>(section), 1, sections().size()) - 1].first;
     if (cockpit_.selected() < 0) cockpit_.select(1);
     if (page_ != static_cast<Page>(page)) go(static_cast<Page>(page));
     if (page_ == Page::Colors && profile_.cover.style == Style::Metal) open_colors(Tint::Controls);

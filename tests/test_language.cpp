@@ -50,6 +50,7 @@ std::set<std::string> all_texts() {
                 if (std::regex_search(name, std::regex("[a-z]"))) found.insert(name);
         }
     }
+    for (const auto& [section, name] : sections()) found.insert(name);
     for (const Glove& g : load_gloves(kRoot / "assets/gloves")) found.insert(g.name);
     std::vector<std::string> problems;
     for (const Material& m : load_materials(kRoot / "assets/materials", problems)) found.insert(m.name);

@@ -103,6 +103,6 @@ private:
 
 }  // namespace
 
-Behavior keyboard_behavior() { return {.name = "keyboard", .make = make<Keyboard>}; }
+Behavior keyboard_behavior() { return {.name = "keyboard", .make = make<Keyboard>, .section = Section::Keyboards}; }
 
 }  // namespace anycockpit

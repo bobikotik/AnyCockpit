@@ -339,7 +339,7 @@ Behavior twin_lever_behavior() {
 }
 
 Behavior lever_behavior() {
-    return {.name = "lever", .make = make<Lever>, .shelf = Behavior::Shelf::Held, .place = translation({0, -0.45f, -0.45f}),
+    return {.name = "lever", .make = make<Lever>, .section = Section::Throttles, .place = translation({0, -0.45f, -0.45f}),
             .settings = {{"mode", "Mode", 0, 0, 0, {{"two-sided", "two-sided"}, {"one-sided", "one-sided"}}},
                          {"detent_percent", "Detent at, %", 50, 95, 5, {}, "mode", "one-sided"},
                          {"middle_zone", "Detent width", 0, 0.4f, 0.05f},
@@ -350,7 +350,7 @@ Behavior lever_behavior() {
 }
 
 Behavior collective_behavior() {
-    return {.name = "collective", .make = make<Lever>, .shelf = Behavior::Shelf::Held, .place = translation({0, -0.45f, -0.45f}),
+    return {.name = "collective", .make = make<Lever>, .section = Section::Throttles, .place = translation({0, -0.45f, -0.45f}),
             .settings = {{"swing_deg", "Travel, °", 15, 45, 5}, ministick_setting()},
             .more = {"initial", "rest_mm", "notches_percent"},
             .reference = "- `initial` — where the lever stands at first: 0..1, 1 is up; normally `0`\n- `rest_mm` — as for a throttle: 0..30; normally `0`\n"};

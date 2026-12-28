@@ -48,7 +48,7 @@ private:
 }  // namespace
 
 Behavior button_behavior() {
-    return {.name = "button", .make = make<Button>, .shelf = Behavior::Shelf::ForPanels,
+    return {.name = "button", .make = make<Button>, .section = Section::Buttons,
             .settings = {yes_no("latching", "Stays down", false),
                          color_setting()},
             .stands = [](const std::string&, const nlohmann::json& params) { return params.value("latching", false); }};
