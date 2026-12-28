@@ -8,7 +8,7 @@ namespace anycockpit {
 namespace {
 
 constexpr float kGap = 0.006f, kLeastGap = 0.002f;  // of the distance; the first when it is placed, the second is enough to stay
-constexpr float kTurned = 0.92f;                    // cosine of the angle to the head at which a picture is turned anew, 23°
+constexpr float kTurned = 0.985f, kMovedOff = 0.06f;  // of the best place: cosine of 10°, and a share of the distance. One seen at a slant is blurred
 constexpr float kNearest = 0.35f;                   // of the distance of the thing itself
 
 // How far along `way` the plane is, in lengths of `way`; 0 if it is not met.
@@ -124,10 +124,10 @@ bool stands_before(const Standing& it, const std::vector<Standing>& under, const
 }
 
 bool may_stay(const Standing& it, const std::vector<Standing>& under, Vec3 head, const Eyes& eyes) {
-    const Vec3 to = head - it.panel.pose.p;
-    // One that was turned like another may lie flatter from the beginning.
-    const float turned = dot(to, it.panel.pose.rotate({0, 0, 1})) / std::max(length(to), 1e-4f);
-    return turned > (near(it.center, it.radius, under, head).empty() ? kTurned : 0.5f) && holds(it.panel, it.center, it.radius, eyes) && stands_before(it, under, eyes);
+    const Vec3 forward{0, 0, 1};
+    const Pose best = stand_before(it.center, it.radius, under, head, eyes).pose;
+    return dot(it.panel.pose.rotate(forward), best.rotate(forward)) > kTurned && length(it.panel.pose.p - best.p) < kMovedOff * length(it.center - head) &&
+           holds(it.panel, it.center, it.radius, eyes) && stands_before(it, under, eyes);
 }
 
 }  // namespace anycockpit

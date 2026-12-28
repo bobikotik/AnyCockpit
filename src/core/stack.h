@@ -24,7 +24,7 @@ Panel stand_before(Vec3 center, float radius, const std::vector<Standing>& under
 bool stands_before(const Standing& it, const std::vector<Standing>& under, const Eyes& eyes);
 // May it stay as it is, although the head has moved? SteamVR takes a new place at once but a new picture only when the graphics
 // card has drawn it. With a busy card the old picture is seen in the new place for a moment, and the control twitches. So a
-// place is kept as long as it will do.
+// place is kept while it is not far from the best one.
 bool may_stay(const Standing& it, const std::vector<Standing>& under, Vec3 head, const Eyes& eyes);
 
 }  // namespace anycockpit
