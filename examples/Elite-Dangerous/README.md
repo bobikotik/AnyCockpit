@@ -2,7 +2,7 @@
 
 Profile `ELITE.json`, program `EliteDangerous64.exe`, bindings of the game `game/AnyCockpit.4.2.binds`. The game sees two vJoy joysticks and a keyboard. For flying the ship; the SRV works with the same handles, walking on foot is not covered.
 
-**Not yet tried in the game.** See "Checked" at the end.
+The joystick and the throttle are invisible: they stand where the cockpit of the game shows its own. To see them, or if your ship has them elsewhere, move them in the menu and lower their "Transparency".
 
 ## Set up once
 
@@ -26,8 +26,8 @@ The keyboard is that of the game's own preset, with two differences: the menus a
 | Joystick: stick click, tap | target ahead, highest threat |
 | Joystick: hat | power: up engines, left systems, right weapons, down even |
 | Joystick in menus | trigger select, B back, hat moves |
-| Throttle: travel | forward only, a detent at 75 % |
-| Throttle: trigger | reverse while held |
+| Throttle: travel | the middle is zero, forward and back, as the lever in the game |
+| Throttle: trigger | free |
 | Throttle: X, Y | boost, next subsystem; in menus the tab before and after |
 | Throttle: thumbstick, tap | thrusters sideways and up, next target |
 | Throttle: stick click | the defence that DEF stands at |
@@ -35,12 +35,12 @@ The keyboard is that of the game's own preset, with two differences: the menus a
 | Panel | What is there |
 |---|---|
 | FLIGHT, before the throttle | JUMP: pull it for the hyperdrive; SUPER: supercruise; GEAR; FA OFF, SCOOP, LIGHT, NIGHT; SILENT under a cover |
-| NAVIGATION, in the middle | galaxy map, system map, next system of the route, FSS, COMMS and ROLE screens, CENTRE of the headset, MODE combat or analysis |
+| NAVIGATION, above on the left | galaxy map, system map, next system of the route, FSS, COMMS and ROLE screens, CENTRE of the headset, MODE combat or analysis |
 | COMBAT, before the joystick | DEF: heat sink, chaff, shield cell, ECM; GUNS; TARGET and NEXT: turn to all, enemies or parts, then flip for the next or the one before; RADAR range |
-| POWER, below | turn it to a distribution and press |
+| POWER, beside the joystick | turn it to a distribution and press |
 | NAV SCREEN, SHIP SCREEN, at the sides | for the left and the right screen of the game: OPEN, TAB, LIST (turn, press selects), `<` `>`, SELECT, BACK. Left also DOCK: asks for landing. Right also DUMP under a cover: throws out **all** cargo |
 | CREW, right | wingmen, orders to the fighter, orbit lines, Galnet, codex, friends, camera |
-| Keyboard, left | search in the galaxy map and the rest |
+| Keyboard, in the middle | search in the galaxy map and the rest |
 
 AnyCockpit does not know the state of the game. FA OFF, SCOOP and SILENT are held while the switch is up, so they agree with the game. GEAR, GUNS, LIGHT, NIGHT and MODE send one press at each flip: if they no longer agree, only the position of the lever shows that.
 
@@ -52,7 +52,7 @@ Not in the profile: multicrew roles, colonisation, on foot.
 
 - [x] `--check` without errors or warnings, pictures looked at
 - [x] every vJoy button and axis of the profile is bound in the file of the game
-- [ ] in the game: the preset is accepted, both vJoy devices are told apart
+- [x] in the game: the preset is accepted, both vJoy devices are told apart, places of the panels (December 2026)
+- [ ] in the game: the throttle with its zero in the middle
 - [ ] in the headset: direction of roll, pitch, yaw, thrusters, throttle, radar
 - [ ] in the headset: every button; DOCK; the rows of POWER
-- [ ] in the headset: the side panels stand under the screens of the game
