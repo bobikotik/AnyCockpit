@@ -8,6 +8,7 @@ namespace anycockpit {
 namespace {
 
 constexpr float kGap = 0.006f, kLeastGap = 0.002f;  // of the distance; the first when it is placed, the second is enough to stay
+constexpr float kTurned = 0.92f;                    // cosine of the angle to the head at which a picture is turned anew, 23°
 constexpr float kNearest = 0.35f;                   // of the distance of the thing itself
 
 // How far along `way` the plane is, in lengths of `way`; 0 if it is not met.
@@ -120,6 +121,13 @@ Panel stand_before(Vec3 center, float radius, const std::vector<Standing>& all, 
 
 bool stands_before(const Standing& it, const std::vector<Standing>& under, const Eyes& eyes) {
     return room(it.panel, shared(it.center, it.radius, near(it.center, it.radius, under, (eyes[0] + eyes[1]) * 0.5f), eyes)) > 1 + kLeastGap;
+}
+
+bool may_stay(const Standing& it, const std::vector<Standing>& under, Vec3 head, const Eyes& eyes) {
+    const Vec3 to = head - it.panel.pose.p;
+    // One that was turned like another may lie flatter from the beginning.
+    const float turned = dot(to, it.panel.pose.rotate({0, 0, 1})) / std::max(length(to), 1e-4f);
+    return turned > (near(it.center, it.radius, under, head).empty() ? kTurned : 0.5f) && holds(it.panel, it.center, it.radius, eyes) && stands_before(it, under, eyes);
 }
 
 }  // namespace anycockpit

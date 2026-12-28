@@ -25,7 +25,8 @@ bool Picture::outdated(const Renderer& renderer, const ScenePanel& scene, const 
 bool Picture::update(Renderer& renderer, const ScenePanel& scene, const std::vector<Standing>& under, Vec3 head, const Eyes& eyes) {
     if (!outdated(renderer, scene, under, eyes)) return false;
     renderer.resize_target(target_, panel_pixels(scene.radius, renderer.size(), scene.fine));  // another profile may have another control under this id
-    panel_ = stand_before(scene.center, scene.radius, under, head, eyes);
+    const bool same = drawn_ && scene.hand < 0 && scene_.hand < 0 && scene.center == scene_.center && scene.radius == scene_.radius;
+    if (!same || !may_stay({scene.center, scene.radius, panel_}, under, head, eyes)) panel_ = stand_before(scene.center, scene.radius, under, head, eyes);
     renderer.begin_target(target_);
     for (int eye = 0; eye < 2; ++eye) renderer.draw_eye(eye, look_through(panel_, eyes[eye]), scene.items, scene.hiding);
     renderer.end_target();
