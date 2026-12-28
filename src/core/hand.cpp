@@ -25,23 +25,24 @@ Pose turn_to(Vec3 from, Vec3 to) {  // both of length 1
     return sine < 1e-5f ? Pose{} : rotation(axis * (1 / sine), std::atan2(sine, dot(from, to)) * kDegreesPerRadian);
 }
 
+Pose from_axes(Vec3 x, Vec3 y, Vec3 z, Vec3 at) { return {{{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}}, at}; }
+
 Pose between(const Pose& a, const Pose& b, float t) {
     const auto column = [&](int c) { return Vec3{a.m[0][c], a.m[1][c], a.m[2][c]} * (1 - t) + Vec3{b.m[0][c], b.m[1][c], b.m[2][c]} * t; };
     const Vec3 x = unit(column(0)), z = unit(cross(x, column(1))), y = cross(z, x);
-    return {{{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}}, a.p * (1 - t) + b.p * t};
+    return from_axes(x, y, z, a.p * (1 - t) + b.p * t);
 }
 
 float ramp(float x, float from, float to) { return std::clamp((x - from) / (to - from), 0.0f, 1.0f); }
 
-// The pose `rest` with its wrist where that of `live` is.
-std::vector<Pose> moved_to(const std::vector<Pose>& live, std::vector<Pose> rest) {
-    const Pose moved = live[bone::kWrist] * inverse(rest[bone::kWrist]);
-    for (Pose& p : rest) p = moved * p;
-    return rest;
-}
-
-void blend_fingers(std::vector<Pose>& live, const std::vector<Pose>& to, float share) {
-    for (int i = bone::kThumb; i < bone::kCount; ++i) live[i] = between(live[i], to[i], i < bone::kIndex ? share * kThumbShare : share);
+// The middle of the closed fist. Z: its axis, towards the little finger; X: right in the palm of a left hand, out of the back of a
+// right one. From the knuckles, which stay where they are when the fingers bend.
+Pose fist_of(const std::vector<Pose>& bones, bool right) {
+    using namespace bone;
+    const auto knuckle = [&](int finger) { return bones[kIndex + finger * 5 + 1].p; };
+    const Vec3 middle = (knuckle(1) + knuckle(2)) * 0.5f, forward = unit(middle - bones[kWrist].p);
+    const Vec3 z = unit(knuckle(3) - knuckle(0)), x = unit(cross(z, forward));
+    return from_axes(x, cross(z, x), z, middle + x * (right ? -kToPalm : kToPalm) - forward * kToWrist);
 }
 }  // namespace
 
@@ -59,12 +60,7 @@ BareHand::Input BareHand::read(const std::vector<Pose>& bones, bool right, float
     constexpr int kFinger = 5;  // bones
     if (bones.size() != kCount) return *this = {}, Input{};
     Input in;
-    // From the knuckles, which stay where they are when the fingers bend.
-    const auto knuckle = [&](int finger) { return bones[kIndex + finger * kFinger + 1].p; };
-    const Vec3 middle = (knuckle(1) + knuckle(2)) * 0.5f, forward = unit(middle - bones[kWrist].p);
-    const Vec3 z = unit(knuckle(3) - knuckle(0)), x = unit(cross(z, forward)), y = cross(z, x);  // x: right in the palm of a left hand, out of the back of a right one
-    const Vec3 centre = middle + x * (right ? -kToPalm : kToPalm) - forward * kToWrist;
-    in.palm = Pose{{{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}}, centre} * rotation({1, 0, 0}, kGripToHandgrip);
+    in.palm = fist_of(bones, right) * rotation({1, 0, 0}, kGripToHandgrip);
 
     float bend = 0;
     for (int finger = 1; finger < 4; ++finger) bend += bend_of(bones, kIndex + finger * kFinger) / 3;
@@ -85,7 +81,9 @@ void open_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, Vec3 aim,
     const float open = std::clamp((kClosed - grip) / (kClosed - kOpen), 0.0f, 1.0f);
     if (open <= 0) return;
 
-    std::vector<Pose> to = moved_to(live, rest);
+    std::vector<Pose> to(rest.size());
+    const Pose moved = live[kWrist] * inverse(rest[kWrist]);
+    for (size_t i = 0; i < rest.size(); ++i) to[i] = moved * rest[i];
     // Joint by joint, so that the finger is straight.
     const Vec3 along = unit(to[kIndexTip].p - to[kIndex + 1].p);
     aim = unit(aim);
@@ -94,13 +92,47 @@ void open_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, Vec3 aim,
             const Pose turn = translation(to[joint].p) * turn_to(unit(to[joint + 1].p - to[joint].p), aim) * translation(to[joint].p * -1.0f);
             for (int i = joint; i <= kIndexTip; ++i) to[i] = turn * to[i];
         }
-    blend_fingers(live, to, open);
+    for (int i = kThumb; i < kCount; ++i) live[i] = between(live[i], to[i], i < kIndex ? open * kThumbShare : open);
 }
 
-void loosen_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, float share) {
-    if (rest.size() != bone::kCount) return;
-    if (live.size() != bone::kCount) live = rest;
-    else blend_fingers(live, moved_to(live, rest), share);
+Pose hand_round(const std::vector<Pose>& bones, bool right, const Rod& rod) {
+    constexpr float kPalmFlesh = 0.014f;  // from the knuckles to the skin of the palm
+    if (bones.size() != bone::kCount) return translation(rod.at);
+    const Vec3 z = rod.along * -1.0f, x = right ? rod.out : rod.out * -1.0f;
+    return from_axes(x, cross(z, x), z, rod.at + rod.out * (rod.radius + kPalmFlesh - kToPalm)) * inverse(fist_of(bones, right));
+}
+
+std::vector<Pose> clasp(std::vector<Pose> hand, const Rod& rod) {
+    using namespace bone;
+    constexpr float kStep = 3;                                     // degrees
+    constexpr float kFlesh = 0.0085f, kThumbFlesh = 0.010f;        // from the bone to the skin
+    constexpr float kFinger[3][2] = {{-25, 80}, {-20, 95}, {-15, 65}}, kThumbs[3][2] = {{-30, 30}, {-20, 40}, {-20, 60}};
+    if (hand.size() != kCount) return hand;
+    const auto to_rod = [&](Vec3 p) {  // the shortest way to its axis
+        const Vec3 way = rod.at - p;
+        return way - rod.along * dot(way, rod.along);
+    };
+    for (int first = kThumb; first <= kLittleTip; first += first == kThumb ? 4 : 5) {
+        const bool thumb = first == kThumb;
+        const int base = thumb ? first : first + 1, tip = base + 3;  // the first bone of a finger is in the palm
+        const float room = rod.radius + (thumb ? kThumbFlesh : kFlesh);
+        const Vec3 hinge = unit(cross(hand[tip].p - hand[base].p, to_rod((hand[base].p + hand[tip].p) * 0.5f)));
+        for (int joint = base; joint < tip; ++joint) {
+            const float* range = (thumb ? kThumbs : kFinger)[joint - base];
+            const Vec3 from = hand[joint].p, bone = hand[joint + 1].p - from;
+            const auto free = [&](float degrees) {
+                const Vec3 turned = rotation(hinge, degrees).rotate(bone);
+                for (const float share : {0.4f, 0.7f, 1.0f})
+                    if (length(to_rod(from + turned * share)) < room) return false;
+                return true;
+            };
+            float bend = range[0];
+            while (bend + kStep <= range[1] && free(bend + kStep)) bend += kStep;
+            const Pose turn = about(from, rotation(hinge, bend));
+            for (int i = joint; i <= tip; ++i) hand[i] = turn * hand[i];
+        }
+    }
+    return hand;
 }
 
 }  // namespace anycockpit

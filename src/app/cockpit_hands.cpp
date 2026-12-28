@@ -69,6 +69,20 @@ void CockpitView::add_watch(std::vector<Item>& items, int which, const Pose& dev
     line(flown, 0.0070f, 0.0080f);
 }
 
+// How a hand is drawn on what it holds: like the real one, or closed round a thing that is thicker than the controller.
+CockpitView::HeldHand CockpitView::held_hand(int which, const Cockpit& cockpit, const HandInput& hand) const {
+    const int held = cockpit.held_by(which);
+    if (held < 0) return {hand.device, hand.bones};
+    const auto& i = cockpit.instances()[held];
+    const auto rod = i.control->clasped();
+    if (!rod || !hands_[which].now) return {cockpit.shown_palm(which) * inverse(hand.pose) * hand.device, hand.bones};
+    const Pose world = cockpit.world(i), turn = rigid(world);
+    const Rod there{world.apply(rod->at), turn.rotate(rod->along), rod->radius * i.whole, turn.rotate(rod->out)};
+    const std::vector<Pose>& rest = hands_[which].bare.rest_bones();
+    const Pose device = hand_round(rest, which == kRight, there), back = inverse(device);
+    return {device, clasp(rest, {back.apply(there.at), back.rotate(there.along), there.radius, back.rotate(there.out)})};
+}
+
 // The hand that has the lever of a switch is drawn holding it: thumb and index finger close on the lever, and the hand goes
 // where the lever is, not where the controller is.
 void CockpitView::pinch(int which, const Cockpit& cockpit, const HandInput& hand, float blend) {
@@ -78,9 +92,7 @@ void CockpitView::pinch(int which, const Cockpit& cockpit, const HandInput& hand
     else h.pinching += ((lever >= 0 ? 1.0f : 0.0f) - h.pinching) * blend;
     if (h.pinching < 0.01f) {
         h.pinching = 0;
-        const int held = cockpit.held_by(which);
-        std::vector<Pose> bones = hand.bones;
-        if (const float open = held >= 0 ? cockpit.instances()[held].control->loose_grip() : 0; open > 0) loosen_hand(bones, h.bare.rest_bones(), open);
+        const std::vector<Pose> bones = held_hand(which, cockpit, hand).bones;
         renderer_.update_mesh(h.now->id, h.now->mesh.pose(bones));
         return;
     }
@@ -101,7 +113,10 @@ void CockpitView::add_holders(ScenePanel& panel, const Cockpit& cockpit, int n, 
         if (cockpit.held_by(hand) != n) continue;
         const HandInput& h = vr.hand(hand);
         panel.live = true;
-        add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device, h, through ? 0.4f : 0.8f, glove_opacity_held);
+        HandInput drawn = h;
+        auto [device, bones] = held_hand(hand, cockpit, h);
+        drawn.bones = std::move(bones);  // the watch is on them
+        add_hand(panel.items, hand, device, drawn, through ? 0.4f : 0.8f, glove_opacity_held);
     }
     style(panel.items, from, coverings_.front().cover);
     for (size_t k = from; k < panel.items.size(); ++k) panel.items[k].night = backlight;

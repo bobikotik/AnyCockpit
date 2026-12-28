@@ -17,8 +17,17 @@ constexpr int kWrist = 1, kThumb = 2, kIndex = 6, kIndexTip = 10, kLittleTip = 2
 // The trigger does not move the index finger: what it points at must not run away while the trigger is pulled.
 void open_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, Vec3 aim, float grip);
 
-// The fingers round something thicker than the controller: opened by this share, 0 .. 1.
-void loosen_hand(std::vector<Pose>& live, const std::vector<Pose>& rest, float share);
+// Something round and long in the hand: a can, the ear of a mug.
+struct Rod {
+    Vec3 at, along;  // a point of its axis, and the direction from the little finger to the thumb, of length 1
+    float radius = 0;
+    Vec3 out{};      // from it to the palm, of length 1 and square to `along`
+};
+// Where the hand has to be, in the space of the rod, for the rod to lie in its palm. `bones`: in the space of the hand.
+Pose hand_round(const std::vector<Pose>& bones, bool right, const Rod& rod);
+// The open hand with its fingers closed joint by joint until they touch the rod. What the player's own fingers do round the
+// controller, which is thinner, does not matter.
+std::vector<Pose> clasp(std::vector<Pose> open, const Rod& rod);
 
 // A hand that the headset sees without a controller. Made into what a controller gives: the pose of the palm, the grip and the
 // trigger. A fist is the grip. With a free hand the pinch is the trigger; in a fist, where every finger touches the thumb, it is the

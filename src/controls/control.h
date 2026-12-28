@@ -12,6 +12,7 @@
 #include "core/channels.h"
 #include "core/config.h"
 #include "core/feel.h"
+#include "core/hand.h"
 #include "core/haptics.h"
 #include "core/math.h"
 
@@ -155,8 +156,8 @@ public:
     virtual Vec3 steering() const { return {}; }
     virtual void sway(Vec3 /*push*/) {}
 
-    // How far the fingers stay open round its handle, 0 .. 1: it is thicker than the controller.
-    virtual float loose_grip() const { return 0; }
+    // What the fingers are drawn closed round, if that is not as thick as the controller.
+    virtual std::optional<Rod> clasped() const { return std::nullopt; }
 
     // The parts whose nodes do not begin with "base" are not in their place, but within this sphere: they get a picture of their own.
     virtual std::optional<GripPoint> away() const { return std::nullopt; }

@@ -73,7 +73,10 @@ private:
 
 class Loose final : public IControl {
 public:
-    explicit Loose(const nlohmann::json& p) : node_(p.at("moving_node").get<std::string>()), grip_(grip_from_json(p)), color_(vec3(p.at("color"))), open_(p.value("fingers_open", 0.0f)) {
+    explicit Loose(const nlohmann::json& p) : node_(p.at("moving_node").get<std::string>()), grip_(grip_from_json(p)), color_(vec3(p.at("color"))) {
+        const auto& rod = p.at("clasped");
+        rod_.at = vec3(rod.at("at")), rod_.radius = rod.at("radius").get<float>();
+        any_side_ = rod.value("any_side", false);
         if (p.contains("liquid")) liquid_ = vec3(p["liquid"]);
     }
 
@@ -83,6 +86,10 @@ public:
     void grab(const HandState& hand) override {
         held_ = true;
         in_hand_ = inverse(hand.palm) * at_;
+        taken_by_ = hand.hand;
+        if (!any_side_) return;
+        const Vec3 back = inverse(in_hand_).rotate({1, 0, 0});  // of the hand
+        if (std::hypot(back.x, back.z) > 0.3f) side_ = std::atan2(-back.z, back.x) * kDegreesPerRadian;
     }
     void hold(const HandState& hand) override { at_ = hand.palm * in_hand_; }
     void release(int) override {
@@ -99,7 +106,10 @@ public:
         at_.p = from_.p * left + kUp * (kArc * std::sin(kPi * back_));  // into the holder from above
         if (back_ == 1) at_ = {};
     }
-    float loose_grip() const override { return open_; }
+    std::optional<Rod> clasped() const override {
+        const Vec3 at{taken_by_ ? rod_.at.x : -rod_.at.x, rod_.at.y, rod_.at.z};
+        return Rod{at_.apply(at), at_.rotate(kUp), rod_.radius, at_.rotate(rotation(kUp, side_).rotate({taken_by_ ? 1.0f : -1.0f, 0, 0}))};
+    }
     std::optional<GripPoint> away() const override {
         if (!held_ && back_ >= 1) return std::nullopt;
         return GripPoint{at_.apply({0, grip_.center.y, 0}), kRoom};
@@ -114,7 +124,7 @@ public:
         return l < 1e-4f ? at_ : at_ * about(liquid_, rotation(unit(axis), std::min(std::atan2(l, up.y) * kDegreesPerRadian, kSpills)));
     }
     std::optional<Vec3> tint(const std::string& node) const override { return node.starts_with(node_) ? std::optional(color_) : std::nullopt; }
-    Pose hand_anchor(int hand) const override { return at_ * translation(beside(hand)); }
+    Pose hand_anchor(int hand) const override { return at_ * rotation(kUp, side_) * translation(beside(hand)); }
 
 private:
     static constexpr float kLeast = 0.25f, kSpeed = 1.2f, kArc = 0.05f;  // seconds, metres a second, metres
@@ -127,7 +137,10 @@ private:
     std::string node_;
     GripPoint grip_;  // for the right hand
     Vec3 color_, liquid_;
-    float open_;
+    Rod rod_;                    // what the fingers go round, for the right hand
+    bool any_side_ = false;      // it can be taken from all around, otherwise by its handle
+    int taken_by_ = 1;
+    float side_ = 0;             // from where it was taken: degrees about its axis
     Pose at_, from_, in_hand_;  // at: from its place in the holder
     bool held_ = false;
     float back_ = 1, takes_ = 1;  // share of the way back, and its seconds

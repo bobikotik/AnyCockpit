@@ -161,15 +161,43 @@ TEST_CASE("a share of a turn") {
     CHECK(length(part_of_turn(rotation({1, 0, 0}, 180), 1).rotate(v) - rotation({1, 0, 0}, 180).rotate(v)) < 1e-3f);
 }
 
-TEST_CASE("the fingers are opened round something thick") {
-    std::vector<Pose> rest(bone::kCount), fist;
-    for (int i = 0; i < bone::kCount; ++i) rest[i] = translation({0, 0, -0.01f * static_cast<float>(i)});
-    fist = rest;
-    for (int i = bone::kThumb; i < bone::kCount; ++i) fist[i].p = {0, -0.05f, 0};
-    std::vector<Pose> hand = fist;
-    loosen_hand(hand, rest, 0.5f);
-    CHECK(hand[bone::kIndexTip].p.y == Approx(-0.025f));
-    CHECK(hand[bone::kWrist] == fist[bone::kWrist]);
+TEST_CASE("the fingers close round a rod until they touch it, whatever its thickness") {
+    // A flat right hand: the fingers along -Z, side by side in X, 4 cm above the axis of the rod.
+    std::vector<Pose> rest(bone::kCount);
+    for (int finger = 0; finger < 4; ++finger)
+        for (int i = 0; i < 5; ++i) rest[bone::kIndex + 5 * finger + i] = translation({0.02f * static_cast<float>(finger), 0, i == 0 ? 0 : -0.05f - 0.03f * static_cast<float>(i)});
+    for (int i = 0; i < 4; ++i) rest[bone::kThumb + i] = translation({-0.03f, -0.02f - 0.02f * static_cast<float>(i), -0.02f});
+    float before = 1000;
+    for (const float radius : {0.033f, 0.015f, 0.005f}) {
+        CAPTURE(radius);
+        const std::vector<Pose> hand = clasp(rest, {{0, -radius - 0.012f, -0.09f}, {1, 0, 0}, radius, {0, 1, 0}});
+        float nearest = 1;
+        for (int i = bone::kIndex + 1; i <= bone::kIndexTip; ++i) nearest = std::min(nearest, std::hypot(hand[i].p.y + radius + 0.012f, hand[i].p.z + 0.09f));
+        CHECK(nearest > radius + 0.008f);
+        CHECK(nearest < radius + 0.02f);
+        CHECK(bend_of(hand, bone::kIndex) > 60);
+        const float across = length(hand[bone::kIndexTip].p - hand[bone::kIndex + 1].p);
+        CHECK(across < before);  // the thinner it is, the more they close
+        before = across;
+        for (int i = bone::kIndex + 2; i <= bone::kIndexTip; ++i)  // the joints hold together
+            CHECK(length(hand[i].p - hand[i - 1].p) == Approx(length(rest[i].p - rest[i - 1].p)).epsilon(0.001));
+    }
+}
+
+TEST_CASE("a rod lies in the palm along the knuckles, in either hand") {
+    for (const bool right : {false, true}) {
+        CAPTURE(right);
+        std::vector<Pose> bones(bone::kCount);  // the wrist behind, the index finger on top, the back of the hand outside
+        bones[bone::kWrist] = translation({0, -0.03f, 0.1f});
+        for (int finger = 0; finger < 4; ++finger) bones[bone::kIndex + 5 * finger + 1] = translation({0, -0.02f * static_cast<float>(finger), 0});
+        const Vec3 up = unit({0.2f, 1, 0.3f}), out = unit(cross(up, {0, 0, 1}));
+        const Pose hand = hand_round(bones, right, {{0.3f, 1, -0.4f}, up, 0.03f, out});
+        const auto knuckle = [&](int finger) { return hand.apply(bones[bone::kIndex + 5 * finger + 1].p); };
+        CHECK(dot(unit(knuckle(0) - knuckle(3)), up) == Approx(1));
+        const Vec3 way = (knuckle(1) + knuckle(2)) * 0.5f - Vec3{0.3f, 1, -0.4f};
+        CHECK(dot(way, out) == Approx(0.044f));  // the skin of the palm touches it
+        CHECK(std::fabs(dot(way, up)) < 0.001f);
+    }
 }
 
 TEST_CASE("trinkets stand on panels, in cells and anywhere on a table, and are taken from there") {
