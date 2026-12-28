@@ -41,6 +41,7 @@ Pose facing(Vec3 at, Vec3 eyes) {
 Editor::Editor(Cockpit& cockpit, Profile profile, std::filesystem::path file, Memory memory, std::filesystem::path memory_file)
     : cockpit_(cockpit), profile_(std::move(profile)), file_(std::move(file)), library_(file_.parent_path(), std::move(memory), std::move(memory_file)) {
     cockpit_.set_menu_bar(Menu::kCarry - Vec3{Menu::kCarryHalf, 0, 0}, Menu::kCarry + Vec3{Menu::kCarryHalf, 0, 0});
+    saved_ = as_saved();
     refresh();
 }
 
@@ -105,7 +106,7 @@ void Editor::change(const std::function<void(Profile&)>& edit, bool undoable) {
             if (undo_.size() > kUndoSteps) undo_.erase(undo_.begin());
         }
         profile_ = std::move(next);
-        unsaved_ = true;
+        changed();
         refresh();
     });
 }
@@ -116,7 +117,7 @@ void Editor::adjust(const std::function<void(Profile&)>& edit, bool undoable) {
         if (undo_.size() > kUndoSteps) undo_.erase(undo_.begin());
     }
     edit(profile_);
-    unsaved_ = true;
+    changed();
 }
 
 void Editor::open(const std::string& profile) { load(library_.file(profile)); }
@@ -364,10 +365,29 @@ void Editor::save(const std::filesystem::path& file) {
         if (std::filesystem::exists(file) && !std::filesystem::exists(backup)) std::filesystem::copy_file(file, backup);
         write_file(file, to_text(profile_));
         file_ = file;
-        unsaved_ = false;
+        saved_ = as_saved(), unsaved_ = false;
         say(tr("Saved"));
         remember();
     });
+}
+
+std::string Editor::as_saved() const {
+    Profile p = profile_;
+    arrange(p, cockpit_.types());  // as after every change
+    return to_text(p);
+}
+
+void Editor::leave(std::function<void()> then) {
+    if (!unsaved_) return then();
+    const auto go_on = [this, then = std::move(then)] {
+        go(Page::Profiles);  // where it stays if that fails
+        then();
+    };
+    ask(tr("Save the changes?"), {tr("The profile \"{}\" has unsaved changes.", file_name())}, tr("Save"), [this, go_on] {
+        save(file_);
+        if (!unsaved_) go_on();
+    }, Page::Profiles);
+    question_.other = tr("Do not save"), question_.other_action = go_on;
 }
 
 void Editor::load(const std::filesystem::path& file) {
@@ -377,7 +397,7 @@ void Editor::load(const std::filesystem::path& file) {
         profile_ = std::move(next);
         file_ = file;
         undo_.clear(), removed_.clear(), added_.clear();
-        unsaved_ = false;
+        saved_ = as_saved(), unsaved_ = false;
         refresh();
         remember();
         go(Page::Main);

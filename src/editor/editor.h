@@ -148,6 +148,9 @@ private:
     void remove_profile();
     void set_target(const std::string& target);
     void save(const std::filesystem::path& file);
+    std::string as_saved() const;  // what the file would hold
+    void changed() { unsaved_ = as_saved() != saved_; }  // not if everything is as it was again
+    void leave(std::function<void()> then);  // the profile; asks first what to do with unsaved changes
     void load(const std::filesystem::path& file);
     void remember();
     void keep_for_game(const std::string& profile);  // "": none
@@ -197,6 +200,7 @@ private:
     std::string title_, status_;
     Menu::Action back_;
     float status_left_ = 0;
+    std::string saved_;  // as_saved() of the profile in the file
     bool unsaved_ = false, recentre_ = false, snap_ = true;
     Tint tint_ = Tint::Light;
     Page colors_from_ = Page::Look;

@@ -146,8 +146,11 @@ TEST_CASE("profiles: save, save as, switch") {
     r.pick("Button");
     r.tap("Profile");
     r.tap("xbox");
-    CHECK(r.shows("Save first"));
+    CHECK(r.shows("Save the changes?"));
     CHECK(r.editor->file().stem() == "hotas");
+    r.tap("Cancel");
+    CHECK(r.editor->file().stem() == "hotas");
+    CHECK(r.editor->unsaved());
     r.tap("Save a copy");
     CHECK(r.editor->file().stem() == "hotas-2");
     CHECK_FALSE(r.editor->unsaved());
@@ -161,6 +164,46 @@ TEST_CASE("profiles: save, save as, switch") {
     CHECK(r.shows("Bind its actions yourself"));  // a gamepad game does not see joysticks
     r.tap("Save");
     CHECK(std::filesystem::exists(r.folder / "xbox.json.bak"));
+}
+
+TEST_CASE("profiles: changes are saved or dropped on leaving, and nothing is asked without any") {
+    Rig r;
+    const auto change = [&] {
+        r.tap("Add a control");
+        r.pick("Button");
+        CHECK(r.editor->unsaved());
+    };
+    const auto controls = [&] { return parse_profile(read_json(r.folder / "hotas.json")).controls.size(); };
+    change();
+    r.tap("Undo");
+    CHECK_FALSE(r.editor->unsaved());  // all is as it was
+    r.tap("Profile");
+    r.tap("xbox");
+    CHECK(r.editor->file().stem() == "xbox");
+    r.tap("Profile");
+    r.tap("hotas");
+
+    change();
+    r.tap("Profile");
+    r.tap("xbox");
+    r.tap("Do not save");
+    CHECK(r.editor->file().stem() == "xbox");
+    CHECK(controls() == r.start.controls.size());
+    r.tap("Profile");
+    r.tap("hotas");
+
+    change();
+    r.tap("Profile");
+    r.tap("New, empty");
+    r.tap("Save");
+    CHECK(controls() == r.start.controls.size() + 1);
+    CHECK(r.editor->profile().controls.empty());
+
+    // A slider in the window that is put back.
+    r.editor->adjust([](Profile& p) { p.sound += 0.2f; });
+    CHECK(r.editor->unsaved());
+    r.editor->adjust([](Profile& p) { p.sound -= 0.2f; });
+    CHECK_FALSE(r.editor->unsaved());
 }
 
 TEST_CASE("a profile for every game") {

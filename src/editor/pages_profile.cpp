@@ -22,8 +22,7 @@ void Editor::profiles_page() {
         }
         entries.push_back({text, [this, name] {
             if (name == file_name()) return;
-            if (unsaved_) say(tr("Save first"));
-            else open(name);
+            leave([this, name] { open(name); });
         }, name == file_name()});
     }
     add_list(menu_, entries, 2, kFirstRow, 3);
@@ -46,8 +45,7 @@ void Editor::profiles_page() {
         if (file_ == file) keep_for_game(name_of(file));
     });
     menu_.button(6, 4, 8, tr("New, empty"), [this] {
-        if (unsaved_) return say(tr("Save first"));
-        guarded([&] {
+        leave([this] { guarded([&] {
             const auto file = library_.new_file(game_.empty() ? "new" : short_name(game_));
             Profile empty;
             empty.name = name_of(file);
@@ -57,7 +55,7 @@ void Editor::profiles_page() {
             load(file);
             keep_for_game(name_of(file));
             go(Page::Add);
-        });
+        }); });
     });
     menu_.button(7, 0, 4, unsaved_ ? tr("Back to the saved one") : tr("No changes"), unsaved_ ? Menu::Action([this] { load(file_); }) : nullptr);
     menu_.button(6, 8, 12, tr("Rename"), [this] {
