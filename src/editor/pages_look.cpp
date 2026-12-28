@@ -62,7 +62,7 @@ void Editor::look_page() {
     }
     add_stepper(menu_, 6, tr("Vibration"), number(profile_.haptics), adjust(&Profile::haptics, -0.1f, 2), adjust(&Profile::haptics, 0.1f, 2));
     int row = 7;
-    if (std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [](const Binding& b) { return b.target.rfind("xbox:", 0) == 0; }))
+    if (std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [](const Binding& b) { return b.target.starts_with("xbox:"); }))
         add_stepper(menu_, row++, tr("Vibration of the game"), number(profile_.game_vibration), adjust(&Profile::game_vibration, -0.1f, 1), adjust(&Profile::game_vibration, 0.1f, 1));
     add_stepper(menu_, row, tr("Click sound"), number(profile_.sound), adjust(&Profile::sound, -0.1f, 1), adjust(&Profile::sound, 0.1f, 1));
 }

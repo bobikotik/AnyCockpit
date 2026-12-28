@@ -61,6 +61,11 @@ private:
     void add_holders(ScenePanel& panel, const Cockpit& cockpit, int instance, const IVrBackend& vr);
     ScenePanel menu_picture(const Cockpit& cockpit);
     ScenePanel hand_picture(const Cockpit& cockpit, int which, const HandInput& hand);
+    // Ids of the pictures: a control has its index, and what has left it that index from kAwayPanel on.
+    static constexpr int kAwayPanel = 450, kMenuPanel = 900, kWristPanel = 901, kHandPanel = 1000;
+    static constexpr float kInvisible = 0.02f;  // opacity
+    static Pose place(const Cockpit::Instance& i, const Pose& world, const std::string& node);
+    static void style(std::vector<Item>& items, size_t from, const Cover& as);
     enum class Nodes { All, Base, Rest };
     void add_model(std::vector<Item>& items, const Cockpit& cockpit, int instance, Nodes which = Nodes::All);
     template <typename Place> void add_pieces(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place, Nodes which = Nodes::All);

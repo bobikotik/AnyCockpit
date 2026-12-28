@@ -83,7 +83,7 @@ private:
             {"RS", XUSB_GAMEPAD_RIGHT_THUMB}, {"START", XUSB_GAMEPAD_START}, {"BACK", XUSB_GAMEPAD_BACK},
             {"UP", XUSB_GAMEPAD_DPAD_UP}, {"DOWN", XUSB_GAMEPAD_DPAD_DOWN}, {"LEFT", XUSB_GAMEPAD_DPAD_LEFT},
             {"RIGHT", XUSB_GAMEPAD_DPAD_RIGHT}};
-        if (control.rfind("button:", 0) == 0) {
+        if (control.starts_with("button:")) {
             const auto it = kButtons.find(control.substr(7));
             if (it == kButtons.end()) return false;
             if (value > 0.5f) r.wButtons |= it->second;

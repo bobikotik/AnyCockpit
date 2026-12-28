@@ -50,7 +50,7 @@ void report_crashes(const std::filesystem::path& folder) {
     std::filesystem::create_directories(folder, ignored);
     std::vector<std::filesystem::path> old;
     for (const auto& e : std::filesystem::directory_iterator(folder, ignored))
-        if (e.path().extension() == ".dmp" && e.path().filename().wstring().rfind(L"crash-", 0) == 0) old.push_back(e.path());
+        if (e.path().extension() == ".dmp" && e.path().filename().wstring().starts_with(L"crash-")) old.push_back(e.path());
     std::sort(old.begin(), old.end());  // the time is in the name
     for (size_t i = 0; i + kKept - 1 < old.size(); ++i) std::filesystem::remove(old[i], ignored);
 

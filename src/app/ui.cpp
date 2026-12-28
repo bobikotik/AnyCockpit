@@ -311,7 +311,7 @@ bool Ui::key(WPARAM key) {
         case VK_DOWN: {
             const int by = key == VK_UP ? -1 : 1;
             if (open_.empty()) return move_focus(by), true;
-            const int n = std::clamp((focused_.rfind("option", 0) == 0 ? std::atoi(focused_.c_str() + 6) : 0) + by, 0, static_cast<int>(options_.size()) - 1);
+            const int n = std::clamp((focused_.starts_with("option") ? std::atoi(focused_.c_str() + 6) : 0) + by, 0, static_cast<int>(options_.size()) - 1);
             focused_ = "option" + std::to_string(n);
             first_option_ = std::clamp(first_option_, n - kShownOptions + 1, n);
             return true;

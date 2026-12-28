@@ -44,10 +44,11 @@ public:
     }
     void publish(const std::string&, Channels&) const override {}
     Pose part(const std::string& node) const override {
-        const float l = length(lean_);
-        if (node.starts_with("base") || l == 0) return {};
-        const float to = hangs_ ? -1 / l : 1 / l;  // what is below the pivot goes the other way
-        return about(pivot_, rotation({lean_.z * to, 0, -lean_.x * to}, l));
+        // In small steps, or the picture would be drawn again for every trembling of the hand.
+        const Vec3 lean{std::round(lean_.x / kSeen) * kSeen, 0, std::round(lean_.z / kSeen) * kSeen};
+        if (node.starts_with("base") || lean == Vec3{}) return {};
+        const Vec3 axis = unit(cross(kUp, lean));
+        return about(pivot_, rotation(hangs_ ? axis * -1.0f : axis, length(lean)));  // what is below the pivot goes the other way
     }
     std::optional<Vec3> tint(const std::string& node) const override {
         const int n = node == node_ + "_lights_1" ? 0 : node == node_ + "_lights_2" ? 1 : -1;
@@ -57,7 +58,7 @@ public:
     }
 
 private:
-    static constexpr float kRate = 2 * kPi * 1.3f, kDamping = 0.14f, kStep = 0.01f, kStop = 50, kTwinkle = 0.9f;
+    static constexpr float kRate = 2 * kPi * 1.3f, kDamping = 0.14f, kStep = 0.01f, kStop = 50, kSeen = 0.2f, kTwinkle = 0.9f;
     static constexpr Vec3 kLights[2] = {{1.0f, 0.75f, 0.15f}, {0.25f, 0.7f, 1.0f}};
 
     std::string node_;
@@ -108,9 +109,9 @@ public:
         if (node.starts_with("base")) return {};
         if (node != "liquid") return at_;
         // It stays level for as long as the walls let it.
-        const Vec3 up = inverse(at_).rotate(kUp), axis{up.z, 0, -up.x};
+        const Vec3 up = inverse(at_).rotate(kUp), axis = cross(kUp, up);
         const float l = length(axis);
-        return l < 1e-4f ? at_ : at_ * about(liquid_, rotation(axis * (1 / l), std::min(std::atan2(l, up.y) * kDegreesPerRadian, kSpills)));
+        return l < 1e-4f ? at_ : at_ * about(liquid_, rotation(unit(axis), std::min(std::atan2(l, up.y) * kDegreesPerRadian, kSpills)));
     }
     std::optional<Vec3> tint(const std::string& node) const override { return node.starts_with(node_) ? std::optional(color_) : std::nullopt; }
     Pose hand_anchor(int hand) const override { return at_ * translation(beside(hand)); }

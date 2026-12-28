@@ -35,6 +35,7 @@ Material painted(Material material, const Paint& paint);
 // What it looks like now, whether the file says so or not.
 Vec3 color_of(const Material& material, bool second);
 
+bool colourful(Vec3 color);  // of the parts of a model: these keep their colour, whatever the material
 // The coat of a piece of a model: `node` and `color` are those in the file.
 Coat coat_of(const Material& material, const std::string& node, Vec3 color);
 

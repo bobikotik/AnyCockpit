@@ -19,9 +19,6 @@ constexpr float kSurelyFist = 0.9f;                        // the other fingers 
 constexpr float kToPalm = 0.030f, kToWrist = 0.010f;       // metres from the knuckles to the middle of a handle in the fist
 constexpr float kGripToHandgrip = -15.6f;                  // degrees between the axis of the fist and "handgrip" on Quest controllers
 
-Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
-Vec3 unit(Vec3 a) { return a * (1 / std::max(length(a), 1e-6f)); }
-
 Pose turn_to(Vec3 from, Vec3 to) {  // both of length 1
     const Vec3 axis = cross(from, to);
     const float sine = length(axis);

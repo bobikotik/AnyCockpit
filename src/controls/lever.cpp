@@ -263,7 +263,7 @@ public:
         if (node == "base_selector") return translation({knob(), 0, 0});
         if (node == "base_lever_1") return levers_[0].moved();
         if (node == "base_lever_2") return levers_[1].moved();
-        if (node.rfind("base", 0) == 0) return {};
+        if (node.starts_with("base")) return {};
         return translation({side(), 0, 0}) * lead().part(node);
     }
     bool lit(const std::string& node) const override { return lead().lit(node); }

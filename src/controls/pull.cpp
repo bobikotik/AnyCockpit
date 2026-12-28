@@ -52,7 +52,7 @@ public:
         const bool pulse = sent_for_ < static_cast<float>(presses_) * kBeat && std::fmod(sent_for_, kBeat) < kShortPress;
         channels[id + ".on"] = as_button(presses_ ? pulse : on_);
     }
-    Pose part(const std::string& node) const override { return node.rfind(node_, 0) == 0 ? moved() : Pose{}; }
+    Pose part(const std::string& node) const override { return node.starts_with(node_) ? moved() : Pose{}; }
     std::optional<Vec3> tint(const std::string& node) const override { return node == node_ ? std::optional(on_ ? glowing(color_) : color_) : std::nullopt; }
     Pose hand_anchor(int) const override { return translation(grip().center); }
     void decorate(Decoration& d) const override {

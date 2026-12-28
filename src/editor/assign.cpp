@@ -76,7 +76,7 @@ int number_of(const std::string& name) {
 size_t row_of(const std::string& name) {
     const auto& all = channel_infos();
     const auto row = std::find_if(all.begin(), all.end(), [&](const ChannelInfo& c) {
-        return c.channel == name || (c.channel.back() == '_' && name.rfind(c.channel, 0) == 0 && number_of(name) > 0 &&
+        return c.channel == name || (c.channel.back() == '_' && name.starts_with(c.channel) && number_of(name) > 0 &&
                                      name.find_first_not_of("0123456789", c.channel.size()) == std::string::npos);
     });
     return static_cast<size_t>(row - all.begin());
@@ -85,7 +85,7 @@ size_t row_of(const std::string& name) {
 // Of a control for two hands: 0 none, 1 right, 2 left.
 int hand_of(const std::string& channel) {
     const std::string s = suffix(channel);
-    return s.rfind("right.", 0) == 0 ? 1 : s.rfind("left.", 0) == 0 ? 2 : 0;
+    return s.starts_with("right.") ? 1 : s.starts_with("left.") ? 2 : 0;
 }
 
 std::string axis_target(int device, const std::string& axis) { return "vjoy:" + std::to_string(device) + ":axis:" + axis; }
@@ -109,15 +109,15 @@ std::string free_button(const Profile& profile, int device) {
 bool bind_free(Profile& profile, const Channels& channels) {
     bool xbox = false, vjoy = false;
     for (const Binding& b : profile.bindings) {
-        xbox = xbox || b.target.rfind("xbox:", 0) == 0;
-        vjoy = vjoy || b.target.rfind("vjoy:", 0) == 0;
+        xbox = xbox || b.target.starts_with("xbox:");
+        vjoy = vjoy || b.target.starts_with("vjoy:");
     }
     if (xbox && !vjoy) return false;
 
     std::vector<std::string> axes, buttons;
     for (const auto& [name, c] : channels) {
         if (c.kind != ChannelKind::Button) axes.push_back(name);
-        else if (const std::string s = plain(name); s != "rest" && s != "flip" && s.rfind("enter_", 0) != 0 && s.rfind("leave_", 0) != 0) buttons.push_back(name);
+        else if (const std::string s = plain(name); s != "rest" && s != "flip" && !s.starts_with("enter_") && !s.starts_with("leave_")) buttons.push_back(name);
     }
     // By number: 2 before 10.
     std::stable_sort(buttons.begin(), buttons.end(), [](const std::string& a, const std::string& b) {
@@ -191,7 +191,7 @@ std::string channel_name(const std::string& channel) {
 std::string target_name(const std::string& target) {
     const auto after = [&](const char* prefix) -> std::string {
         const std::string p = prefix;
-        return target.rfind(p, 0) == 0 ? target.substr(p.size()) : "";
+        return target.starts_with(p) ? target.substr(p.size()) : "";
     };
     if (const std::string key = after("key:"); !key.empty()) return tr("Key {}", key);
     const size_t a = target.find(':'), b = a == std::string::npos ? a : target.find(':', a + 1), c = b == std::string::npos ? b : target.find(':', b + 1);

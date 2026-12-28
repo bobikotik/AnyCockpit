@@ -4,7 +4,7 @@ TEST_CASE("a control put in place of a deleted one takes over its bindings") {
     const auto of = [](const Rig& r, const std::string& id) {
         std::map<std::string, std::string> all;
         for (const Binding& b : r.editor->profile().bindings)
-            if (b.channel.rfind(id + ".", 0) == 0) all[b.channel.substr(id.size())] = b.target;
+            if (b.channel.starts_with(id + ".")) all[b.channel.substr(id.size())] = b.target;
         return all;
     };
     const auto count = [](const Rig& r) { return r.editor->profile().bindings.size(); };
@@ -384,7 +384,7 @@ TEST_CASE("each position of a mode lever has its own settings and names in the m
     const std::string id = r.editor->profile().controls.back().id;
     std::string bound;
     for (const Binding& b : r.editor->profile().bindings)
-        if (b.channel.rfind(id + ".", 0) == 0) bound += " " + b.channel.substr(id.size() + 1);
+        if (b.channel.starts_with(id + ".")) bound += " " + b.channel.substr(id.size() + 1);
     CHECK(bound.find(" thrust") != std::string::npos);
     CHECK(bound.find(" pos_5") != std::string::npos);
     CHECK(bound.find(" pos_6") == std::string::npos);

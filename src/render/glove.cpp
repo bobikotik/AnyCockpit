@@ -13,11 +13,6 @@ namespace {
 constexpr int kWrist = 1, kThumb = 2, kIndex = 6, kLittle = 21;  // first bones
 constexpr float kBevel = 0.0012f;
 
-Vec3 unit(Vec3 v) {
-    const float n = length(v);
-    return n > 0 ? v * (1 / n) : v;
-}
-Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 Vec3 column(const Pose& p, int c) { return {p.m[0][c], p.m[1][c], p.m[2][c]}; }
 
 using Point = HandMesh::Point;

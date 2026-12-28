@@ -21,17 +21,12 @@ constexpr float kSignalAxis = 2.0f, kSignalButton = 0.5f;
 constexpr float kLeftBehind = 1.2f;  // metres from the head
 constexpr size_t kUndoSteps = 50;
 
-Vec3 normalized(Vec3 v) {
-    const float l = length(v);
-    return l > 1e-5f ? v * (1 / l) : Vec3{0, 1, 0};
-}
-Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 
 // A sheet at `at` turned to the viewer: +Y towards the eyes, text upright.
 Pose facing(Vec3 at, Vec3 eyes) {
-    const Vec3 y = normalized(eyes - at);
+    const Vec3 y = eyes == at ? Vec3{0, 1, 0} : unit(eyes - at);
     Vec3 x = cross({0, 1, 0}, y);
-    x = length(x) > 0.05f ? normalized(x) : Vec3{1, 0, 0};
+    x = length(x) > 0.05f ? unit(x) : Vec3{1, 0, 0};
     const Vec3 z = cross(x, y);
     return {{{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}}, at};
 }
@@ -147,7 +142,7 @@ std::string Editor::display_name(const Placement& p) const {
 
 const Placement* Editor::owner_of(const std::string& channel) const {
     for (const Placement& p : profile_.controls)
-        if (channel.rfind(p.id + ".", 0) == 0) return &p;
+        if (channel.starts_with(p.id + ".")) return &p;
     return nullptr;
 }
 
@@ -244,7 +239,7 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
     if (!pinned_) {
         // Turning the palm to the face only shows the button; the menu itself needs a finger of the other hand.
         const Vec3 wrist = carrier.apply({0, 0, 0.16f}), palm = carrier.rotate({1, 0, 0});
-        const float facing_head = dot(palm, normalized(head.p - wrist));
+        const float facing_head = dot(palm, unit(head.p - wrist));
         const bool free = carrier_valid && cockpit_.held_by(0) < 0 && !shown_;
         const bool turn = wrist_shown_ ? facing_head < kCloseFacing : facing_head > kOpenFacing;
         turned_for_ = free && turn ? turned_for_ + dt : 0;
@@ -287,7 +282,7 @@ void Editor::add_control(const std::string& type, const std::string& panel) {
             if (there(gone->control.id)) continue;  // came back with Undo, or has a successor
             Profile next = p;
             const std::string prefix = next.controls.back().id + ".";
-            std::erase_if(next.bindings, [&](const Binding& b) { return b.channel.rfind(prefix, 0) == 0; });
+            std::erase_if(next.bindings, [&](const Binding& b) { return b.channel.starts_with(prefix); });
             next.controls.back().id = gone->control.id;
             if (!take_over(next, next.controls.size() - 1, *gone, nlohmann::json::object(), cockpit_.types())) continue;
             p = std::move(next);
@@ -297,7 +292,7 @@ void Editor::add_control(const std::string& type, const std::string& panel) {
         if (!bound) say(tr("Bind its actions yourself"));
         Added now{p.controls.back(), {}};
         for (const Binding& b : p.bindings)
-            if (b.channel.rfind(now.control.id + ".", 0) == 0) now.bindings.push_back(b);
+            if (b.channel.starts_with(now.control.id + ".")) now.bindings.push_back(b);
         added_.push_back(std::move(now));
     });
     if (!panel.empty()) return;  // more will follow
@@ -317,7 +312,7 @@ int Editor::heir_of(const Placement& p) const {
     const auto own = [&](const std::string& id) {
         std::vector<Binding> all;
         for (const Binding& b : profile_.bindings)
-            if (b.channel.rfind(id + ".", 0) == 0) all.push_back(b);
+            if (b.channel.starts_with(id + ".")) all.push_back(b);
         return all;
     };
     if (own(p.id).empty()) return -1;

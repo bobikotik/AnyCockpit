@@ -14,6 +14,11 @@ inline Vec3 operator-(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}
 inline Vec3 operator*(Vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
 inline float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float length(Vec3 a) { return std::sqrt(dot(a, a)); }
+inline Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+inline Vec3 unit(Vec3 a) {  // the same direction, of length 1; only nothing stays nothing: the normals of tiny faces are made of very short ones
+    const float l = length(a);
+    return l > 0 ? a * (1 / l) : a;
+}
 
 // m[row][col]; the columns are the local axes expressed in the parent space. Of length 1, except in scaled().
 struct Pose {
@@ -92,9 +97,8 @@ inline Pose part_of_turn(const Pose& a, float share) {
             if (a.m[i][i] > a.m[k][k]) k = i;
         axis = {a.m[0][k] + (k == 0), a.m[1][k] + (k == 1), a.m[2][k] + (k == 2)};
     }
-    const float l = length(axis);
-    if (l < 1e-5f) return {};
-    return rotation(axis * (1 / l), std::acos(std::fmax(-1.0f, std::fmin(1.0f, c))) * kDegreesPerRadian * share);
+    if (length(axis) < 1e-5f) return {};
+    return rotation(unit(axis), std::acos(std::fmax(-1.0f, std::fmin(1.0f, c))) * kDegreesPerRadian * share);
 }
 
 // The same turn about an axis through this point.

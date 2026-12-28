@@ -117,7 +117,7 @@ struct Screens::All {
     void start(const std::string& source, Capture& c) {
         const auto interop = winrt::get_activation_factory<capture::GraphicsCaptureItem, IGraphicsCaptureItemInterop>();
         const auto id = winrt::guid_of<capture::GraphicsCaptureItem>();
-        if (source.rfind("screen:", 0) == 0) {
+        if (source.starts_with("screen:")) {
             const auto all = screens();
             const int n = std::atoi(source.c_str() + 7);
             if (n < 1 || n > static_cast<int>(all.size())) return;

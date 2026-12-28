@@ -50,7 +50,7 @@ void Library::rename(const std::string& from, const std::string& to) {
     // What Windows does not take as the name of a file.
     std::string stem = to.substr(0, to.find('.'));
     std::transform(stem.begin(), stem.end(), stem.begin(), [](unsigned char c) { return c < 128 ? static_cast<char>(std::toupper(c)) : static_cast<char>(c); });
-    const bool port = stem.size() == 4 && (stem.rfind("COM", 0) == 0 || stem.rfind("LPT", 0) == 0) && stem[3] >= '0' && stem[3] <= '9';
+    const bool port = stem.size() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem[3] >= '0' && stem[3] <= '9';
     if (to.empty() || to.find_first_of("<>:\"/\\|?*") != std::string::npos || to.back() == '.' || to.back() == ' ' || to.front() == ' ' || to.front() == '.' ||
         stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL" || port)
         throw std::runtime_error(tr("this cannot be the name of a file"));

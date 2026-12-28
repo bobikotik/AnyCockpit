@@ -20,7 +20,7 @@ RED = (0.62, 0.04, 0.02)
 LIGHT = (0.8, 0.8, 0.8)  # luminous in the hologram style: the lighter the grey, the more it shines
 
 
-def loft(rings, power=2.0, axis="y", cut=None):
+def loft(rings, power=2.0, axis="y", cut=None, around=SIDES):
     """Closed surface through rings (along, half_a, half_b, offset_a, offset_b). power 2: ellipse, 8: rounded box.
     cut: instead a box with its corners cut off, by this share of the shorter side."""
     pts = []
@@ -30,8 +30,8 @@ def loft(rings, power=2.0, axis="y", cut=None):
             outline = [(ha, hb - c), (ha - c, hb), (c - ha, hb), (-ha, hb - c), (-ha, c - hb), (c - ha, -hb), (ha - c, -hb), (ha, c - hb)]
         else:
             outline = []
-            for k in range(SIDES):
-                c, s = math.cos(2 * math.pi * k / SIDES), math.sin(2 * math.pi * k / SIDES)
+            for k in range(around):
+                c, s = math.cos(2 * math.pi * k / around), math.sin(2 * math.pi * k / around)
                 r = (abs(c) ** power + abs(s) ** power) ** (-1 / power)
                 outline.append((ha * r * c, hb * r * s))
         pts += [(x + oa, along, z + ob) for x, z in outline]
@@ -823,9 +823,9 @@ def grid():
 GREEN, GOLD, HOLLY, SNOW = (.02, .22, .06), (.75, .42, .05), (.55, .02, .02), (.72, .78, .85)
 
 
-def ball(center, r, squash=1.0, sides=9):
+def ball(center, r, sides=7):
     x, y, z = center
-    return loft([(y + r * squash * math.sin(a), r * math.cos(a), r * math.cos(a), x, z) for a in np.radians(np.linspace(-80, 80, sides))])
+    return loft([(y + r * math.sin(a), r * math.cos(a), r * math.cos(a), x, z) for a in np.radians(np.linspace(-80, 80, sides))], around=12)
 
 
 def moved_by(mesh, by):
@@ -856,7 +856,7 @@ def christmas_tree():
             if k % 3 == 2:
                 balls.append((ball((at[0] * 1.03, at[1] - .003, at[2] * 1.03), .0042), HOLLY))
             else:
-                lights[k % 3 + 1].append((ball(at, .0024, sides=6), GOLD))
+                lights[k % 3 + 1].append((ball(at, .0024, sides=5), GOLD))
         n += 1
     write("christmas_tree", {"base": base, "tree": tree + star + balls, "tree_lights_1": lights[1], "tree_lights_2": lights[2]})
 
@@ -864,14 +864,14 @@ def christmas_tree():
 def mistletoe():
     """Hangs from the canopy on a thread, with a red bow."""
     base = [(loft([(-.004, .016, .016, 0, 0), (0, .019, .019, 0, 0)]), METAL), (torus_flat(.0045, .0011, (0, -.0085, 0)), METAL)]
-    sprig = [(loft([(-.062, .0007, .0007, 0, 0), (-.012, .0007, .0007, 0, 0)]), GOLD), (ball((0, -.064, 0), .0050), HOLLY)]
+    sprig = [(loft([(-.062, .0007, .0007, 0, 0), (-.012, .0007, .0007, 0, 0)], around=6), GOLD), (ball((0, -.064, 0), .0050), HOLLY)]
     for side in (-1, 1):  # the bow
         loop = loft([(.002, .0015, .0022, 0, 0), (.012, .0075, .0030, 0, 0), (.020, .0085, .0030, 0, 0), (.0235, .0040, .0020, 0, 0)], cut=.5)
-        tail = loft([(.002, .0018, .0010, 0, 0), (.026, .0042, .0010, 0, 0)])
+        tail = loft([(.002, .0018, .0010, 0, 0), (.026, .0042, .0010, 0, 0)], around=12)
         sprig += [(moved_by(rotate_z(loop, -72 * side), (0, -.064, 0)), HOLLY), (moved_by(rotate_z(tail, 158 * side), (0, -.064, .002)), HOLLY)]
     for k in range(9):
         turn, out, long = k * 137.5, 122 + 11 * (k % 4), .034 + .004 * (k % 3)
-        leaf = loft([(.004, .0012, .0008, 0, 0), (long * .45, .0062, .0012, 0, 0), (long * .85, .0068, .0012, 0, 0), (long, .0028, .0008, 0, 0)], power=2)
+        leaf = loft([(.004, .0012, .0008, 0, 0), (long * .45, .0062, .0012, 0, 0), (long * .85, .0068, .0012, 0, 0), (long, .0028, .0008, 0, 0)], around=12)
         sprig.append((moved_by(rotate_y(rotate_z(leaf, out), turn), (0, -.066, 0)), GREEN))
     for k in range(7):
         angle = math.radians(k * 137.5 + 40)

@@ -52,11 +52,6 @@ void read_mesh(const cgltf_primitive& p, std::vector<Vertex>& vertices, std::vec
         indices[i] = static_cast<uint32_t>(p.indices ? cgltf_accessor_read_index(p.indices, i) : i);
 }
 
-Vec3 normalized(Vec3 v) {
-    const float n = length(v);
-    return n > 0 ? v * (1 / n) : v;
-}
-
 // Column-major glTF matrix. Scale is kept inside `m`.
 Pose from_gltf(const float g[16]) {
     Pose p;
@@ -82,7 +77,7 @@ std::vector<ModelPiece> load_model(const std::filesystem::path& path) {
             ModelPiece piece;
             piece.node = node.name ? node.name : "";
             read_mesh(p, piece.vertices, piece.indices);
-            for (Vertex& v : piece.vertices) v = {world.apply(v.position), normalized(world.rotate(v.normal)), 0, 0, {1, 1, 1}};
+            for (Vertex& v : piece.vertices) v = {world.apply(v.position), unit(world.rotate(v.normal)), 0, 0, {1, 1, 1}};
             if (p.material && p.material->has_pbr_metallic_roughness) {
                 const float* c = p.material->pbr_metallic_roughness.base_color_factor;
                 piece.color = {c[0], c[1], c[2], c[3]};
@@ -101,8 +96,6 @@ constexpr int kWrist = 1, kThumb = 2, kIndex = 6, kLittle = 21;  // first bones;
 constexpr float kDeep = 0.008f;    // from the tips to where the lever lies
 constexpr float kApart = 0.021f;  // metres between the tip bones: a lever and the flesh of two fingers
 
-Vec3 across(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
-
 // Turns the bones from `first` to `last` about the joint `first`.
 void bend(std::vector<Pose>& bones, int first, int last, Vec3 axis, float degrees) {
     const Vec3 joint = bones[first].p;
@@ -114,8 +107,8 @@ void bend(std::vector<Pose>& bones, int first, int last, Vec3 axis, float degree
 void reach(std::vector<Pose>& bones, int first, int tip, Vec3 to) {
     for (int round = 0; round < 30; ++round)
         for (int joint = tip - 1; joint >= first; --joint) {
-            const Vec3 now = normalized(bones[tip].p - bones[joint].p), wanted = normalized(to - bones[joint].p);
-            const Vec3 axis = across(now, wanted);
+            const Vec3 now = unit(bones[tip].p - bones[joint].p), wanted = unit(to - bones[joint].p);
+            const Vec3 axis = cross(now, wanted);
             const float sine = length(axis);
             if (sine < 1e-4f) continue;
             bend(bones, joint, tip, axis * (1 / sine), std::atan2(sine, dot(now, wanted)) * 57.29578f * 0.5f);
@@ -168,11 +161,11 @@ std::vector<Pose> HandMesh::rest_bones() const {
 PinchPose pinch_pose(const std::vector<Pose>& rest) {
     std::vector<Pose> bones = rest;
     const Vec3 wrist = bones[kWrist].p, index = bones[kIndex + 1].p - wrist, little = bones[kLittle + 1].p - wrist;
-    Vec3 palm = normalized(across(index, little));  // out of the palm; the thumb is on that side
+    Vec3 palm = unit(cross(index, little));  // out of the palm; the thumb is on that side
     if (dot(palm, bones[kThumb + 3].p - bones[kIndex + 1].p) < 0) palm = palm * -1.0f;
     for (int finger = 0; finger < 4; ++finger) {
         const int first = kIndex + finger * 5, tip = first + 4;
-        const Vec3 along = normalized(bones[tip].p - bones[first + 1].p), axis = normalized(across(along, palm));
+        const Vec3 along = unit(bones[tip].p - bones[first + 1].p), axis = unit(cross(along, palm));
         const float curl = finger == 0 ? 0 : 8.0f * static_cast<float>(finger);  // the little finger the most
         bend(bones, first + 1, tip, axis, 42 + curl);
         bend(bones, first + 2, tip, axis, finger == 0 ? 38 : 48 + curl);
@@ -181,14 +174,14 @@ PinchPose pinch_pose(const std::vector<Pose>& rest) {
     // The thumb comes to the soft side of the index finger, and both meet halfway.
     const int index_tip = kIndex + 4, thumb_tip = kThumb + 3;
     const Vec3 between = (bones[index_tip].p * 0.65f) + bones[thumb_tip].p * 0.35f;
-    const Vec3 side = normalized(bones[thumb_tip].p - bones[index_tip].p);
+    const Vec3 side = unit(bones[thumb_tip].p - bones[index_tip].p);
     reach(bones, kThumb, thumb_tip, between + side * (kApart / 2));
     reach(bones, kIndex + 1, index_tip, between - side * (kApart / 2));
     PinchPose pinch;
     const Pose from = inverse(bones[kWrist]);
     for (const Pose& b : bones) pinch.bones.push_back(from * b);
     const Vec3 tips = (bones[thumb_tip].p + bones[index_tip].p) * 0.5f, joints = (bones[thumb_tip - 1].p + bones[index_tip - 1].p) * 0.5f;
-    pinch.at = from.apply(tips + normalized(joints - tips) * kDeep);
+    pinch.at = from.apply(tips + unit(joints - tips) * kDeep);
     return pinch;
 }
 
@@ -200,7 +193,7 @@ Vec3 PinchPose::blend(std::vector<Pose>& live, float amount) const {
         const auto column = [&](int c) {
             return Vec3{b.m[0][c], b.m[1][c], b.m[2][c]} * (1 - amount) + Vec3{to.m[0][c], to.m[1][c], to.m[2][c]} * amount;
         };
-        const Vec3 x = normalized(column(0)), z = normalized(across(x, column(1))), y = across(z, x);
+        const Vec3 x = unit(column(0)), z = unit(cross(x, column(1))), y = cross(z, x);
         const Vec3 axes[] = {x, y, z};
         for (int c = 0; c < 3; ++c) b.m[0][c] = axes[c].x, b.m[1][c] = axes[c].y, b.m[2][c] = axes[c].z;
         b.p = b.p * (1 - amount) + to.p * amount;
@@ -222,7 +215,7 @@ std::vector<Vertex> HandMesh::pose(const std::vector<Pose>& bones) const {
             p = p + s.apply(points[i].position) * w;
             n = n + s.rotate(points[i].normal) * w;
         }
-        moved[i] = {p, normalized(n)};
+        moved[i] = {p, unit(n)};
     }
     std::vector<Vertex> out = vertices;
     for (size_t i = 0; i < out.size(); ++i) out[i].position = moved[point[i]].first, out[i].normal = moved[point[i]].second;

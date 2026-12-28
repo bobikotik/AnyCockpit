@@ -55,7 +55,7 @@ private:
 }  // namespace
 
 std::string screen_name(const std::string& source) {
-    if (source.rfind("screen:", 0) == 0) return tr("Screen {}", source.substr(7));
+    if (source.starts_with("screen:")) return tr("Screen {}", source.substr(7));
     return source.ends_with(".exe") ? source.substr(0, source.size() - 4) : source;
 }
 

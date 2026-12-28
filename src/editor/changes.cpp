@@ -143,7 +143,7 @@ Removed remove_control(Profile& profile, int which) {
     gone.control = profile.controls[static_cast<size_t>(which)];
     const std::string prefix = gone.control.id + ".";
     std::erase_if(profile.bindings, [&](const Binding& b) {
-        const bool goes = b.channel.rfind(prefix, 0) == 0 || b.when.rfind(prefix, 0) == 0;
+        const bool goes = b.channel.starts_with(prefix) || b.when.starts_with(prefix);
         if (goes) gone.bindings.push_back(b);
         return goes;
     });
@@ -157,7 +157,7 @@ bool take_over(Profile& profile, size_t which, const Removed& from, const nlohma
     const Placement& c = profile.controls[which];
     if (family_of(c.type, types) != family_of(from.control.type, types)) return false;
     const std::string old = from.control.id + ".", prefix = c.id + ".";
-    const auto starts = [](const std::string& s, const std::string& with) { return s.rfind(with, 0) == 0; };
+    const auto starts = [](const std::string& s, const std::string& with) { return s.starts_with(with); };
     nlohmann::json params = from.control.params;
     params.erase("size");  // this belongs to the place, not to the bindings
     params.merge_patch(own);
@@ -170,7 +170,7 @@ bool take_over(Profile& profile, size_t which, const Removed& from, const nlohma
         if (starts(b.when, old)) b.when = prefix + b.when.substr(old.size());
         const auto conflict = [&](const Binding& o) {
             if (o.channel == b.channel && o.when == b.when && !mine) return true;  // bound anew in the meantime
-            return o.target == b.target && b.target.rfind("key:", 0) != 0 && !from.shared.count(b.target);
+            return o.target == b.target && !b.target.starts_with("key:") && !from.shared.count(b.target);
         };
         const bool exists = mine || std::any_of(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return starts(b.channel, o.id + "."); });
         if (exists && std::none_of(rest.begin(), rest.end(), conflict)) taken.push_back(std::move(b));
@@ -185,7 +185,7 @@ bool take_over(Profile& profile, size_t which, const Removed& from, const nlohma
 int dependents(const Profile& profile, const std::string& id) {
     const std::string prefix = id + ".";
     return static_cast<int>(std::count_if(profile.bindings.begin(), profile.bindings.end(), [&](const Binding& b) {
-        return b.when.rfind(prefix, 0) == 0 && b.channel.rfind(prefix, 0) != 0;
+        return b.when.starts_with(prefix) && !b.channel.starts_with(prefix);
     }));
 }
 

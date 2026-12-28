@@ -24,6 +24,8 @@ float strongest(Vec3 c) { return std::max({c.x, c.y, c.z}); }
 
 }  // namespace
 
+bool colourful(Vec3 c) { return strongest(c) - std::min({c.x, c.y, c.z}) >= 0.1f; }
+
 bool Material::light() const {
     const auto body = parts.find("body");
     return body != parts.end() && 0.21f * body->second.color.x + 0.72f * body->second.color.y + 0.07f * body->second.color.z > 0.2f;
@@ -43,9 +45,9 @@ Vec3 color_of(const Material& m, bool second) {
 }
 
 Coat coat_of(const Material& material, const std::string& node, Vec3 color) {
-    const float high = strongest(color), low = std::min({color.x, color.y, color.z});
-    if (high - low >= 0.1f) return {color};
-    const bool still = node.rfind("base", 0) == 0 || node.rfind("block", 0) == 0;
+    if (colourful(color)) return {color};
+    const float high = strongest(color);
+    const bool still = node.starts_with("base") || node.starts_with("block");
     std::string part = high < kInset ? "inset" : high < kBody ? (still ? "body" : "grip") : high < kParts ? "parts" : "trim";
     if (part == "grip" && !material.parts.count(part)) part = "body";
     const auto coat = material.parts.find(part);

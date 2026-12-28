@@ -131,7 +131,7 @@ TEST_CASE("trinkets: the mug goes with the hand and returns to its holder") {
         CHECK_FALSE(m.control(2).away());
     }
     CHECK(m.c->channels().count("stick.x") == 1);
-    for (const auto& [name, value] : m.c->channels()) CHECK(name.rfind("stick", 0) == 0);  // the game hears nothing of it
+    for (const auto& [name, value] : m.c->channels()) CHECK(name.starts_with("stick"));  // the game hears nothing of it
 }
 
 TEST_CASE("trinkets: the mug can be caught on its way back; the coffee stays level in it") {

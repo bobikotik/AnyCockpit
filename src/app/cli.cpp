@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
             SetConsoleCtrlHandler(on_console, TRUE);
             if (!renderer.init(-1, 1024)) return 1;
             const auto vr = make_desktop_backend(renderer, utf8_path(picture.empty() ? script : picture),
-                                                 !picture.empty() ? Sequence::Still : options.profile.rfind("car", 0) == 0 ? Sequence::Car : Sequence::Flight, options.controller);
+                                                 !picture.empty() ? Sequence::Still : options.profile.starts_with("car") ? Sequence::Car : Sequence::Flight, options.controller);
             code = engine.run(*vr, renderer, nullptr);
         } else {
             if (!single.take_over()) return std::fprintf(stderr, "Another AnyCockpit is running and does not quit\n"), 1;

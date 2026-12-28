@@ -45,7 +45,7 @@ std::string trimmed(float v) {
 bool is_axis_target(const std::string& target) { return target.find(":axis:") != std::string::npos; }
 
 std::string wrong_target(const std::string& t) {  // "" if it is right
-    if (t.rfind("key:", 0) == 0) return parse_steps(t.substr(4)) ? "" : "there is no such key";
+    if (t.starts_with("key:")) return parse_steps(t.substr(4)) ? "" : "there is no such key";
     std::vector<std::string> part;
     std::stringstream s(t);
     for (std::string p; std::getline(s, p, ':');) part.push_back(p);
@@ -165,8 +165,8 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
     std::map<std::string, std::set<std::string>> users;
     for (const Binding& b : bindings) {
         const std::string name = b.channel + " -> " + b.target;
-        vjoy = vjoy || b.target.rfind("vjoy:", 0) == 0;
-        xbox = xbox || b.target.rfind("xbox:", 0) == 0;
+        vjoy = vjoy || b.target.starts_with("vjoy:");
+        xbox = xbox || b.target.starts_with("xbox:");
         if (const std::string wrong = wrong_target(b.target); !wrong.empty()) add(Kind::Error, name + ": " + wrong);
         const auto channel = channels.find(b.channel);
         if (channel == channels.end()) {
@@ -207,11 +207,11 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
             // The ways to use a control with marks: only what is missing from one that is used is worth a note.
             const std::string stem = channel.substr(0, channel.find_last_of('_'));
             const bool other_way = behavior(params[id].value("behavior", "")).marks && std::none_of(bindings.begin(), bindings.end(), [&](const Binding& b) {
-                return channel.find_last_of('_') == std::string::npos ? false : b.channel.rfind(stem + "_", 0) == 0;
-            }) && std::any_of(bindings.begin(), bindings.end(), [&](const Binding& b) { return b.channel.rfind(id + ".", 0) == 0; });
+                return channel.find_last_of('_') == std::string::npos ? false : b.channel.starts_with(stem + "_");
+            }) && std::any_of(bindings.begin(), bindings.end(), [&](const Binding& b) { return b.channel.starts_with(id + "."); });
             if (!bound && !other_way && !is_unused(channel, params[id]) && !channel.ends_with(".rest") && !channel.ends_with(".flip")) free += (free.empty() ? "" : ", ") + channel;
         }
-        const bool any = std::any_of(bindings.begin(), bindings.end(), [&](const Binding& b) { return b.channel.rfind(id + ".", 0) == 0; });
+        const bool any = std::any_of(bindings.begin(), bindings.end(), [&](const Binding& b) { return b.channel.starts_with(id + "."); });
         if (!any && !own.empty()) add(Kind::Warning, id + ": is not bound to anything");
         else if (!free.empty()) add(Kind::Note, id + ": free: " + free);
     }

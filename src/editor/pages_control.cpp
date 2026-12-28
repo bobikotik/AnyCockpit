@@ -200,7 +200,7 @@ void Editor::delete_control() {
     std::string who;
     for (const Placement& c : profile_.controls)
         if (c.id != p.id && std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& b) {
-                return b.when.rfind(p.id + ".", 0) == 0 && b.channel.rfind(c.id + ".", 0) == 0;
+                return b.when.starts_with(p.id + ".") && b.channel.starts_with(c.id + ".");
             })) who += (who.empty() ? "" : ", ") + display_name(c);
     ask(tr("Delete {}?", display_name(p)), {tr("Actions that depend on it: {}", std::to_string(others)), who, tr("They will be deleted too")},
         tr("Delete"), [this] { remove_control(); }, Page::Control);

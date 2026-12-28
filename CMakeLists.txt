@@ -34,7 +34,7 @@ target_include_directories(anycockpit_platform SYSTEM PUBLIC third_party/openvr 
 target_link_libraries(anycockpit_platform PUBLIC anycockpit_core vigem d3d11 dxgi d3dcompiler windowscodecs dinput8 dxguid ole32 oleaut32 runtimeobject dwmapi
     ${CMAKE_SOURCE_DIR}/third_party/openvr/openvr_api.lib)
 
-add_library(anycockpit_app STATIC src/app/engine.cpp src/app/flight.cpp src/app/cockpit_view.cpp src/app/sound.cpp src/app/crash.cpp src/app/watch.cpp)
+add_library(anycockpit_app STATIC src/app/engine.cpp src/app/flight.cpp src/app/cockpit_view.cpp src/app/cockpit_hands.cpp src/app/sound.cpp src/app/crash.cpp src/app/watch.cpp)
 target_link_libraries(anycockpit_app PUBLIC anycockpit_platform xaudio2 dbghelp)
 
 add_executable(AnyCockpit WIN32 src/app/main.cpp src/app/window.cpp src/app/ui.cpp src/app/anycockpit.rc)
