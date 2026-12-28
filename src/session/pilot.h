@@ -42,6 +42,7 @@ public:
     void release(const Outputs& outputs);  // everything, at the end
 
 private:
+    Taps taps_;
     bool both_sticks_held(const std::array<HandFrame, 2>& hands, float dt);  // true once, after a second
 
     Cockpit& cockpit_;

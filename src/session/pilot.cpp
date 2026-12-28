@@ -44,6 +44,7 @@ PilotOutput Pilot::frame(const PilotInput& in, float dt, const Outputs& outputs)
         // What was pressed through an old binding would stay down.
         bindings_version_ = editor_.bindings_version();
         for (const auto& output : outputs) output->release_all();
+        taps_.reset();
     }
     Rumble game;
     for (const auto& output : outputs) {
@@ -60,7 +61,8 @@ PilotOutput Pilot::frame(const PilotInput& in, float dt, const Outputs& outputs)
         if (by_hand && v.strength < kRecentred.strength) v = kRecentred;
         out.hide[i] = cockpit_.hidden_from_game(i);
     }
-    const OutputState state = route(editor_.bindings(), editor_.channels());
+    OutputState state = route(editor_.bindings(), editor_.channels());
+    taps_.hold(state, dt);
     for (const auto& output : outputs)
         if (const auto it = state.find(output->scheme()); it != state.end()) output->apply(it->second);
     return out;

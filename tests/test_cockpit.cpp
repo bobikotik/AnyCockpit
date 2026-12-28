@@ -329,6 +329,48 @@ TEST_CASE("finger press, slide and release") {
     CHECK(move(g, 0.01f) == std::pair{0.0f, 0.0f});   // and came up through it
 }
 
+TEST_CASE("a quick finger, also one that comes down between two keys, presses the nearer") {
+    const auto tap = [](float across, float aside) {  // from G towards H, one frame above and the next below
+        Cockpit c = hotas();
+        std::array<HandFrame, 2> hands{idle(), idle()};
+        const Vec3 g = above(c, "keyboard", key(c, "G"), 0), h = above(c, "keyboard", key(c, "H"), 0);
+        const Vec3 up = above(c, "keyboard", key(c, "G"), 0.012f) - g, at = g + (h - g) * across;
+        hands[0].fingertip = at + up;
+        c.update(hands, kDt);
+        hands[0].fingertip = at - up + (h - g) * aside;  // it slides on while it is below
+        c.update(hands, kDt);
+        const Channels ch = c.channels();
+        return std::pair{ch.at("keyboard.G").value, ch.at("keyboard.H").value};
+    };
+    CHECK(tap(0, 0) == std::pair{1.0f, 0.0f});
+    for (const float across : {0.46f, 0.48f, 0.5f, 0.52f, 0.54f}) {
+        const auto [g, h] = tap(across, 0);
+        CHECK(g + h == 1);
+    }
+    CHECK(tap(0.3f, 0.3f) == std::pair{1.0f, 0.0f});  // it went through G
+}
+
+TEST_CASE("a tap lasts long enough for a slow game") {
+    Taps taps;
+    const auto frame = [&](float key, float axis) {
+        OutputState s{{"key", {{"G", key}, {"Home, End", key}}}, {"vjoy", {{"1:axis:X", axis}}}};
+        taps.hold(s, 0.014f);
+        return s;
+    };
+    CHECK(frame(0, 0).at("key").at("G") == 0);
+    CHECK(frame(1, 1).at("key").at("G") == 1);
+    int more = 0;
+    while (frame(0, 0).at("key").at("G") == 1) ++more;
+    CHECK(more >= 3);
+    CHECK(more <= 5);
+    frame(1, 1);
+    const OutputState after = frame(0, 0);
+    CHECK(after.at("key").at("Home, End") == 0);
+    CHECK(after.at("vjoy").at("1:axis:X") == 0);
+    for (int n = 0; n < 20; ++n) frame(1, 0);
+    CHECK(frame(0, 0).at("key").at("G") == 0);  // a long press ends at once
+}
+
 TEST_CASE("keyboard modifiers latch for one key") {
     auto k = make_control("keyboard", read_json(kRoot / "assets/controls/keyboard_basic/control.json"));
     const auto names = k->default_bindings("k");

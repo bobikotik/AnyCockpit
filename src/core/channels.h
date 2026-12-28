@@ -39,4 +39,14 @@ using OutputState = std::map<std::string, std::map<std::string, float>>;
 // the largest value if they rest at its low end, as those of the triggers of a gamepad do.
 OutputState route(const std::vector<Binding>& bindings, const Channels& channels);
 
+// A quick tap may be over before a game that runs slowly has looked. So a button stays down for a moment at least.
+class Taps {
+public:
+    void hold(OutputState& state, float dt);
+    void reset() { left_.clear(); }
+
+private:
+    std::map<std::string, float> left_;  // "output:address" -> seconds
+};
+
 }  // namespace anycockpit

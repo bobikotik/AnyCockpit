@@ -7,6 +7,7 @@ namespace anycockpit {
 
 namespace {
 constexpr float kHalfPressed = 0.3f;  // deflection at which half of an axis presses a button
+constexpr float kTap = 0.06f;         // seconds: two pictures of a game at 36 a second
 }
 
 OutputState route(const std::vector<Binding>& bindings, const Channels& channels) {
@@ -38,6 +39,22 @@ OutputState route(const std::vector<Binding>& bindings, const Channels& channels
         if (!added && (axis && !from_low ? std::fabs(v) > std::fabs(slot->second) : v > slot->second)) slot->second = v;
     }
     return out;
+}
+
+void Taps::hold(OutputState& state, float dt) {
+    for (auto& [output, addresses] : state)
+        for (auto& [address, value] : addresses) {
+            if (address.find("axis:") != std::string::npos || address.find(',') != std::string::npos) continue;  // keys in a row take their own time
+            const std::string name = output + ":" + address;
+            const auto it = left_.find(name);
+            if (value > 0.5f) {
+                if (it == left_.end()) left_[name] = kTap;
+                else it->second -= dt;
+            } else if (it != left_.end()) {
+                if ((it->second -= dt) > 0) value = 1;
+                else left_.erase(it);
+            }
+        }
 }
 
 }  // namespace anycockpit

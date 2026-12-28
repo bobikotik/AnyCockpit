@@ -22,6 +22,7 @@ constexpr float kRayLength = 1.5f;
 constexpr float kFingerNear = 0.05f;     // the finger takes over from the ray
 constexpr float kFingerRelease = 0.003f;  // above the surface
 constexpr float kFingerSlip = 0.006f;     // sideways while pressed
+constexpr float kFingerGap = 0.0015f;     // a finger that comes down between two keys presses the nearer one
 
 bool inside(const Pad& p, Vec3 v, float margin) {
     return std::fabs(v.x - p.center.x) <= p.half_x + margin && std::fabs(v.z - p.center.z) <= p.half_z + margin;
@@ -372,8 +373,10 @@ void Cockpit::point(int hand, const HandFrame& f) {
             const Pad& pad = pads[k];
             const float height = tip.y - pad.center.y;
             const bool through = height < 0 && before.y >= pad.center.y;  // only from above, never from below or the side
-            if (best_distance >= 0 && inside(pad, tip, 0) && !taken(n, static_cast<int>(k)) && (through || (height >= 0 && height < kFingerNear))) {
-                best = {n, static_cast<int>(k), to_world.apply({tip.x, pad.center.y, tip.z}), false, false, pad};
+            // A quick finger is well below the surface, and aside, by the time it is seen there.
+            const Vec3 at = through ? before + (tip - before) * ((before.y - pad.center.y) / std::max(before.y - tip.y, 1e-6f)) : tip;
+            if (best_distance >= 0 && inside(pad, at, through ? kFingerGap : 0) && !taken(n, static_cast<int>(k)) && (through || (height >= 0 && height < kFingerNear))) {
+                best = {n, static_cast<int>(k), to_world.apply({at.x, pad.center.y, at.z}), false, false, pad};
                 crossed = through;
                 best_distance = -1;  // a finger beats any ray
             }
