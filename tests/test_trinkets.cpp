@@ -184,6 +184,24 @@ TEST_CASE("the fingers close round a rod until they touch it, whatever its thick
     }
 }
 
+TEST_CASE("the thumb of a hand round a rod never goes through the index finger") {
+    std::vector<Pose> rest(bone::kCount);  // a flat hand over the rod, the thumb under the palm
+    for (int finger = 0; finger < 4; ++finger)
+        for (int i = 0; i < 5; ++i) rest[bone::kIndex + 5 * finger + i] = translation({0.02f * static_cast<float>(finger), 0, i == 0 ? 0 : -0.05f - 0.03f * static_cast<float>(i)});
+    const Vec3 thumb[] = {{0.022f, -0.044f, -0.033f}, {-0.005f, -0.05f, -0.063f}, {-0.013f, -0.052f, -0.094f}, {-0.011f, -0.052f, -0.125f}};
+    for (int i = 0; i < 4; ++i) rest[bone::kThumb + i] = translation(thumb[i]);
+    for (const float radius : {0.004f, 0.006f, 0.01f, 0.015f, 0.02f, 0.033f}) {
+        CAPTURE(radius);
+        const std::vector<Pose> hand = clasp(rest, {{0, -radius - 0.012f, -0.09f}, {-1, 0, 0}, radius, {0, 1, 0}});
+        float nearest = 1;
+        const auto along = [&](int first, int n) { return hand[first + n / 10].p + (hand[first + n / 10 + 1].p - hand[first + n / 10].p) * (static_cast<float>(n % 10) / 10); };
+        for (int a = 5; a < 30; ++a)
+            for (int b = 0; b < 30; ++b) nearest = std::min(nearest, length(along(bone::kThumb, a) - along(bone::kIndex + 1, b)));
+        CHECK(nearest > 0.015f);
+        for (int i = 1; i < 4; ++i) CHECK(length(hand[bone::kThumb + i].p - hand[bone::kThumb + i - 1].p) == Approx(length(thumb[i] - thumb[i - 1])).epsilon(0.001));
+    }
+}
+
 TEST_CASE("a rod lies in the palm along the knuckles, in either hand") {
     for (const bool right : {false, true}) {
         CAPTURE(right);

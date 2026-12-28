@@ -104,35 +104,62 @@ Pose hand_round(const std::vector<Pose>& bones, bool right, const Rod& rod) {
 
 std::vector<Pose> clasp(std::vector<Pose> hand, const Rod& rod) {
     using namespace bone;
-    constexpr float kStep = 3;                                     // degrees
-    constexpr float kFlesh = 0.0085f, kThumbFlesh = 0.010f;        // from the bone to the skin
+    constexpr float kStep = 3, kMostArch = 60;               // degrees
+    constexpr float kFlesh = 0.0085f, kThumbFlesh = 0.010f;  // from the bone to the skin
     constexpr float kFinger[3][2] = {{-25, 80}, {-20, 95}, {-15, 65}}, kThumbs[3][2] = {{-30, 30}, {-20, 40}, {-20, 60}};
     if (hand.size() != kCount) return hand;
     const auto to_rod = [&](Vec3 p) {  // the shortest way to its axis
         const Vec3 way = rod.at - p;
         return way - rod.along * dot(way, rod.along);
     };
-    for (int first = kThumb; first <= kLittleTip; first += first == kThumb ? 4 : 5) {
-        const bool thumb = first == kThumb;
-        const int base = thumb ? first : first + 1, tip = base + 3;  // the first bone of a finger is in the palm
+    // The index and the middle finger, which the thumb lies on.
+    const auto touches_finger = [&](Vec3 p) {
+        for (int first = kIndex; first < kIndex + 10; first += 5)
+            for (int i = first + 1; i < first + 4; ++i) {
+                const Vec3 from = hand[i].p, bone = hand[i + 1].p - from;
+                const float share = std::clamp(dot(p - from, bone) / std::max(dot(bone, bone), 1e-9f), 0.0f, 1.0f);
+                if (length(from + bone * share - p) < kThumbFlesh + kFlesh) return true;
+            }
+        return false;
+    };
+    // Bends joint after joint, each as far as it goes. False: something is in the way even of the straight finger.
+    const auto close = [&](int base, bool thumb) {
+        const int tip = base + 3;
         const float room = rod.radius + (thumb ? kThumbFlesh : kFlesh);
         const Vec3 hinge = unit(cross(hand[tip].p - hand[base].p, to_rod((hand[base].p + hand[tip].p) * 0.5f)));
+        bool clear = true;
         for (int joint = base; joint < tip; ++joint) {
             const float* range = (thumb ? kThumbs : kFinger)[joint - base];
             const Vec3 from = hand[joint].p, bone = hand[joint + 1].p - from;
             const auto free = [&](float degrees) {
                 const Vec3 turned = rotation(hinge, degrees).rotate(bone);
                 for (const float share : {0.4f, 0.7f, 1.0f})
-                    if (length(to_rod(from + turned * share)) < room) return false;
+                    if (const Vec3 at = from + turned * share; length(to_rod(at)) < room || (thumb && touches_finger(at))) return false;
                 return true;
             };
             float bend = range[0];
+            clear = clear && free(bend);
             while (bend + kStep <= range[1] && free(bend + kStep)) bend += kStep;
             const Pose turn = about(from, rotation(hinge, bend));
             for (int i = joint; i <= tip; ++i) hand[i] = turn * hand[i];
         }
-    }
-    return hand;
+        return clear;
+    };
+    for (int first = kIndex; first <= kLittleTip; first += 5) close(first + 1, false);  // the first bone of a finger is in the palm
+    std::vector<Pose> fist = hand;
+    if (close(kThumb, true)) return hand;
+    // The closed fingers are in its way: it lies on top of them instead, in an arch, with the tip over the middle joint of the index finger.
+    const Vec3 root = fist[kThumb].p, way = fist[kIndex + 2].p + rod.along * (kThumbFlesh + kFlesh) - root, over = unit(cross(rod.along, way));
+    const int tip = kThumb + 3;
+    const auto turn_from = [&](int joint, const Pose& by) {
+        const Pose turn = about(fist[joint].p, by);
+        for (int i = joint; i <= tip; ++i) fist[i] = turn * fist[i];
+    };
+    turn_from(kThumb, turn_to(unit(fist[tip].p - root), unit(way)));
+    for (float bent = 0; bent < kMostArch && length(fist[tip].p - root) > length(way); bent += kStep)
+        for (int joint = kThumb + 1; joint < tip; ++joint) turn_from(joint, rotation(over, kStep));
+    turn_from(kThumb, turn_to(unit(fist[tip].p - root), unit(way)));
+    return fist;
 }
 
 }  // namespace anycockpit
