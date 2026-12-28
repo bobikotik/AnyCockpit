@@ -2,7 +2,9 @@
 
 Profile `ELITE.json`, program `EliteDangerous64.exe`, bindings of the game `game/AnyCockpit.4.2.binds`. The game sees two vJoy joysticks and a keyboard. For flying the ship; the SRV works with the same handles, walking on foot is not covered.
 
-The joystick and the throttle are invisible: they stand where the cockpit of the game shows its own. To see them, or if your ship has them elsewhere, move them in the menu and lower their "Transparency".
+![The layout, seen from behind and above the pilot](layout.png)
+
+The picture shows also what is hidden in the game. The joystick and the throttle are invisible: they stand where the cockpit of the game shows its own. To see them, or if your ship has them elsewhere, move them in the menu and lower their "Transparency".
 
 ## Set up once
 
