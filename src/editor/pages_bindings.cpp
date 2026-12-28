@@ -20,8 +20,7 @@ void Editor::bindings_page() {
     header(tr("{}: bindings", display_name(p)), Page::Control);
     Channels channels;
     cockpit_.instances()[cockpit_.selected()].control->publish(p.id, channels);
-    nlohmann::json params = cockpit_.types().at(p.type).params;
-    params.merge_patch(p.params);
+    const nlohmann::json params = all_params(cockpit_.types().at(p.type), p.params);
     std::vector<std::string> names;
     for (const auto& [name, c] : channels)
         if (!is_unused(name, params)) names.push_back(name);
@@ -65,8 +64,7 @@ void Editor::when_page() {
     for (const Cockpit::Instance& i : cockpit_.instances()) {
         const Behavior& b = behavior(i.type.behavior);
         if (!b.stands) continue;
-        nlohmann::json params = i.type.params;
-        params.merge_patch(i.params);
+        const nlohmann::json params = all_params(i.type, i.params);
         Channels channels;
         i.control->publish(i.id, channels);
         std::vector<std::string> names;

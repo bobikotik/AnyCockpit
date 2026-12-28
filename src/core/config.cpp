@@ -255,10 +255,21 @@ std::vector<std::string> taste_fields() {
     return all;
 }
 
+int index_of(const Profile& profile, const std::string& id) {
+    const auto found = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& p) { return p.id == id; });
+    return found == profile.controls.end() ? -1 : static_cast<int>(found - profile.controls.begin());
+}
+
+json all_params(const ControlType& type, const json& own) {
+    json params = type.params;
+    params.merge_patch(own);
+    return params;
+}
+
 Look look_of(const Placement& c, const Profile& profile) {
-    const auto panel = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& p) { return !c.panel.empty() && p.id == c.panel; });
+    const Placement* panel = c.panel.empty() ? nullptr : find_control(profile, c.panel);
     Look look{profile.cover, profile.opacity};
-    if (panel != profile.controls.end()) look = {panel->cover.value_or(look.cover), panel->opacity.value_or(look.opacity)};
+    if (panel) look = {panel->cover.value_or(look.cover), panel->opacity.value_or(look.opacity)};
     return {c.cover.value_or(look.cover), c.opacity.value_or(look.opacity)};
 }
 

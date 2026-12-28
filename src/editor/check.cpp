@@ -59,12 +59,6 @@ std::string wrong_target(const std::string& t) {  // "" if it is right
     return digits && std::stoi(part[3]) >= 1 && std::stoi(part[3]) <= 128 ? "" : "vJoy buttons: 1..128";
 }
 
-json merged(const ControlType& type, const json& own) {
-    json params = type.params;
-    params.merge_patch(own);
-    return params;
-}
-
 }  // namespace
 
 std::vector<Finding> check_profile(const json& file, const std::map<std::string, ControlType>& types) {
@@ -109,7 +103,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         for (const Setting& s : kind.mark_settings) known.insert(s.key);
         known.insert(kind.more.begin(), kind.more.end());
         fields(c.params, known, c.id + ", params");
-        params[c.id] = merged(type->second, c.params);
+        params[c.id] = all_params(type->second, c.params);
         try {
             sizes[c.id] = size_of(c, p.controls);
             const Sized now = sized(params[c.id], sizes[c.id]);
@@ -248,7 +242,7 @@ std::string describe(const std::map<std::string, ControlType>& types) {
         }
         Channels channels;
         control->publish("", channels);  // ".x"
-        make_control(type.behavior, merged(type, b.all_channels))->publish("", channels);
+        make_control(type.behavior, all_params(type, b.all_channels))->publish("", channels);
         std::vector<std::string> names;
         for (const auto& [name, c] : channels) names.push_back(name);
         std::stable_sort(names.begin(), names.end(), [](const auto& a, const auto& b) { return channel_rank(a) < channel_rank(b); });

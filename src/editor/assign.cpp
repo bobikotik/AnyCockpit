@@ -190,9 +190,7 @@ bool is_unused(const std::string& channel, const nlohmann::json& params) {
 
 std::string unique_id(const Profile& profile, const std::string& type) {
     const std::string base = type.substr(0, type.find('_'));
-    const auto taken = [&](const std::string& id) {
-        return std::any_of(profile.controls.begin(), profile.controls.end(), [&](const Placement& p) { return p.id == id; });
-    };
+    const auto taken = [&](const std::string& id) { return index_of(profile, id) >= 0; };
     if (!taken(base)) return base;
     int n = 2;
     while (taken(base + std::to_string(n))) ++n;

@@ -26,9 +26,8 @@ int free_cells(const Profile& profile, const std::string& panel, const ControlTy
 }
 
 bool has_room(const Profile& profile, const std::string& panel, const ControlType& type, const ControlTypes& types) {
-    for (const Placement& p : profile.controls)
-        if (p.id == panel) return free_slot(profile, p, type.cells, types).column >= 0;
-    return false;
+    const Placement* p = find_control(profile, panel);
+    return p && free_slot(profile, *p, type.cells, types).column >= 0;
 }
 
 bool add_control(Profile& profile, const std::string& type, const std::string& panel, const ControlTypes& types) {
@@ -48,8 +47,8 @@ bool add_control(Profile& profile, const std::string& type, const std::string& p
     }
     const bool own = is_grid(t);
     if (own) c.params = {{"columns", grid_of(t.params).columns}, {"rows", grid_of(t.params).rows}};
-    const auto onto = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.id == panel; });
-    if (onto != profile.controls.end() && is_grid(types.at(onto->type)) && (joins(t) || board_of(*onto, types)->free)) c.board = panel, c.mount = free_mount(profile, *onto, type, types);
+    const Placement* onto = find_control(profile, panel);
+    if (onto && is_grid(types.at(onto->type)) && (joins(t) || board_of(*onto, types)->free)) c.board = panel, c.mount = free_mount(profile, *onto, type, types);
     else c.panel = panel;
     const auto control = make_control(t.behavior, t.params);
     Channels channels;
@@ -82,8 +81,7 @@ void copy_control(Profile& profile, int which, const Cockpit& cockpit) {
     else beside.p.x += 0.07f;
     const std::string id = copy(static_cast<size_t>(which), source.panel.empty() ? source.board : source.panel, {}, beside);  // on a panel: into the next free cell
     if (!source.board.empty()) {
-        const auto on = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.id == source.board; });
-        if (source_board) profile.controls.back().mount = free_mount(profile, *on, source.type, cockpit.types()), profile.controls.back().mount.angle = source.mount.angle;
+        if (source_board) profile.controls.back().mount = free_mount(profile, *find_control(profile, source.board), source.type, cockpit.types()), profile.controls.back().mount.angle = source.mount.angle;
         else profile.controls.back().mount.x += 0.07f;
     }
     const std::function<void(const std::string&, const std::string&)> fill = [&](const std::string& from, const std::string& to) {

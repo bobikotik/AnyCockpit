@@ -103,6 +103,13 @@ struct Profile : Taste {
     std::vector<Binding> bindings;
 };
 
+int index_of(const Profile& profile, const std::string& id);  // among its controls, -1 if there is none
+inline const Placement* find_control(const Profile& profile, const std::string& id) {
+    const int n = index_of(profile, id);
+    return n < 0 ? nullptr : &profile.controls[static_cast<size_t>(n)];
+}
+nlohmann::json all_params(const ControlType& type, const nlohmann::json& own);  // of the model, with what the player has set
+
 struct Look {
     Cover cover;
     float opacity = 1;

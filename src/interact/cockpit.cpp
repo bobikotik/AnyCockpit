@@ -41,14 +41,12 @@ void Cockpit::apply(const Profile& profile) {
         i.type = type->second;
         i.params = p.params;
         i.pose = p.pose;
-        nlohmann::json params = i.type.params;
-        params.merge_patch(p.params);
         try {
             i.size = size_of(p, profile.controls);
         } catch (const std::exception& e) {
             throw std::runtime_error("'" + p.id + "': " + e.what());
         }
-        Sized now = sized(std::move(params), i.size);
+        Sized now = sized(all_params(i.type, p.params), i.size);
         i.whole = now.whole, i.base = now.base, i.shift = now.shift;
         const auto same = std::find_if(instances_.begin(), instances_.end(), [&](const Instance& o) {
             return o.id == p.id && o.type.type == p.type && o.params == p.params && o.size == i.size;
@@ -81,6 +79,10 @@ void Cockpit::apply(const Profile& profile) {
     const std::string selected = selected_ >= 0 ? instances_[selected_].id : "";
     for (size_t n = 0; n < fresh.size(); ++n)
         if (kept[n] >= 0) fresh[n].control = std::move(instances_[kept[n]].control), fresh[n].follow = instances_[kept[n]].follow;
+    const auto panel_called = [&](const std::string& id) {
+        const auto found = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == id && is_grid(o.type); });
+        return found == fresh.end() ? -1 : static_cast<int>(found - fresh.begin());
+    };
     for (size_t n = 0; n < fresh.size(); ++n) {
         fresh[n].control->join(!profile.controls[n].board.empty() && hinged(profile.controls[n].mount) ? std::optional(profile.controls[n].mount.angle) : std::nullopt);
         if (const float r = fresh[n].control->radius(); r > 0) fresh[n].type.radius = r;
@@ -89,15 +91,14 @@ void Cockpit::apply(const Profile& profile) {
         fresh[n].board = board_of(p, types_);
         fresh[n].foot = foot_of(p, p.mount, types_);
         if (!p.board.empty()) {
-            const auto on = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.board; });
-            if (on != fresh.end() && is_grid(on->type)) fresh[n].on = static_cast<int>(on - fresh.begin()), fresh[n].mount = p.mount;
+            if (const int on = panel_called(p.board); on >= 0) fresh[n].on = on, fresh[n].mount = p.mount;
         }
         measure(fresh[n]);
         if (fresh[n].on >= 0 && !fresh[n].board.value_or(Board{}).carries) fresh[n].pose = profile.controls[fresh[n].on].pose * mounted(*board_of(profile.controls[fresh[n].on], types_), fresh[n].mount, fresh[n].foot);
         if (p.panel.empty()) continue;
-        const auto panel = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == p.panel; });
-        if (panel == fresh.end() || !is_grid(panel->type)) continue;
-        fresh[n].panel = static_cast<int>(panel - fresh.begin());
+        const int panel = panel_called(p.panel);
+        if (panel < 0) continue;
+        fresh[n].panel = panel;
         fresh[n].slot = p.slot;
     }
     instances_ = std::move(fresh);

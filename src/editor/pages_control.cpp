@@ -66,8 +66,7 @@ void Editor::control_page() {
     menu_.button(3, 0, 12, p.panel.empty() ? tr("Look and size: {}", look_name(p)) : tr("Look: {}", look_name(p)), [this] { go(Page::Dress); });
     if (!p.panel.empty()) {  // its place is given by the panel
         menu_.button(4, 0, 6, tr("Whole panel"), [this, id = p.panel] {
-            for (size_t k = 0; k < profile_.controls.size(); ++k)
-                if (profile_.controls[k].id == id) cockpit_.select(static_cast<int>(k));
+            cockpit_.select(index_of(profile_, id));
         });
         menu_.button(4, 6, 12, tr("Take off the panel"), [this, n] {
             change([n](Profile& q) {
@@ -141,8 +140,7 @@ void Editor::undock_page() {
 void Editor::on_board(const Placement& p, int n) {
     const bool joined = p.mount.edge != Edge::None;
     menu_.button(4, 0, 4.5f, tr("What it is on"), [this, id = p.board] {
-        for (size_t k = 0; k < profile_.controls.size(); ++k)
-            if (profile_.controls[k].id == id) cockpit_.select(static_cast<int>(k));
+        cockpit_.select(index_of(profile_, id));
     });
     menu_.button(4, 4.5f, 8, hinged(p.mount) ? tr("Undock") : tr("Take off"), [this, n] { undock(n); });
     const auto put = [this, n](const Mount& mount) {
@@ -225,8 +223,7 @@ void Editor::settings_page() {
     const int n = cockpit_.selected();
     const ControlType& type = cockpit_.types().at(p.type);
     header(tr("{}: properties", display_name(p)), Page::Control);
-    nlohmann::json params = type.params;
-    params.merge_patch(p.params);
+    const nlohmann::json params = all_params(type, p.params);
     const auto set = [this, n](const std::string& key, const nlohmann::json& value) {
         change([&](Profile& q) {
             q.controls[n].params[key] = value;
@@ -282,8 +279,7 @@ void Editor::marks_page() {
     const int n = cockpit_.selected();
     const ControlType& type = cockpit_.types().at(p.type);
     header(tr("{}: positions", display_name(p)), Page::Settings);
-    nlohmann::json params = type.params;
-    params.merge_patch(p.params);
+    const nlohmann::json params = all_params(type, p.params);
     const Behavior& b = behavior(type.behavior);
     const int marks = b.marks ? b.marks(params) : 0;
     if (marks <= 0 || b.mark_settings.empty()) return go(Page::Settings);
@@ -367,8 +363,7 @@ void Editor::name_page() {
     const Placement p = *selected();
     const ControlType& type = cockpit_.types().at(p.type);
     header(tr("{}: name", display_name(p)), Page::Control);
-    nlohmann::json params = type.params;
-    params.merge_patch(p.params);
+    const nlohmann::json params = all_params(type, p.params);
     const Behavior& b = behavior(type.behavior);
     const int marks = b.marks ? b.marks(params) : 0;
     named_ = std::min(named_, marks);
