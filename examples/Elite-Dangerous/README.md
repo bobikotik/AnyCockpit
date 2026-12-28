@@ -32,12 +32,16 @@ The keyboard is that of the game's own preset, with two differences: the menus a
 | Throttle: thumbstick, tap | thrusters sideways and up, next target |
 | Throttle: stick click | the defence that DEF stands at |
 
+Every panel is near what it changes in the cockpit of the game.
+
 | Panel | What is there |
 |---|---|
-| FLIGHT, before the throttle | JUMP: pull it for the hyperdrive; SUPER: supercruise; GEAR; FA OFF, SCOOP, LIGHT, NIGHT; SILENT under a cover |
-| NAVIGATION, above on the left | galaxy map, system map, next system of the route, FSS, COMMS and ROLE screens, CENTRE of the headset, MODE combat or analysis |
-| COMBAT, before the joystick | DEF: heat sink, chaff, shield cell, ECM; GUNS; TARGET and NEXT: turn to all, enemies or parts, then flip for the next or the one before; RADAR range |
-| POWER, beside the joystick | turn it to a distribution and press |
+| NAVIGATION, left above, by the messages | galaxy map, system map, FSS, COMMS and ROLE screens, CENTRE of the headset |
+| TARGET, left, under the target | KIND and NEXT: turn to all, enemies or parts, then flip up for the next or down for the one before; AHEAD, highest THREAT, ASSIST: the target of your wingman |
+| DRIVE, by the throttle | JUMP: pull it for the hyperdrive; SUPER: supercruise; ROUTE: next system of the route |
+| SENSORS, in the middle | RADAR range, COOL: heat sink, SILENT under a cover, MODE combat or analysis, ORBITS |
+| SHIP, right, under the power and the lamps | power: SYS, ENG, WEP up gives one more, down gives all it can take, RST evens out; LIGHT, NIGHT, FA OFF, SCOOP, GEAR |
+| WEAPONS, by the joystick | GROUP: turn it through the fire groups; GUNS; CHAFF, CELL; DEF: heat sink, chaff, shield cell or ECM, for the click of the throttle and for its own press |
 | NAV SCREEN, SHIP SCREEN, at the sides | for the left and the right screen of the game: OPEN, TAB, LIST (turn, press selects), `<` `>`, SELECT, BACK. Left also DOCK: asks for landing. Right also DUMP under a cover: throws out **all** cargo |
 | CREW, right | wingmen, orders to the fighter, orbit lines, Galnet, codex, friends, camera |
 | Keyboard, in the middle | search in the galaxy map and the rest |
@@ -52,7 +56,8 @@ Not in the profile: multicrew roles, colonisation, on foot.
 
 - [x] `--check` without errors or warnings, pictures looked at
 - [x] every vJoy button and axis of the profile is bound in the file of the game
-- [x] in the game: the preset is accepted, both vJoy devices are told apart, places of the panels (December 2026)
+- [x] in the game: the preset is accepted, both vJoy devices are told apart (December 2026)
 - [ ] in the game: the throttle with its zero in the middle
 - [ ] in the headset: direction of roll, pitch, yaw, thrusters, throttle, radar
-- [ ] in the headset: every button; DOCK; the rows of POWER
+- [ ] in the headset: places of the panels in this layout
+- [ ] in the headset: every button; DOCK; the rows of keys of SYS, ENG, WEP
