@@ -69,7 +69,7 @@ public:
     GripPoint grip() const override { return {moved().apply(grip_.center), grip_.radius}; }
     Pose part(const std::string& node) const override {
         if (const auto button = buttons_.part(node)) return moved() * *button;
-        return without_side(node) == node_ ? moved() : Pose{};
+        return without_side(node) == node_ ? moved() * buttons_.handle(node.ends_with("_left") ? 0 : 1) : Pose{};
     }
     Pose hand_anchor(int hand) const override { return moved() * buttons_.palm(hand).value_or(translation(grip_.center)); }
     bool seats_hand() const override { return buttons_.palm(0).has_value(); }

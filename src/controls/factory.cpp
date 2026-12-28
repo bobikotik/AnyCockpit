@@ -23,6 +23,12 @@ Response response_from(const nlohmann::json& params, const std::string& key, Res
 
 Setting ministick_setting() { return {"ministick", "Thumbstick", 0, 0, 0, {{"axis", "axis"}, {"hat", "hat"}}}; }
 
+bool Setting::matters(const nlohmann::json& params) const {
+    if (needs_key.empty()) return true;
+    const auto v = params.find(needs_key);
+    return v != params.end() && (v->is_string() ? v->get<std::string>() : v->dump()) == needs_value;
+}
+
 Setting yes_no(const std::string& key, const std::string& name, bool usual) {
     Setting s{key, name, 0, 0, 0, {{"no", false}, {"yes", true}}};
     if (usual) std::swap(s.choices[0], s.choices[1]);

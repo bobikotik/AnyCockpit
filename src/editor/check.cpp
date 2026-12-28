@@ -260,7 +260,7 @@ std::string describe(const std::map<std::string, ControlType>& types) {
             if (set.choices.empty()) s << trimmed(set.low) << ".." << trimmed(set.high);
             for (size_t i = 0; i < set.choices.size(); ++i) s << (i ? ", " : "") << "`" << set.choices[i].second.dump() << "` (" << set.choices[i].first << ")";
             if (type.params.contains(set.key) && !type.params[set.key].is_array()) s << "; normally `" << type.params[set.key].dump() << "`";
-            if (!set.needs_key.empty()) s << "; only with `\"" << set.needs_key << "\": \"" << set.needs_value << "\"`";
+            if (!set.needs_key.empty()) s << "; only with `\"" << set.needs_key << "\": " << (set.needs_value == "true" || set.needs_value == "false" ? set.needs_value : '"' + set.needs_value + '"') << "`";
             s << "\n";
         }
         for (const Setting& set : b.mark_settings) {

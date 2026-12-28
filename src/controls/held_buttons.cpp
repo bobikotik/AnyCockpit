@@ -24,19 +24,20 @@ constexpr float kPalmTilt = 5.0f, kTriggerSwing = 16, kStickSwing = 20, kTravel 
 
 // "roll_deg" turns the hand about the forearm until it lies on top, "yaw_deg" the elbow outwards; "apart" puts each hand on its own
 // side of the middle, for what is held by both. So it is another head for each hand.
-std::optional<std::array<Pose, 2>> heads_of(const nlohmann::json& params) {
+// `yaw`: instead of its own.
+std::optional<std::array<Pose, 2>> heads_of(const nlohmann::json& params, std::optional<float> yaw = std::nullopt) {
     if (!params.contains("head")) return std::nullopt;
     const auto& h = params.at("head");
     const Pose tilt = rotation({1, 0, 0}, h.at("tilt_deg").get<float>());
     const Vec3 palm = vec3(h.at("position")) + tilt.apply(kPalm);  // stays where it is
     const auto turned = [&](float side) {
-        return translation(palm + Vec3{side * h.value("apart", 0.0f), 0, 0}) * rotation({0, 1, 0}, side * h.value("yaw_deg", 0.0f)) * tilt * rotation({0, 0, 1}, side * h.value("roll_deg", 0.0f)) * translation(kPalm * -1.0f);
+        return translation(palm + Vec3{side * h.value("apart", 0.0f), 0, 0}) * rotation({0, 1, 0}, side * yaw.value_or(h.value("yaw_deg", 0.0f))) * tilt * rotation({0, 0, 1}, side * h.value("roll_deg", 0.0f)) * translation(kPalm * -1.0f);
     };
     return std::array{turned(-1), turned(1)};
 }
 }  // namespace
 
-HeldButtons::HeldButtons(const nlohmann::json& params) : HeldButtons(is_hat(params), heads_of(params), response_from(params, "mini", kMini)) {}
+HeldButtons::HeldButtons(const nlohmann::json& params) : HeldButtons(is_hat(params), heads_of(params, params.contains("handle_deg") ? std::optional(params["handle_deg"].get<float>()) : std::nullopt), heads_of(params), response_from(params, "mini", kMini)) {}
 
 void HeldButtons::add_tunable(std::vector<Tunable>& all) const {
     if (!hat_mode_) all.push_back({"mini", mini_, std::min(std::hypot(lean_x_, lean_y_), 1.0f)});
@@ -55,7 +56,8 @@ std::optional<Pose> HeldButtons::palm(int hand) const {
 
 std::optional<Pose> HeldButtons::part(const std::string& node) const {
     if (!heads_) return std::nullopt;
-    const Pose& head = (*heads_)[node.ends_with("_left") ? 0 : 1];
+    const size_t hand = node.ends_with("_left") ? 0 : 1;
+    const Pose &head = (*heads_)[hand], &built = (*built_)[hand];
     const std::string name = without_side(node);
     const Pose face = rotation({1, 0, 0}, -kFaceSlope);
     const auto pressed = [&](bool on) { return translation(face.rotate({0, on ? -kTravel : 0.0f, 0})); };
@@ -69,7 +71,7 @@ std::optional<Pose> HeldButtons::part(const std::string& node) const {
         moved = pressed(click_.on) * about(pivot, face * rotation({1, 0, 0}, -kStickSwing * lean_y_) *
                                                       rotation({0, 0, 1}, -kStickSwing * lean_x_) * inverse(face));
     } else if (name != "rest") return std::nullopt;
-    return head * moved * inverse(head);
+    return head * moved * inverse(built);
 }
 
 bool HeldButtons::lit(const std::string& node) const {

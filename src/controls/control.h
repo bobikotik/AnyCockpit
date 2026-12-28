@@ -133,6 +133,8 @@ public:
 
     // For small levers: with the finger close to this point the trigger takes hold of the lever until it is let go.
     virtual GripPoint pinch() const { return {}; }  // moves with the lever
+    virtual GripPoint pinch_near(Vec3 /*finger*/) const { return pinch(); }  // for what has more than one part to take
+    virtual void pinch_from(Vec3 /*finger*/) {}  // it is taken now, with the finger here: says which part
     virtual void pinched(Vec3 /*by*/) {}  // every frame: how far the hand has moved since, in the space of the control
     virtual void unpinch() {}
 
@@ -171,6 +173,7 @@ public:
 // A model may carry the head of a Quest 3 controller. "head": {"position": [x, y, z], "tilt_deg": n} is where the
 // controller itself would be, its handle hanging down at n = 90. Then the nodes trigger, lower, upper, ministick and
 // rest move and light up with the real buttons, and the hand is drawn exactly where it holds the controller.
+// "handle_deg" turns the whole handle about the palm, from the "yaw_deg" that the model was made with to this one.
 // What two hands hold has a head for each, "apart" metres to either side of the middle.
 class HeldButtons {
 public:
@@ -180,8 +183,9 @@ public:
     static bool is_button(const std::string& follower);  // or else an axis
     static void add_followers(std::vector<std::string>& all);
     void tick(float dt);
-    void clear() { *this = HeldButtons(hat_mode_, heads_, mini_); }
+    void clear() { *this = HeldButtons(hat_mode_, heads_, built_, mini_); }
     void add_tunable(std::vector<Tunable>& all) const;  // the thumbstick, unless it is a hat
+    Pose handle(int hand) const { return heads_ ? (*heads_)[hand] * inverse((*built_)[hand]) : Pose{}; }  // from where the model has it
     std::optional<Pose> part(const std::string& node) const;  // nullopt: not one of the head's buttons
     bool lit(const std::string& node) const;
     std::optional<Pose> palm(int hand) const;  // where it sits; nullopt without a head
@@ -189,7 +193,7 @@ public:
 
 private:
     using Heads = std::optional<std::array<Pose, 2>>;  // for the left and the right hand
-    HeldButtons(bool hat_mode, Heads heads, Response mini) : hat_mode_(hat_mode), heads_(heads), mini_(mini) {}
+    HeldButtons(bool hat_mode, Heads heads, Heads built, Response mini) : hat_mode_(hat_mode), heads_(heads), built_(built), mini_(mini) {}
     struct Latch {
         bool armed = false, on = false;
         void update(bool pressed);
@@ -197,7 +201,7 @@ private:
     Latch trigger_, lower_, upper_, click_, stick_, rest_;
     float touched_for_ = 0, tap_left_ = 0;  // seconds
     bool hat_mode_;
-    Heads heads_;
+    Heads heads_, built_;  // as they stand now, and in the model
     Response mini_;
     float pull_ = 0, lean_x_ = 0, lean_y_ = 0;  // as they are on the controller, for the looks
     float x_ = 0, y_ = 0;
@@ -213,7 +217,8 @@ struct Setting {
     std::string key, name;
     float low = 0, high = 0, step = 0;  // a number, unless there are choices
     std::vector<std::pair<std::string, nlohmann::json>> choices = {};
-    std::string needs_key = {}, needs_value = {};  // only matters while that setting has this value
+    std::string needs_key = {}, needs_value = {};  // only matters while that setting has this value: a word, "true" or "false"
+    bool matters(const nlohmann::json& params) const;
     std::vector<float> (*row)(const nlohmann::json& params) = nullptr;  // a number of each mark: all as they are used now, ascending
 };
 

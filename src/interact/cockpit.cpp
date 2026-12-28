@@ -297,9 +297,10 @@ bool Cockpit::pinch(int hand, const HandFrame& f) {
     int best = -1;
     float nearest = 0;
     for (int n = 0; n < static_cast<int>(instances_.size()); ++n) {
-        const GripPoint g = instances_[n].control->pinch();
+        const Pose to_world = world(instances_[n]);
+        const GripPoint g = instances_[n].control->pinch_near(inverse(to_world).apply(f.fingertip));
         if (g.radius <= 0 || hands_[1 - hand].pinching == n) continue;
-        const float distance = length(world(instances_[n]).apply(g.center) - f.fingertip);
+        const float distance = length(to_world.apply(g.center) - f.fingertip);
         if (distance > g.radius || (best >= 0 && distance >= nearest)) continue;
         best = n;
         nearest = distance;
@@ -311,6 +312,7 @@ bool Cockpit::pinch(int hand, const HandFrame& f) {
     h.pinching = used_ = best;
     h.pinch_tip = inverse(f.state.palm).apply(f.fingertip);
     h.pinch_from = inverse(world(instances_[best])).apply(f.fingertip);
+    instances_[best].control->pinch_from(h.pinch_from);
     instances_[best].control->pinched({});
     h.haptic = strongest(h.haptic, haptic::kGrab);
     return true;

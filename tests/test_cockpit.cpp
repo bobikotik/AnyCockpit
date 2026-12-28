@@ -1,5 +1,7 @@
 #include <doctest.h>
 
+#include <functional>
+
 #include "core/keys.h"
 #include "core/steps.h"
 #include "core/grid.h"
@@ -598,49 +600,111 @@ TEST_CASE("switches and latching buttons") {
     CHECK(value(*button, "press") == 0);
 }
 
-TEST_CASE("a switch under a cover: opened first, then flipped; closes when it is left alone at rest") {
+TEST_CASE("a switch under a cover: opened first, then flipped; closed it goes back") {
     auto params = load_control_types(kRoot / "assets/controls").at("toggle").params;
     CHECK(make_control("switch", params)->hidden("cover"));
     params["cover"] = true;
-    for (const int positions : {2, 3}) {
-        params["positions"] = positions;
-        const auto c = make_control("switch", params);
-        const auto value = [&](const char* name) {
-            Channels ch;
-            c->publish("s", ch);
-            return ch.at(std::string("s.") + name).value;
-        };
-        const auto wait = [&](float seconds) {
-            for (float t = 0; t < seconds; t += 0.02f) c->tick(0.02f);
-        };
-        CHECK_FALSE(c->hidden("cover"));
-        REQUIRE(c->pads().size() == 1);
-        const float lid = c->pads()[0].center.y;
-        c->press(0);
-        c->unpress(0);
-        CHECK((value("cover") == 1 && value("up") == 0 && value("flip") == 0));
-        CHECK(c->pads()[0].center.y < lid);
-        wait(1);
-        c->press(0);
-        c->unpress(0);
-        CHECK(value("up") == 1);
-        wait(10);
-        CHECK((value("cover") == 1 && value("up") == 1));  // stays open while it is on
-        c->press(static_cast<int>(c->pads().size()) - 1);
-        c->unpress(0);
-        CHECK(value("up") == 0);
-        CHECK(value("cover") == 1);
-        wait(3);
-        CHECK(value("cover") == 0);
+    for (const bool closes : {false, true})
+        for (const int positions : {2, 3}) {
+            params["positions"] = positions;
+            params["cover_closes"] = closes;
+            const auto c = make_control("switch", params);
+            const auto value = [&](const char* name) {
+                Channels ch;
+                c->publish("s", ch);
+                return ch.at(std::string("s.") + name).value;
+            };
+            const auto wait = [&](float seconds) {
+                for (float t = 0; t < seconds; t += 0.02f) c->tick(0.02f);
+            };
+            const auto tap = [&](size_t pad) { c->press(static_cast<int>(pad)), c->unpress(static_cast<int>(pad)); };
+            CHECK_FALSE(c->hidden("cover"));
+            REQUIRE(c->pads().size() == 1);
+            const float lid = c->pads()[0].center.y;
+            tap(0);
+            CHECK((value("cover") == 1 && value("up") == 0 && value("flip") == 0));
+            CHECK(c->pads()[0].center.y < lid);
+            wait(1);
+            tap(0);
+            CHECK(value("up") == 1);
+            wait(10);
+            CHECK((value("cover") == 1 && value("up") == 1));  // stays open while it is on
+            tap(c->pads().size() - 2);
+            CHECK(value("up") == 0);
+            CHECK(value("cover") == 1);
+            wait(3);
+            CHECK(value("cover") == (closes ? 0 : 1));
+            if (closes) continue;
 
-        c->pinched({});  // with the trigger: one pull for the cover, one for the lever
-        c->pinched({0, 0, -0.05f});
+            tap(0);
+            wait(1);
+            CHECK(value("up") == 1);
+            tap(c->pads().size() - 1);  // the raised lid: closes and puts the switch back
+            CHECK((value("cover") == 0 && value("up") == 0 && value("flip") == 1));
+        }
+}
+
+TEST_CASE("the cover on a tilted panel: with a finger, the ray and the trigger") {
+    for (const float tilt : {0.0f, 55.0f, 72.0f}) {
+        CAPTURE(tilt);
+        Profile p;
+        p.controls = {{"s", "toggle", translation({0.2f, -0.1f, -0.5f}) * rotation({0, 1, 0}, 30) * rotation({1, 0, 0}, tilt), {{"cover", true}}}};
+        Cockpit c(p, load_control_types(kRoot / "assets/controls"));
+        c.seat({});
+        std::array<HandFrame, 2> hands;
+        HandFrame& h = hands[1];
+        const auto world = [&](Vec3 v) { return c.world(c.instances()[0]).apply(v); };
+        const auto put = [&](Vec3 at) {  // the hand as it is when it reaches for the panel, its ray going into it
+            h.valid = true;
+            h.state.palm = h.aim = c.world(c.instances()[0]) * translation(at) * rotation({1, 0, 0}, -90);
+            h.fingertip = world(at);
+            c.update(hands, 1 / 72.0f);
+        };
+        const auto away = [&] {
+            h.state.trigger = 0;
+            for (int i = 0; i < 30; ++i) put({0, 0.6f, 0.5f});
+        };
+        const auto value = [&](const char* name) { return c.channels().at(std::string("s.") + name).value; };
+        const auto poke = [&](Vec3 at) {
+            for (const float y : {0.05f, 0.03f, 0.01f, -0.004f, 0.02f, 0.05f}) put(at + Vec3{0, y, 0});
+            away();
+        };
+        const auto shoot = [&](Vec3 at) {
+            for (const float pull : {0.0f, 0.0f, 1.0f, 1.0f, 0.0f}) h.state.trigger = pull, put(at + Vec3{0, 0.25f, 0});
+            away();
+        };
+        const auto turn = [&](std::vector<Vec3> way) {
+            const Vec3 beside{0, 0, way.front().z > 0 ? 0.04f : -0.04f};  // comes from the side, or the finger would press it on its way
+            for (const float far : {1.0f, 0.5f, 0.1f}) put(way.front() + beside * far);
+            for (const float pull : {0.0f, 0.0f, 1.0f}) h.state.trigger = pull, put(way.front());
+            for (size_t n = 1; n < way.size(); ++n)
+                for (int i = 1; i <= 10; ++i) put(way[n - 1] + (way[n] - way[n - 1]) * (static_cast<float>(i) / 10));
+            away();
+        };
+        const auto lid = [&] { return c.instances()[0].control->pads().back().center; };
+        away();
+        for (const auto& press : std::vector<std::function<void(Vec3)>>{poke, shoot}) {
+            press(lid());
+            CHECK(value("cover") == 1);
+            press(c.instances()[0].control->pads()[0].center);
+            CHECK(value("up") == 1);
+            press(lid());
+            CHECK((value("cover") == 0 && value("up") == 0));
+        }
+        const std::vector<Vec3> open{{0, 0.037f, 0.022f}, {0, 0.065f, 0.005f}, {0, 0.066f, -0.025f}, {0, 0.057f, -0.048f}};
+        turn(open);
         CHECK((value("cover") == 1 && value("up") == 0));
-        c->unpinch();
-        c->pinched({});
-        c->pinched({0, 0, -0.05f});
-        c->unpinch();
-        CHECK(value("up") == 1);
+        turn({open.rbegin(), open.rend()});
+        CHECK(value("cover") == 0);
+        turn({open[0], open[0] + (open[1] - open[0]) * 0.5f});  // not far enough: falls back
+        CHECK(value("cover") == 0);
+        turn({open[0]});  // only a pull of the trigger
+        CHECK(value("cover") == 1);
+        const Vec3 lever = c.instances()[0].control->pinch().center;
+        turn({lever, lever + Vec3{0, 0, -0.03f}});
+        CHECK((value("cover") == 1 && value("up") == 1));
+        turn({open[3]});
+        CHECK((value("cover") == 0 && value("up") == 0));
     }
 }
 

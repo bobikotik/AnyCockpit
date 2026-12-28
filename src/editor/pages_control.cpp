@@ -254,7 +254,7 @@ void Editor::settings_page() {
     const Behavior& b = behavior(type.behavior);
     for (const Setting& s : b.settings) {
         if (cockpit_.instances()[n].follows() && by_hand.count(s.key)) continue;
-        if (!s.needs_key.empty() && params.value(s.needs_key, "") != s.needs_value) continue;
+        if (!s.matters(params)) continue;
         if (s.choices.empty()) {
             const float value = params.value(s.key, s.low);
             const auto to = [set, s, value](float by) {
