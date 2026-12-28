@@ -111,7 +111,7 @@ Not tried in a headset yet. For light aircraft and airliners: profile `yoke` (wi
 Profile `car`, or "Add a control" → "Steering wheel". Take the rim anywhere with the grip, with one hand or two, and shift your hands as you like. Two hands turn it together. Let go with both and it returns smoothly to the centre.
 
 - **Pedals**: right trigger is gas, left trigger is brake, both smooth. They work while at least one hand is on the wheel, the gear shifter or the handbrake, also with the trigger of the free hand. So the ray does not press buttons then, only a finger does. If the other hand holds a joystick, for example, its trigger is a button of the joystick.
-- **Buttons** of the two hands are separate: `wheel.left.lower`, `wheel.right.lower` and so on. The rim carries the upper part of a Quest controller for each hand. It goes along the rim with the hand, so the buttons are always under the thumb.
+- **Buttons** of the two hands are separate: `wheel.left.lower`, `wheel.right.lower` and so on. The rim carries the upper part of your controller for each hand. It goes along the rim with the hand, so the buttons are always under the thumb.
 - **Model** in "Properties": the round one, or a racing one with a grip for each hand and paddles that show the gas and the brake. On that the hands do not slide, so its travel is 270° normally.
 - **Properties**: travel from lock to lock (180–1080°, normally 540°; set the same in the game), return to centre, thumbsticks.
 

@@ -100,6 +100,8 @@ std::string screen_name(const WindowName& source);  // for people
 // A node named "..._left" or "..._right" is shown only for that hand, unless both may hold the control. Returns the name without the ending.
 std::string without_side(const std::string& node);
 
+class HeldButtons;
+
 class IControl {
 public:
     virtual ~IControl() = default;
@@ -113,6 +115,7 @@ public:
     virtual void hold(const HandState&) {}  // every frame between grab and release
     virtual void release(int /*hand*/ = 0) {}
     virtual Pose hand_anchor(int /*hand*/ = 0) const { return {}; }  // the held hand is drawn rigidly attached to this
+    virtual const HeldButtons* held_buttons(int /*hand*/) const { return nullptr; }  // those of the controller, if it has them
     virtual bool seats_hand() const { return false; }  // the anchor also gives the rotation of the palm, to fit the model
 
     // For controls of a car. While a hand is on one of them the triggers of both hands are the pedals, whatever the other
@@ -170,11 +173,21 @@ public:
 // The thumb often just lies on its rest, so a short tap on it is the button: rest_tap. rest is on for as long as it is touched.
 // A button that was already down at the grab does not count until it has been released: that press was not for this control.
 //
-// A model may carry the head of a Quest 3 controller. "head": {"position": [x, y, z], "tilt_deg": n} is where the
-// controller itself would be, its handle hanging down at n = 90. Then the nodes trigger, lower, upper, ministick and
-// rest move and light up with the real buttons, and the hand is drawn exactly where it holds the controller.
+// A control may carry the head of the player's controller. "head": {"position": [x, y, z], "tilt_deg": n} is where the
+// controller itself would be, its handle hanging down at n = 90. The head is a model of its own, see head.h; its nodes trigger,
+// lower, upper, ministick and rest move and light up with the real buttons, and the hand is drawn exactly where it holds
+// the controller. A model that has such nodes itself keeps them instead; they move like those of the Quest 3.
 // "handle_deg" turns the whole handle about the palm, from the "yaw_deg" that the model was made with to this one.
 // What two hands hold has a head for each, "apart" metres to either side of the middle.
+// How the buttons of a controller move, in the space of all heads: metres, right hand, its handle along +Z, its palm at kPalm.
+// The left one is its mirror image. The numbers here are those of the Quest 3.
+struct HeadShape {
+    float face_deg = 35.4f, face_roll_deg = 0;  // the face with the buttons: from +Y towards -Z, then towards -X
+    Vec3 trigger_pivot{0, -0.0287f, 0.0406f}, stick_pivot{0.0052f, -0.0077f, 0.0450f};
+    float trigger_swing = 16;
+};
+constexpr const char* kHead = "head";  // HeldButtons::part() of "head_left" and "head_right" is where the space of the heads is
+
 class HeldButtons {
 public:
     explicit HeldButtons(const nlohmann::json& params);
@@ -187,6 +200,7 @@ public:
     void add_tunable(std::vector<Tunable>& all) const;  // the thumbstick, unless it is a hat
     Pose handle(int hand) const { return heads_ ? (*heads_)[hand] * inverse((*built_)[hand]) : Pose{}; }  // from where the model has it
     std::optional<Pose> part(const std::string& node) const;  // nullopt: not one of the head's buttons
+    Pose pressed(const std::string& node, const HeadShape& shape) const;  // how a node of the head has moved, in the space of the heads
     bool lit(const std::string& node) const;
     std::optional<Pose> palm(int hand) const;  // where it sits; nullopt without a head
     void publish(const std::string& id, Channels& channels) const;

@@ -19,7 +19,7 @@
 
 Каждый крупно — в [руководстве](docs/MANUAL.ru.md#все-элементы).
 
-Проверено на Quest 3 через Virtual Desktop и SteamVR. Есть привязки для Valve Index и Steam Frame, а для Pico, PS VR2 Sense, HP Reverb G2 и Vive Focus 3 SteamVR сам переводит привязки Quest, но ни один из этих контроллеров не проверялся. На Steam Frame нижняя кнопка крестовины — это X, остальные три — Y. [Руки без контроллеров](docs/MANUAL.ru.md#руки-без-контроллеров) — эксперимент.
+Проверено на Quest 3 через Virtual Desktop и SteamVR. Есть привязки для Valve Index и Steam Frame, а для Pico, PS VR2 Sense, HP Reverb G2 и Vive Focus 3 SteamVR сам переводит привязки Quest, но ни один из этих контроллеров не проверялся. На Steam Frame нижняя кнопка крестовины — это X, остальные три — Y. На рукоятях и рулях нарисованы кнопки того контроллера, о котором сообщает SteamVR: Quest, Pico 4, Index, Steam Frame или PS VR2 Sense; любой другой выглядит как Quest. Virtual Desktop выдаёт контроллеры Pico за Quest. [Руки без контроллеров](docs/MANUAL.ru.md#руки-без-контроллеров) — эксперимент.
 
 > **Создано с помощью ИИ.** Код, модели, профили и документация AnyCockpit написаны ИИ Claude (Anthropic) в Claude Code по задачам и под руководством автора, который проверял программу в шлеме и в играх.
 

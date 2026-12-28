@@ -34,6 +34,19 @@ Everything needed is in [templates/README.md](../templates/README.md): a guide, 
 
 Copy `assets\lang\ru.json` under the code of the language, `de.json` for example, fill in `name` and translate the right side of every line; `{}` is the place of a value, and their number must stay the same. `letters`, optional, are the keys for typing names: up to three rows of up to 12. After a restart the language is in the list. The headset draws the letters of the Windows fonts, up to about 800 different ones at a time; languages written from right to left or in joined letters, such as Arabic or Hindi, do not come out right. The texts in the code are English and go through `tr("…")` from `src\core\language.h`; a test finds the ones without a translation.
 
+### Adding a controller
+
+The upper part of the controller is the same on everything that is held, so there is one for each controller: a folder in `assets\heads`. Nothing has to be built again.
+
+- `model.glb`: the nodes `handle` (what does not move), `rest`, `trigger`, `lower`, `upper` and `ministick`, each with `_left` and `_right`. All stand in one space: the handle along +Z, the palm at (0, 0.003, 0.097). `tools\assets\make_models.py heads` makes the ones that are there from the table `HEADS`.
+- `head.json`, for the right hand; the left one is its mirror image:
+  - `controllers`: what SteamVR calls it (`Prop_ControllerType_String`; the log has it at the start). A controller that no folder names looks like the Quest 3;
+  - `face_deg`, `face_roll_deg`: how the face with the buttons lies;
+  - `trigger`, `ministick`: the points around which they turn;
+  - `palm`, optional: where the palm is on the controller, if the "handgrip" of SteamVR is not in the middle of the hand.
+
+A controller that SteamVR cannot translate from `oculus_touch` also needs bindings: `tools\assets\make_input_manifest.py`. `--controller NAME` with `--picture` shows a profile with it.
+
 ### Adding your own joystick
 
 1. Copy the folder `assets\controls\stick_basic` under a new name, `stick_f16` for example. For a throttle, `throttle_basic` or `throttle_flat`.
@@ -45,5 +58,5 @@ Copy `assets\lang\ru.json` under the code of the language, `de.json` for example
    - `pivot`: the point around which the handle swings; for a throttle `travel` is the vector of its travel;
    - `grip`: where a hand takes hold and from how far;
    - `place`, optional: where to put a new one, metres from the head.
-4. The buttons of the controller on the handle are optional. The block `head` says where in the model the controller itself is, and the nodes `trigger`, `lower`, `upper`, `ministick` and `rest` move and light up together with the real ones. The hand then sits exactly on the handle. Nodes ending in `_left` and `_right` are visible only for that hand. If you do not need the buttons, delete the block `head`.
+4. The buttons of the controller on the handle are optional. The block `head` says where in the model the controller itself is. AnyCockpit puts the upper part of the player's own controller there, whichever it is, and the hand sits exactly on the handle. So the model ends where the fingers do. To have buttons of your own shape, add the nodes `trigger`, `lower`, `upper`, `ministick` and `rest`: they move and light up together with the real ones, and nothing else is put there. Nodes ending in `_left` and `_right` are visible only for that hand. If you do not need the buttons, delete the block `head`.
 5. Restart AnyCockpit: the model appears in "Add a control". Nothing has to be built again.

@@ -92,7 +92,7 @@ public:
         if (node.ends_with("_left")) own = buttons_[0].part(node).value_or(Pose{});
         else if (node.ends_with("_right")) own = buttons_[1].part(node).value_or(Pose{});
         else if (node != "yoke") return {};
-        return moved() * own * inverse(frame_);
+        return moved() * own * from_model(node, frame_);
     }
     Pose hand_anchor(int hand) const override { return moved() * buttons_[hand].palm(hand).value_or(translation({hand ? rim_ : -rim_, 0, 0})); }
 

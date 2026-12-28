@@ -37,10 +37,15 @@ const char* side(int hand) { return hand ? "Right" : "Left"; }
 }  // namespace
 
 Flight::Flight(const EngineOptions& options, Cockpit& cockpit, Editor& editor, const Looks& looks, IVrBackend& vr, Renderer& renderer, OpenVrBackend* steamvr)
-    : options_(options), cockpit_(cockpit), editor_(editor), vr_(vr), renderer_(renderer), steamvr_(steamvr), screens_(renderer), view_(renderer, cockpit.types(), hand_models(), looks.gloves, looks.materials),
+    : options_(options), cockpit_(cockpit), editor_(editor), vr_(vr), renderer_(renderer), steamvr_(steamvr), screens_(renderer), view_(renderer, cockpit.types(), hand_models(), looks.gloves, looks.materials, looks.heads),
       pilot_(cockpit, editor, options.menu, options.menu_section), sound_(editor.profile().sound), stats_(kReportEvery), shown_file_(editor.file()) {
     view_.screens = &screens_;
     for (int i = 0; i < 2; ++i) vr.set_rest_hand(i, view_.rest_hand(i));
+    std::map<std::string, Pose> palms;
+    for (const Head& h : looks.heads)
+        for (const std::string& c : h.controllers)
+            if (h.palm) palms[c] = *h.palm;
+    vr.set_palms(std::move(palms));
     if (steamvr && !options_.mirror.empty())
         for (int eye = 0; eye < 2; ++eye) mirrors_[eye] = open_mirror(renderer.device(), eye);
 }

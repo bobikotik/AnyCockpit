@@ -26,6 +26,7 @@ constexpr const char* kHelp =
     "  --script FOLDER               run the scripted sequence for 'hotas' or 'car' and save pictures\n"
     "  --mirror FILE                 save what SteamVR shows (FILE-left.bmp, FILE-right.bmp); a running AnyCockpit is closed\n"
     "  --style hologram|metal        instead of the style of the profile\n"
+    "  --controller NAME             draw the buttons of this controller: a folder of assets/heads\n"
     "  --material NAME               instead of the material of the profile, seen with --style metal\n"
     "  --gloves NAME                 instead of the gloves of the profile\n"
     "  --watch off|left|right        instead of the watch of the profile\n"
@@ -95,7 +96,7 @@ int main(int argc, char** argv) {
         else if (std::strcmp(argv[i], "--desktop") == 0) desktop = true;
         else if (std::strcmp(argv[i], "--joysticks") == 0) joysticks = true;
         else if (!value("--script", script) && !value("--language", language) && !value("--picture", picture) && !value("--check", check_name) && !value("--describe", describe_file) &&
-                 !value("--profile", options.profile) && !value("--mirror", options.mirror) && !value("--style", options.style) && !value("--gloves", options.gloves) && !value("--material", options.material) && !value("--watch", options.watch)) {
+                 !value("--profile", options.profile) && !value("--mirror", options.mirror) && !value("--style", options.style) && !value("--gloves", options.gloves) && !value("--material", options.material) && !value("--controller", options.controller) && !value("--watch", options.watch)) {
             std::fprintf(stderr, "Unknown argument: %s\n%s", argv[i], kHelp);
             return 1;
         }
@@ -124,7 +125,7 @@ int main(int argc, char** argv) {
             SetConsoleCtrlHandler(on_console, TRUE);
             if (!renderer.init(-1, 1024)) return 1;
             const auto vr = make_desktop_backend(renderer, utf8_path(picture.empty() ? script : picture),
-                                                 !picture.empty() ? Sequence::Still : options.profile.rfind("car", 0) == 0 ? Sequence::Car : Sequence::Flight);
+                                                 !picture.empty() ? Sequence::Still : options.profile.rfind("car", 0) == 0 ? Sequence::Car : Sequence::Flight, options.controller);
             code = engine.run(*vr, renderer, nullptr);
         } else {
             if (!single.take_over()) return std::fprintf(stderr, "Another AnyCockpit is running and does not quit\n"), 1;

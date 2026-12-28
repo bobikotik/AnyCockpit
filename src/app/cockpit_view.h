@@ -6,9 +6,11 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
+#include "controls/head.h"
 #include "core/order.h"
 #include "interact/cockpit.h"
 #include "platform/screens.h"
@@ -25,7 +27,7 @@ public:
     std::vector<Pose> rest_hand(int which) const { return hands_[which].bare.points.empty() ? std::vector<Pose>{} : hands_[which].bare.rest_bones(); }
     // Models that cannot be loaded are only logged.
     CockpitView(Renderer& renderer, const std::map<std::string, ControlType>& types, const std::filesystem::path& hands_folder, const std::vector<Glove>& gloves,
-                const std::vector<Material>& materials);
+                const std::vector<Material>& materials, const std::vector<Head>& heads);
 
     float backlight = 0;  // Profile::backlight
     std::optional<float> glove_opacity, glove_opacity_held;  // see Profile
@@ -58,10 +60,14 @@ private:
     ScenePanel hand_picture(const Cockpit& cockpit, int which, const HandInput& hand);
     void add_model(std::vector<Item>& items, const Cockpit& cockpit, int instance);
     template <typename Place> void add_pieces(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place);
+    template <typename Place> void add_head(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place);
+    void add_piece(std::vector<Item>& items, const IControl& control, const Covering& made, const Piece& piece, const Coat& coat, float glow, const Pose& at) const;
+    void see_controllers(const IVrBackend& vr);
+    bool has_head(const std::string& type, const IControl& control) const { return !heads_.empty() && !own_heads_.count(type) && control.held_buttons(0) && control.held_buttons(0)->palm(0); }
     int cap_of(const std::string& type) const;  // the shape for its blocks: the model may bring its own
     static void add_block(std::vector<Item>& items, const Pose& world, const Block& b, int cap, float glow, const Covering& made, bool painted);
     void add_miniature(std::vector<Item>& items, const Pose& menu, const Miniature& m, float glow);
-    void measure_sample(const ControlType& type, const std::vector<ModelPiece>& model);
+    void measure_sample(const ControlType& type, const std::vector<ModelPiece>& model, const std::vector<ModelPiece>& head);
     void add_decoration(std::vector<Item>& items, const Cockpit& cockpit, int instance);  // or Cockpit::kMenu
     void light_up(const Cockpit& cockpit, const IVrBackend& vr, float blend);
     static void stack(std::vector<ScenePanel>& panels, const std::vector<std::optional<Seen::Flat>>& flat, const Pose& head);
@@ -88,7 +94,11 @@ private:
 
     Renderer& renderer_;
     TextRenderer text_;
-    std::map<std::string, std::vector<Piece>> models_;  // by control type
+    std::map<std::string, std::vector<Piece>> models_;  // by control type, and those of the heads by head_model()
+    std::vector<Head> heads_;
+    size_t head_of_[2] = {};         // which of them each hand has
+    std::string controller_[2];      // as SteamVR calls it
+    std::set<std::string> own_heads_;  // types whose models have the buttons of the controller themselves
     struct Sample {  // one of each type at rest, for the miniatures
         std::unique_ptr<IControl> control;
         Vec3 low, high;  // what it takes, seen as a miniature is

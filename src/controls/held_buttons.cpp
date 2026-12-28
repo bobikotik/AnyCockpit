@@ -15,12 +15,9 @@ bool is_hat(const nlohmann::json& params) {
     return mode == "hat";
 }
 
-// The Quest 3 controller in its own space (metres, handle along +Z), measured on the model that comes with SteamVR.
-// The left one is its mirror image. tools/assets/make_models.py builds the head from the same numbers.
-constexpr float kFaceSlope = 35.4f;  // the face with the buttons, from +Y towards -Z
-const Vec3 kPalm{0, 0.003f, 0.097f}, kTriggerPivot{0, -0.0287f, 0.0406f};
-const Vec3 kStickPivot{0.0052f, -0.0077f, 0.0450f};  // right hand
-constexpr float kPalmTilt = 5.0f, kTriggerSwing = 16, kStickSwing = 20, kTravel = 0.0015f;
+// Where the palm is in the space of the heads, see HeadShape; tools/assets/make_models.py has the same.
+const Vec3 kPalm{0, 0.003f, 0.097f};
+constexpr float kPalmTilt = 5.0f, kStickSwing = 20, kTravel = 0.0015f;
 
 // "roll_deg" turns the hand about the forearm until it lies on top, "yaw_deg" the elbow outwards; "apart" puts each hand on its own
 // side of the middle, for what is held by both. So it is another head for each hand.
@@ -54,24 +51,26 @@ std::optional<Pose> HeldButtons::palm(int hand) const {
     return (*heads_)[hand] * translation(kPalm) * rotation({1, 0, 0}, kPalmTilt);
 }
 
+Pose HeldButtons::pressed(const std::string& node, const HeadShape& shape) const {
+    const std::string name = without_side(node);
+    const float side = node.ends_with("_left") ? -1.0f : 1.0f;
+    const Pose face = rotation({1, 0, 0}, -shape.face_deg) * rotation({0, 0, 1}, side * shape.face_roll_deg);
+    const auto sunk = [&](bool on) { return translation(face.rotate({0, on ? -kTravel : 0.0f, 0})); };
+    if (name == "trigger") return about(shape.trigger_pivot, rotation({1, 0, 0}, -shape.trigger_swing * pull_));
+    if (name == "lower") return sunk(lower_.on);
+    if (name == "upper") return sunk(upper_.on);
+    if (name != "ministick") return {};
+    const Vec3 pivot{side * shape.stick_pivot.x, shape.stick_pivot.y, shape.stick_pivot.z};
+    return sunk(click_.on) * about(pivot, face * rotation({1, 0, 0}, -kStickSwing * lean_y_) * rotation({0, 0, 1}, -kStickSwing * lean_x_) * inverse(face));
+}
+
 std::optional<Pose> HeldButtons::part(const std::string& node) const {
     if (!heads_) return std::nullopt;
     const size_t hand = node.ends_with("_left") ? 0 : 1;
-    const Pose &head = (*heads_)[hand], &built = (*built_)[hand];
     const std::string name = without_side(node);
-    const Pose face = rotation({1, 0, 0}, -kFaceSlope);
-    const auto pressed = [&](bool on) { return translation(face.rotate({0, on ? -kTravel : 0.0f, 0})); };
-    Pose moved;
-    if (name == "trigger") moved = about(kTriggerPivot, rotation({1, 0, 0}, -kTriggerSwing * pull_));
-    else if (name == "lower") moved = pressed(lower_.on);
-    else if (name == "upper") moved = pressed(upper_.on);
-    else if (name == "ministick") {
-        Vec3 pivot = kStickPivot;
-        if (node.ends_with("_left")) pivot.x = -pivot.x;
-        moved = pressed(click_.on) * about(pivot, face * rotation({1, 0, 0}, -kStickSwing * lean_y_) *
-                                                      rotation({0, 0, 1}, -kStickSwing * lean_x_) * inverse(face));
-    } else if (name != "rest") return std::nullopt;
-    return head * moved * inverse(built);
+    if (name == kHead) return (*heads_)[hand];
+    if (name != "trigger" && name != "lower" && name != "upper" && name != "ministick" && name != "rest") return std::nullopt;
+    return (*heads_)[hand] * pressed(node, {}) * inverse((*built_)[hand]);
 }
 
 bool HeldButtons::lit(const std::string& node) const {

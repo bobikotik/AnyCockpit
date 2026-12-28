@@ -73,6 +73,7 @@ public:
     }
     Pose hand_anchor(int hand) const override { return moved() * buttons_.palm(hand).value_or(translation(grip_.center)); }
     bool seats_hand() const override { return buttons_.palm(0).has_value(); }
+    const HeldButtons* held_buttons(int) const override { return &buttons_; }
     bool lit(const std::string& node) const override { return buttons_.lit(node); }
     std::vector<Tunable> tunables() const override {
         std::vector<Tunable> all = axes();
@@ -100,6 +101,7 @@ class HeldByTwo : public IControl {
 public:
     bool two_handed() const override { return true; }
     bool seats_hand() const override { return buttons_[0].palm(0).has_value(); }
+    const HeldButtons* held_buttons(int hand) const override { return &buttons_[hand]; }
     bool lit(const std::string& node) const override { return buttons_[node.ends_with("_left") ? 0 : 1].lit(node); }
     std::vector<Tunable> tunables() const override {
         std::vector<Tunable> all = axes();
@@ -136,6 +138,9 @@ protected:
             if (!triggers) channels.erase(side + ".trigger");
         }
     }
+
+    // From the space of the model to that of the wheel or the bar; the head of the controller is in that already.
+    static Pose from_model(const std::string& node, const Pose& frame) { return without_side(node) == kHead ? Pose{} : inverse(frame); }
 
     std::array<HeldButtons, 2> buttons_;
 

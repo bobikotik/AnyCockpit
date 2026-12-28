@@ -2,6 +2,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,7 @@ struct HandInput {
     Pose aim;              // where the index finger points: -Z, from its tip
     Vec3 fingertip;        // of the index finger
     unsigned index = ~0u;  // tracked device
+    std::string controller;  // which one, as SteamVR calls it; "": not known
     float grip = 0, trigger = 0;
     float stick_x = 0, stick_y = 0;
     bool stick_click = false, lower = false, upper = false;  // lower/upper: A/B or X/Y
@@ -54,10 +56,12 @@ public:
     virtual void capture_input(int which, bool capture) = 0;  // hide this controller's input from the game
     virtual void present(Renderer& renderer, const std::vector<ScenePanel>& panels) = 0;
     virtual float display_hz() const = 0;
+    void set_palms(std::map<std::string, Pose> palms) { palms_ = std::move(palms); }  // on these controllers (HandInput::controller) the palm is here, right hand
     void set_rest_hand(int which, std::vector<Pose> bones) { rest_[which] = std::move(bones); }  // of the model; for open_hand()
 
 protected:
     std::vector<Pose> rest_[2];
+    std::map<std::string, Pose> palms_;
 };
 
 }  // namespace anycockpit

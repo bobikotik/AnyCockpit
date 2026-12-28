@@ -123,7 +123,7 @@ public:
         else if (node.ends_with("_left")) own = buttons_[0].part(node).value_or(Pose{});
         else if (node.ends_with("_right")) own = sleeve() * buttons_[1].part(node).value_or(Pose{});  // under the thumb, whatever the wrist does
         else if (node != "bar") return {};
-        return bar() * own * inverse(frame_);
+        return bar() * own * from_model(node, frame_);
     }
     Pose hand_anchor(int hand) const override {
         if (const auto palm = buttons_[hand].palm(hand)) return bar() * (hand == 1 ? sleeve() : Pose{}) * *palm;

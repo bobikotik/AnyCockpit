@@ -11,7 +11,7 @@ add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 # No VR and no Windows dependencies: everything here is unit-tested.
 add_library(anycockpit_core STATIC
     src/core/feel.cpp src/core/hand.cpp src/core/device.cpp src/core/channels.cpp src/core/keys.cpp src/core/steps.cpp src/core/config.cpp src/core/grid.cpp src/core/board.cpp src/core/order.cpp src/core/stack.cpp src/core/language.cpp src/core/gloves.cpp src/core/materials.cpp
-    src/controls/factory.cpp src/controls/held_buttons.cpp src/controls/stick.cpp src/controls/lever.cpp src/controls/mode_lever.cpp src/controls/wheel.cpp src/controls/handlebar.cpp src/controls/yoke.cpp src/controls/shifter.cpp src/controls/handbrake.cpp src/controls/pull.cpp src/controls/mfd.cpp
+    src/controls/factory.cpp src/controls/held_buttons.cpp src/controls/head.cpp src/controls/stick.cpp src/controls/lever.cpp src/controls/mode_lever.cpp src/controls/wheel.cpp src/controls/handlebar.cpp src/controls/yoke.cpp src/controls/shifter.cpp src/controls/handbrake.cpp src/controls/pull.cpp src/controls/mfd.cpp
     src/controls/button.cpp src/controls/switch.cpp src/controls/rotary.cpp src/controls/slider.cpp src/controls/size.cpp src/controls/keyboard.cpp src/controls/grid.cpp src/controls/window.cpp
     src/interact/cockpit.cpp src/interact/arranging.cpp src/session/pilot.cpp
     src/editor/assign.cpp src/editor/check.cpp src/editor/menu.cpp src/editor/memory.cpp src/editor/library.cpp

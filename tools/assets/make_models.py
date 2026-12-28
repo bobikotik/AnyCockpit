@@ -102,7 +102,7 @@ def knob(center, radius, height, tilt=0, power=2.0):
     return rotate_x(mesh, tilt, np.array(center))
 
 
-def write(type_name, nodes, normals=None):
+def write(type_name, nodes, normals=None, folder=OUT):
     """nodes: {node name: [(mesh, colour)]}. normals(node, points, theirs): other ones, for a surface that goes on in the next node."""
     blob, views, accessors, materials, meshes = b"", [], [], [], []
 
@@ -133,7 +133,7 @@ def write(type_name, nodes, normals=None):
            "buffers": [{"byteLength": len(blob)}]}
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
-    folder = OUT / type_name
+    folder = folder / type_name
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "model.glb").write_bytes(
         struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(blob)) + struct.pack("<I4s", len(text), b"JSON") + text +
@@ -141,15 +141,26 @@ def write(type_name, nodes, normals=None):
     print(type_name, len(blob) // 1024, "KB")
 
 
-# The Quest 3 controller in its own space, right hand: handle along +Z. The same numbers are in held_buttons.cpp.
-SLOPE = math.radians(35.4)  # of the face with the buttons
-FACE = np.array([[1, 0, 0], [0, math.cos(SLOPE), math.sin(SLOPE)], [0, -math.sin(SLOPE), math.cos(SLOPE)]])
+# The heads: the upper part of every controller, for the right hand; the left one is its mirror image. All are in one space, that of the
+# Quest 3 controller: handle along +Z, the palm where held_buttons.cpp has it. assets/heads/<id>/head.json has what moves; here is the look.
+# The places are in the coordinates of the face (x, height over it, down it), measured on the models that come with SteamVR relative to the
+# palm; those of PS VR2 Sense are estimated from its icon in SteamVR, no model of it is there.
+HEAD_OUT = OUT.parent / "heads"
 
 
-def on_face(mesh):
+def face_of(degrees, roll=0, sx=1):
+    a, c = math.radians(degrees), math.radians(roll * sx)
+    slope = np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]])
+    return slope @ np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
+
+
+FACE = face_of(35.4)  # of the Quest 3
+
+
+def on_face(mesh, face=FACE):
     """From face coordinates (x, height over the face, down the face) to the controller's."""
     p, tri = mesh
-    return p @ FACE.T, tri
+    return p @ face.T, tri
 
 
 def stroke(x1, z1, x2, z2, y, width=.0005):
@@ -160,39 +171,89 @@ def stroke(x1, z1, x2, z2, y, width=.0005):
     return p @ m.T + ((x1 + x2) / 2, 0, (z1 + z2) / 2), tri
 
 
+ROUND = [(math.cos(a), math.sin(a)) for a in np.arange(13) * math.pi / 6]
 LETTERS = {"A": [(-1, 1, 0, -1), (0, -1, 1, 1), (-.5, .3, .5, .3)],
            "B": [(-.7, -1, -.7, 1), (-.7, -1, .5, -1), (.5, -1, .7, -.5), (.7, -.5, .4, 0), (-.7, 0, .4, 0), (.4, 0, .8, .5),
                  (.8, .5, .5, 1), (.5, 1, -.7, 1)],
            "X": [(-.8, -1, .8, 1), (.8, -1, -.8, 1)],
-           "Y": [(-.8, -1, 0, 0), (.8, -1, 0, 0), (0, 0, 0, 1)]}
+           "Y": [(-.8, -1, 0, 0), (.8, -1, 0, 0), (0, 0, 0, 1)],
+           "cross": [(-.9, -.9, .9, .9), (.9, -.9, -.9, .9)], "circle": [(*p, *q) for p, q in zip(ROUND, ROUND[1:])],
+           "square": [(-.85, -.85, .85, -.85), (.85, -.85, .85, .85), (.85, .85, -.85, .85), (-.85, .85, -.85, -.85)],
+           "triangle": [(0, -1.05, 1, .7), (1, .7, -1, .7), (-1, .7, 0, -1.05)]}
+
+# face: height of the surface. shell: middle and half size of the face, and how much its corners are cut (0: an oval). stick: where it is and
+# how large. lower, upper: letters of the left and the right hand, then the place, then the radius. trigger: how far it is from that of the Quest 3.
+HEADS = {
+    "quest": {"face": -.0285, "shell": (-.0075, .040, .0335, .0335, .5), "stick": (.0052, .032, 1), "trigger": (0, 0, 0),
+              "lower": ("X", "A", -.0062, .0491, .0052), "upper": ("Y", "B", -.0164, .0359, .0052)},
+    "pico": {"face": -.0110, "shell": (.0045, .044, .0350, .0350, 0), "stick": (.0143, .0392, .9), "trigger": (.0220, -.0030, -.0060),
+             "lower": ("X", "A", .0054, .0582, .0055), "upper": ("Y", "B", -.0032, .0459, .0055)},
+    "index": {"face": -.0200, "shell": (-.0010, .033, .0320, .0330, .7), "stick": (.0152, .0260, 1.05), "trigger": (.0090, -.0010, -.0060),
+              "lower": ("A", "A", -.0180, .0419, .0047), "upper": ("B", "B", -.0196, .0291, .0047), "pad": (-.0022, .0335, .0080, .0140)},
+    "frame": {"face": -.0135, "shell": (-.0165, .039, .0365, .0365, .35), "stick": (-.0288, .0475, 1.2), "trigger": (.0027, -.0010, -.0080),
+              "lower": ("", "A", -.0007, .0465, .0047), "upper": ("", "B", .0072, .0368, .0047), "more": (("X", -.0104, .0386), ("Y", -.0025, .0289)), "dpad": (-.0016, .0377, .0125)},
+    "psvr2": {"face": -.0285, "shell": (-.0045, .040, .0330, .0340, 0), "stick": (.0060, .033, 1), "trigger": (.0040, 0, 0),
+              "lower": ("square", "cross", -.0070, .0480, .0050), "upper": ("triangle", "circle", -.0125, .0368, .0050)}}
 
 
-def cap(letter, x, z):
-    size = .0024
-    mesh = [(on_face(knob((x, -.0290, z), .0052, .0030)), METAL)]
-    return mesh + [(on_face(stroke(x + a * size, z + b * size, x + c * size, z + d * size, -.0260)), LIGHT) for a, b, c, d in LETTERS[letter]]
+def read_head(name):
+    return json.loads((HEAD_OUT / name / "head.json").read_text(encoding="utf-8"))
 
 
-def head(sx):
+def head(sx, name="quest"):
     """The upper part of the controller for one hand, sx = 1 right, -1 left."""
-    c = -.0075 * sx
-    shell = [(on_face(loft([(-.0550, .017, .017, c * .6, .050), (-.0440, .029, .030, c, .043), (-.0350, .0335, .0335, c, .040),
-                            (-.0300, .0320, .0320, c, .040), (-.0285, .0295, .0295, c, .040)], cut=.5)), BODY),
-             (on_face(loft([(-.0290, .0100, .0100, .0052 * sx, .032), (-.0278, .0095, .0095, .0052 * sx, .032)])), RUBBER)]
-    grip = [(-.0195, .0085, .0040, 0, .0878), (-.0150, .0105, .0055, 0, .0878)]
-    p, tri = loft(grip, axis="x", cut=.6)
-    shell.append(((p * (sx, 1, 1), tri), METAL))
+    look, about = HEADS[name], read_head(name)
+    face, top = face_of(about["face_deg"], about.get("face_roll_deg", 0), sx), look["face"]
+    put = lambda mesh: on_face(mesh, face)
+
+    def cap(letter, x, z, radius, colour=METAL, ink=LIGHT):
+        size, high = radius * .46, top + .0025
+        return [(put(knob((x * sx, top - .0005, z), radius, .0030)), colour)] + [
+            (put(stroke(x * sx + a * size, z + b * size, x * sx + c * size, z + d * size, high)), ink) for a, b, c, d in LETTERS[letter]]
+
+    cx, cz, a, b, cut = look["shell"]
+    c = cx * sx
+    ring = lambda y, by, dz=0, shift=1: (y, a - by, b - by, c * shift, cz + dz)  # of the shell, narrower by so much
+    form = {"cut": cut} if cut else {"power": 2.3}
+    x, z, size = look["stick"][0] * sx, look["stick"][1], look["stick"][2]
+    under, slim = -.0550, max(0, top + .0285) * .9  # all are as deep, so that the necks that hold them meet them; a high one is slimmer below, or it would hide its trigger
+    shell = [(put(loft([(under, .017, .017, c * .6, cz + .010), (top - .0155, a - .0045 - slim, b - .0035 - slim, c, cz + .003 + slim * .6), ring(top - .0065, 0), ring(top - .0015, .0015), ring(top, .0040)], **form)), BODY),
+             (put(loft([(top - .0005, .0100 * size, .0100 * size, x, z), (top + .0007, .0095 * size, .0095 * size, x, z)])), RUBBER)]
+    side = loft([(-.0195, .0085, .0040, 0, .0878), (-.0150, .0105, .0055, 0, .0878)], axis="x", cut=.6)
+    shell.append(((side[0] * (sx, 1, 1), side[1]), METAL))
+    if "pad" in look:  # to be stroked with the thumb; it has no meaning here
+        px, pz, pa, pb = look["pad"]
+        shell += [(put(loft([(top - .0005, pa + k, pb + k, px * sx, pz), (top + h, pa + k, pb + k, px * sx, pz)], power=3)), ink) for k, h, ink in ((.0008, .0014, LIGHT), (0, .0018, RUBBER))]
     # A thin light around the face; it brightens while the thumb is on its rest.
-    outer, inner = [on_face(loft([(y, r, r, c, .040), (y + .0008, r, r, c, .040)], cut=.5)) for y, r in ((-.0286, .0290), (-.0284, .0278))]
+    outer, inner = [put(loft([ring(y, by), ring(y + .0008, by)], **form)) for y, by in ((top - .0001, .0045), (top + .0001, .0057))]
+    move = np.array(look["trigger"]) * (sx, 1, 1)
     trigger = loft([(-.0410, .0095, .0040, -.0127 * sx, .0580), (-.0360, .0125, .0085, -.0127 * sx, .0545),
                     (-.0280, .0140, .0130, -.0127 * sx, .0490), (-.0160, .0140, .0140, -.0127 * sx, .0470)], cut=.6)
-    x, z = .0052 * sx, .032
-    ministick = [(on_face(loft([(-.0290, .0035, .0035, x, z), (-.0215, .0035, .0035, x, z)])), METAL),
-                 (on_face(loft([(-.0225, .0075, .0075, x, z), (-.0205, .0088, .0088, x, z), (-.0185, .0080, .0080, x, z)])), METAL),
-                 (on_face(loft([(-.0186, .0066, .0066, x, z), (-.0181, .0066, .0066, x, z)])), LIGHT),
-                 (on_face(loft([(-.0186, .0052, .0052, x, z), (-.0179, .0052, .0052, x, z)])), METAL)]
-    return {"handle": shell, "rest": [(outer, LIGHT), (inner, BODY)], "trigger": [(trigger, RED)], "ministick": ministick,
-            "lower": cap("A" if sx > 0 else "X", -.0062 * sx, .0491), "upper": cap("B" if sx > 0 else "Y", -.0164 * sx, .0359)}
+    disc = lambda *rings: put(loft([(top + h, r * size, r * size, x, z) for h, r in rings]))
+    ministick = [(disc((-.0005, .0035), (.0070, .0035)), METAL), (disc((.0060, .0075), (.0080, .0088), (.0100, .0080)), METAL),
+                 (disc((.0099, .0066), (.0104, .0066)), LIGHT), (disc((.0099, .0052), (.0106, .0052)), METAL)]
+    parts = {"handle": shell, "rest": [(outer, LIGHT), (inner, BODY)], "trigger": [((trigger[0] + move, trigger[1]), RED)], "ministick": ministick}
+    if "dpad" in look and sx < 0:  # its lower arm is the lower button, the rest of it the upper one
+        px, pz, long = look["dpad"]
+        arm, wide = (long - .0040) / 2, .0038
+        parts["lower"], parts["upper"] = [], []
+        for part, dx, dz in (("lower", 0, 1), ("upper", 0, -1), ("upper", 1, 0), ("upper", -1, 0)):
+            at = (px * sx + dx * (.0040 + arm), pz + dz * (.0040 + arm))
+            parts[part] += [(put(slab(top - .0005, top + .0025, *((arm, wide) if dx else (wide, arm)), *at, cut=.4)), METAL),
+                            (put(slab(top + .0024, top + .0029, *((.0018, .0006) if dx else (.0006, .0018)), *at)), LIGHT)]
+        parts["upper"].append((put(slab(top - .0005, top + .0022, .0040, .0040, px * sx, pz)), METAL))
+    else:
+        for part in ("lower", "upper"):
+            left, right, *at = look[part]
+            parts[part] = cap(right if sx > 0 else left, *at)
+        for letter, *at in look.get("more", ()):  # buttons that have no meaning here
+            shell += cap(letter, *at, look["lower"][4], BODY, METAL)
+    return parts
+
+
+def heads():
+    for name in HEADS:
+        write(name, {f"{part}_{side}": meshes for side, sx in (("right", 1), ("left", -1)) for part, meshes in head(sx, name).items()}, folder=HEAD_OUT)
 
 
 def grip():
@@ -216,34 +277,35 @@ def seated(parts, at, sx=0):
     return out
 
 
-def two_heads(at):
-    return {f"{name}_{side}": seated(parts, at, sx) for side, sx in (("right", 1), ("left", -1)) for name, parts in head(sx).items()}
+def all_heads(at):
+    """Every head where it stands on a control. They are not written with it; it must have room for them."""
+    return {f"{name}_{part}_{side}": seated(parts, at, sx) for name in HEADS for side, sx in (("right", 1), ("left", -1)) for part, parts in head(sx, name).items()}
 
 
 def set_up(nodes, control, lean):
-    """Whole nodes from the space of a wheel or a bar to that of the control, and whether they stay inside its bounds."""
+    """Whole nodes from the space of a wheel or a bar to that of the control, and whether they and the heads stay inside its bounds."""
+    own, nodes = nodes, {**nodes, **all_heads(control["head"])}
     nodes = {name: [((lambda m: (m[0] + control["center"], m[1]))(rotate_x(mesh, lean, np.zeros(3))), colour) for mesh, colour in parts] for name, parts in nodes.items()}
     reach = max(np.linalg.norm(m[0] - control["bounds"]["center"], axis=1).max() for parts in nodes.values() for m, _ in parts)
     print(f"  reaches {reach:.3f} of {control['bounds']['radius']} m")
     assert reach < control["bounds"]["radius"]
-    return nodes
+    return {name: nodes[name] for name in own}
 
 
 def with_head(type_name, base, handle, more=None):
-    """Puts the grip and both heads where control.json says and writes the model. more: other nodes, which stay inside the base."""
+    """Puts the grip where control.json says, leaves room for the head and writes the model. more: other nodes, which stay inside the base."""
     control = read_control(type_name)
     at = control["head"]
 
     rolled = "roll_deg" in at  # then the whole handle is another one for each hand: `handle` is that for the right
     nodes = {"base": base} if rolled else {"base": base, "handle": handle + seated(grip(), at)}
-    nodes.update(two_heads(at))
     nodes.update(more or {})
     if rolled:
         for side, sx in (("right", 1), ("left", -1)):
-            nodes[f"handle_{side}"] += (handle if sx > 0 else mirrored(handle)) + seated(grip(), at, sx)
+            nodes[f"handle_{side}"] = (handle if sx > 0 else mirrored(handle)) + seated(grip(), at, sx)
     write(type_name, nodes)
     # The model must stay inside its bounds in every position.
-    center, moving = np.array(control["bounds"]["center"]), np.concatenate([m[0] for n, parts in nodes.items() if not n.startswith("base") for m, _ in parts])
+    center, moving = np.array(control["bounds"]["center"]), np.concatenate([m[0] for n, parts in {**nodes, **all_heads(at)}.items() if not n.startswith("base") for m, _ in parts])
     if "travel" in control:
         places = [moving, moving + control["travel"]]
     elif "swing_deg" in control:
@@ -507,13 +569,10 @@ def wheel():
     parts += [(loft([(hub - .012, .046, .046, 0, 0), (hub + .008, .046, .046, 0, 0), (hub + .014, .036, .036, 0, 0)], axis="z", cut=.5), BODY),
               (loft([(hub + .0142, .024, .024, 0, 0), (hub + .0150, .024, .024, 0, 0)], axis="z", cut=.5), LIGHT),
               (loft([(hub + .0142, .021, .021, 0, 0), (hub + .0156, .021, .021, 0, 0)], axis="z", cut=.5), BODY)]
-    heads = two_heads(control["head"])
     # The rim ends in a sleeve on either side of the head, and a neck goes round behind it from one to the other.
     under = spots(control, 1, [on_face(((-.006, -.048, .048), None))[0], on_face(((-.006, -.0455, .022), None))[0], (-.009, -.0275, .009)])
     neck = [(sleeve(4, 8.6, .0158, .0172), BODY), (sleeve(33.5, 39.5, .0158, .0172), BODY), (sleeve(37.6, 38.6, .0164, .0178), LIGHT),
             (pipe(curve([*under, on_rim(35.5), on_rim(39)]), .0115), BODY)]
-    heads["handle_right"] = heads["handle_right"] + neck
-    heads["handle_left"] = heads["handle_left"] + mirrored(neck)
 
     def round_rim(name, points, theirs):
         if not name.startswith("rim_"):
@@ -526,7 +585,7 @@ def wheel():
         n = rotate_x((n / np.linalg.norm(n, axis=1)[:, None], None), -control["rake_deg"], np.zeros(3))[0]
         return np.where(on_it[:, None], n, theirs)
 
-    write("wheel_basic", set_up({"base": column(), "wheel": parts, **pieces, **heads}, control, -control["rake_deg"]), round_rim)
+    write("wheel_basic", set_up({"base": column(), "wheel": parts, **pieces, "neck_right": neck, "neck_left": mirrored(neck)}, control, -control["rake_deg"]), round_rim)
 
 
 def column():
@@ -554,7 +613,7 @@ def wheel_formula():
     parts += [(loft([(-.046, .036, .036, 0, 0), (-.035, .036, .036, 0, 0)], axis="z", cut=.5), METAL)]  # the quick release
     paddle = [(loft([(px, .012, .0016, -py, pz), (px + .025, .016, .0016, -py, pz), (px + .056, .018, .0016, -py - .003, pz + .002)], axis="x", cut=.5), METAL),
               (loft([(px + .048, .013, .0004, -py - .003, pz + .0036), (px + .051, .013, .0004, -py - .003, pz + .0036)], axis="x"), LIGHT)]
-    nodes = {"base": column(), "wheel": parts, "paddle_right": paddle, "paddle_left": mirrored(paddle), **two_heads(control["head"])}
+    nodes = {"base": column(), "wheel": parts, "paddle_right": paddle, "paddle_left": mirrored(paddle)}
     write("wheel_formula", set_up(nodes, control, -control["rake_deg"]))
 
 
@@ -597,8 +656,7 @@ def handlebar_ends(control):
 
 
 def write_handlebar(type_name, control, base, bar, held, lever):
-    heads = two_heads(control["head"])
-    nodes = {"base": base, "bar": bar + mirrored(held), "throttle": held, "brake_lever": lever, "clutch_lever": mirrored(lever), **heads}
+    nodes = {"base": base, "bar": bar + mirrored(held), "throttle": held, "brake_lever": lever, "clutch_lever": mirrored(lever)}
     write(type_name, set_up(nodes, control, control["rake_deg"]))
 
 
@@ -650,7 +708,7 @@ def yoke():
             (loft([(-.1552, .031, .031, 0, 0), (-.1525, .029, .029, 0, 0)], axis="z"), LIGHT), (loft([(-.1550, .027, .027, 0, 0), (-.1505, .023, .023, 0, 0)], axis="z"), RUBBER),
             (loft([(-.166, .060, .075, 0, -.245), (-.156, .054, .069, 0, -.245), (-.150, .034, .052, 0, -.245), (-.050, .034, .052, 0, -.245)], cut=.35), METAL)]
     parts = hub + horn + stay + mirrored(horn + stay) + seated(grip(), control["head"], 1) + seated(grip(), control["head"], -1)
-    write("yoke_basic", set_up({"base": base, "yoke": parts, **two_heads(control["head"])}, control, 0))
+    write("yoke_basic", set_up({"base": base, "yoke": parts}, control, 0))
 
 
 def shifter():
@@ -762,7 +820,7 @@ def grid():
         write(name, {"block": [(slab(-1, 1, 1, 1, cut=.12), BODY)]})
 
 
-MAKERS = [stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, gear_lever, pull_handle, knob_round, selector, slider, keyboard, grid]
+MAKERS = [heads, stick, stick_center, throttle, throttle_flat, throttle_twin, collective, wheel, wheel_formula, handlebar, handlebar_sport, yoke, shifter, handbrake, button, toggle, gear_lever, pull_handle, knob_round, selector, slider, keyboard, grid]
 for make in MAKERS:  # or only those named on the command line
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
         make()

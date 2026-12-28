@@ -238,6 +238,7 @@ public:
     }
     Pose hand_anchor(int hand) const override { return translation({side(), 0, 0}) * lead().hand_anchor(hand); }
     bool seats_hand() const override { return lead().seats_hand(); }
+    const HeldButtons* held_buttons(int hand) const override { return lead().held_buttons(hand); }
 
     const std::vector<Pad>& pads() const override { return pads_; }
     void press(int pad) override { choose(pad); }

@@ -106,7 +106,7 @@ public:
             const float pull = hand ? gas_ : brake_;
             return turned(-angle_) * about(pivot, rotation({0, 1, 0}, (hand ? -kPaddleSwing : kPaddleSwing) * pull)) * inverse(frame_);
         }
-        return turned(head_at(hand)) * buttons_[hand].part(node).value_or(Pose{}) * inverse(frame_);
+        return turned(head_at(hand)) * buttons_[hand].part(node).value_or(Pose{}) * from_model(node, frame_);
     }
     bool hidden(const std::string& node) const override {
         if (!node.starts_with(kRim)) return false;

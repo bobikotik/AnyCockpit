@@ -1,0 +1,8 @@
+{
+  "name": "Steam Frame",
+  "controllers": ["frame_controller"],
+  "face_deg": 32.9,
+  "face_roll_deg": 9.5,
+  "trigger": {"pivot": [-0.0116, -0.0156, 0.0399], "swing_deg": 12.5},
+  "ministick": {"pivot": [-0.0249, 0.0041, 0.054]}
+}

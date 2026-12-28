@@ -15,7 +15,7 @@ AB_AB = {"left": ("a", "b"), "right": ("a", "b")}
 # controller_type: (thumbstick name, lower/upper button per hand, grip component)
 CONTROLLERS = {
     "oculus_touch": ("joystick", XY_AB, ("trigger", "pull")),
-    "frame_controller": ("thumbstick", XY_AB, ("trigger", "pull")),
+    "frame_controller": ("thumbstick", {"left": ("dpad_down", ("dpad_up", "dpad_left", "dpad_right")), "right": ("a", "b")}, ("trigger", "pull")),
     "knuckles": ("thumbstick", AB_AB, ("force_sensor", "force")),
 }
 
@@ -48,8 +48,9 @@ def bindings(controller):
         source(f"{root}/input/grip", grip_mode, **{grip_input: action("grip")})
         source(f"{root}/input/trigger", "trigger", pull=action("trigger"))
         source(f"{root}/input/{stick}", "joystick", position=action("stick"), click=action("stick_click"))
-        for name, button in zip(("lower", "upper"), buttons[hand]):
-            source(f"{root}/input/{button}", "button", click=action(name))
+        for name, some in zip(("lower", "upper"), buttons[hand]):
+            for button in [some] if isinstance(some, str) else some:
+                source(f"{root}/input/{button}", "button", click=action(name))
         if controller == "oculus_touch":
             source(f"{root}/input/thumbrest", "button", touch=action("thumbrest"))
         poses.append({"output": action("pose"), "path": f"{root}/pose/handgrip"})

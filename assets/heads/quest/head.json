@@ -1,0 +1,7 @@
+{
+  "name": "Quest 3",
+  "controllers": ["oculus_touch"],
+  "face_deg": 35.4,
+  "trigger": {"pivot": [0, -0.0287, 0.0406], "swing_deg": 16},
+  "ministick": {"pivot": [0.0052, -0.0077, 0.045]}
+}

@@ -14,6 +14,6 @@ namespace anycockpit {
 // sees it, in pilot.png (down and ahead), up.png and above.png (a plan: forward is up).
 enum class Sequence { Flight, Car, Still };
 
-std::unique_ptr<IVrBackend> make_desktop_backend(Renderer& renderer, const std::filesystem::path& script_folder, Sequence sequence = Sequence::Flight);
+std::unique_ptr<IVrBackend> make_desktop_backend(Renderer& renderer, const std::filesystem::path& script_folder, Sequence sequence = Sequence::Flight, const std::string& controller = "");
 
 }  // namespace anycockpit

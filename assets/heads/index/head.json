@@ -1,0 +1,8 @@
+{
+  "name": "Valve Index",
+  "controllers": ["knuckles"],
+  "face_deg": 32.4,
+  "trigger": {"pivot": [-0.0025, -0.0235, 0.0398], "swing_deg": 18},
+  "ministick": {"pivot": [0.016, -0.0098, 0.0374]},
+  "palm": {"position": [0, -0.008, 0.11], "tilt_deg": 15.4}
+}

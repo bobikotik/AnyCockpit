@@ -44,7 +44,7 @@ Engine::Engine(const std::filesystem::path& root, EngineOptions options) : root_
     }
     std::string name = options_.profile.empty() ? memory.profile : options_.profile;
     std::vector<std::string> problems;
-    looks_ = {load_gloves(root / "assets/gloves"), load_materials(root / "assets/materials", problems)};
+    looks_ = {load_gloves(root / "assets/gloves"), load_materials(root / "assets/materials", problems), load_heads(root / "assets/heads", problems)};
     const auto types = usable_control_types(root_ / "assets/controls", problems);
     for (const std::string& p : problems) logf("Left out: %s", p.c_str());
     std::string failed;  // the profile

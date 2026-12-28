@@ -1,7 +1,10 @@
 #include <doctest.h>
 
+#include <fstream>
 #include <functional>
+#include <iterator>
 
+#include "controls/head.h"
 #include "core/keys.h"
 #include "core/steps.h"
 #include "core/grid.h"
@@ -1077,6 +1080,68 @@ TEST_CASE("the head of the grip copies the controller") {
         CHECK_FALSE(c->lit("trigger_right"));
         CHECK(c->seats_hand());
     }
+}
+
+TEST_CASE("every controller has its head, with all buttons for both hands") {
+    std::vector<std::string> problems;
+    const auto heads = load_heads(kRoot / "assets/heads", problems);
+    CHECK(problems.empty());
+    REQUIRE(heads.size() >= 5);
+    CHECK(heads[0].id == kDefaultHead);
+    for (const auto& [controller, id] : std::map<std::string, std::string>{{"oculus_touch", "quest"}, {"pico_controller", "pico"}, {"knuckles", "index"}, {"frame_controller", "frame"},
+                                                                          {"playstation_vr2_sense", "psvr2"}, {"psvr2", "psvr2"}, {"something_new", "quest"}, {"", "quest"}})
+        CHECK(heads[head_for(heads, controller)].id == id);
+    for (const Head& h : heads) {
+        CAPTURE(h.id);
+        std::ifstream file(h.model, std::ios::binary);
+        const std::string model{std::istreambuf_iterator<char>(file), {}};
+        for (const char* node : {"handle", "rest", "trigger", "lower", "upper", "ministick"})
+            for (const char* side : {"_left", "_right"}) CHECK(model.find("\"" + std::string(node) + side + "\"") != std::string::npos);
+    }
+    // Models that bring the buttons of the Quest 3 themselves move them by the usual numbers.
+    const HeadShape usual, quest = heads[0].shape;
+    CHECK(usual.face_deg == quest.face_deg);
+    CHECK(length(usual.trigger_pivot - quest.trigger_pivot) + length(usual.stick_pivot - quest.stick_pivot) == Approx(0));
+    CHECK(usual.trigger_swing == quest.trigger_swing);
+    CHECK_THROWS(parse_head("x", "{}"));
+}
+
+TEST_CASE("the head of any controller stands on every held control and moves with it") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    std::vector<std::string> problems;
+    const auto heads = load_heads(kRoot / "assets/heads", problems);
+    int with = 0;
+    for (const auto& [name, type] : types) {
+        const auto c = make_control(type.behavior, type.params);
+        CHECK((c->held_buttons(0) && c->held_buttons(0)->palm(0)) == type.params.contains("head"));
+        if (!type.params.contains("head")) continue;
+        CAPTURE(name);
+        ++with;
+        for (int hand = 0; hand < 2; ++hand) {
+            // The palm in the space of the head is where the hand is drawn.
+            const Pose at = c->part(hand ? "head_right" : "head_left");
+            CHECK(length(at.apply({0, 0.003f, 0.097f}) - c->hand_anchor(hand).p) < 0.001f);
+            for (const Head& h : heads)
+                for (const char* node : {"trigger", "lower", "upper", "ministick", "rest", "handle"}) {
+                    const Vec3 p{0.01f, 0.02f, 0.03f};
+                    CHECK(length(c->held_buttons(hand)->pressed(std::string(node) + (hand ? "_right" : "_left"), h.shape).apply(p) - p) < 1e-5f);
+                }
+        }
+    }
+    CHECK(with == 14);
+    // A pressed button sinks into the face of its own controller, mirrored for the left hand.
+    const auto stick = make_control("stick", types.at("stick_basic").params);
+    HandState h;
+    h.palm = translation(stick->grip().center);
+    stick->grab(h);
+    h.upper = true;
+    stick->hold(h);
+    const HeadShape& frame = heads[head_for(heads, "frame")].shape;
+    const Vec3 r = stick->held_buttons(1)->pressed("upper_right", frame).p, l = stick->held_buttons(0)->pressed("upper_left", frame).p;
+    CHECK(length(r) == Approx(0.0015f).epsilon(0.01));
+    CHECK(r.x == Approx(-l.x));
+    CHECK(r.x > 0.0002f);
+    CHECK(r.y < 0);
 }
 
 TEST_CASE("the flat throttle has the hand on top, mirrored for the other one") {

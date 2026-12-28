@@ -22,11 +22,12 @@ const Vec3 kX{1, 0, 0}, kY{0, 1, 0}, kZ{0, 0, 1};
 
 class DesktopBackend final : public IVrBackend {
 public:
-    DesktopBackend(Renderer& renderer, std::filesystem::path folder, Sequence sequence)
+    DesktopBackend(Renderer& renderer, std::filesystem::path folder, Sequence sequence, const std::string& controller)
         : renderer_(renderer), folder_(std::move(folder)), sequence_(sequence) {
         head_ = translation({0, 1.2f, 0});
         for (int i = 0; i < 2; ++i) {
             hands_[i].tracked = hands_[i].valid = true;
+            hands_[i].controller = controller;
             place(i, {i ? 0.12f : -0.12f, 0.85f, -0.3f}, {});
         }
         if (!folder_.empty()) return;
@@ -274,7 +275,11 @@ private:
     }
 
     bool still() {
-        hands_[kLeft] = hands_[kRight] = {};
+        for (HandInput& h : hands_) {
+            const std::string controller = h.controller;
+            h = {};
+            h.controller = controller;
+        }
         struct View { const char* name; Pose camera; float half; };
         const View views[] = {{"pilot.png", head_ * rotation(kX, -32), 1.0f}, {"up.png", head_ * rotation(kX, 25), 1.0f},
                               {"above.png", translation({0, 2.4f, -0.35f}) * rotation(kX, -90), 0.42f}};
@@ -345,8 +350,8 @@ private:
 
 }  // namespace
 
-std::unique_ptr<IVrBackend> make_desktop_backend(Renderer& renderer, const std::filesystem::path& folder, Sequence sequence) {
-    return std::make_unique<DesktopBackend>(renderer, folder, sequence);
+std::unique_ptr<IVrBackend> make_desktop_backend(Renderer& renderer, const std::filesystem::path& folder, Sequence sequence, const std::string& controller) {
+    return std::make_unique<DesktopBackend>(renderer, folder, sequence, controller);
 }
 
 }  // namespace anycockpit

@@ -1,0 +1,7 @@
+{
+  "name": "Pico 4",
+  "controllers": ["pico_controller"],
+  "face_deg": 22,
+  "trigger": {"pivot": [0, -0.01, 0.04], "swing_deg": 15},
+  "ministick": {"pivot": [0.0143, -0.004, 0.0426]}
+}

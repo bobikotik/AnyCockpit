@@ -3,7 +3,6 @@
 #include <windows.h>
 
 #include <algorithm>
-#include <cstring>
 
 #include "core/hand.h"
 #include "platform/log.h"
@@ -14,6 +13,7 @@ namespace {
 constexpr auto kSpace = vr::TrackingUniverseStanding;
 constexpr int kInactiveFrames = 6;
 constexpr int kSortOrder = 10;
+const Pose kUsualPalm = translation({0, 0.003f, 0.097f}) * rotation({1, 0, 0}, 5);  // the "handgrip" of most controllers
 constexpr const char* kSide[2] = {"left", "right"};
 
 std::string utf8(const std::wstring& w) {
@@ -178,7 +178,11 @@ void OpenVrBackend::read_hands(float predicted) {
         };
         const auto grip = analog(a.grip);
         h.valid = pose.bActive && pose.pose.bPoseIsValid && grip.bActive;
-        if (h.valid) {
+        const bool no_palm = !pose.bActive && grip.bActive;  // the driver of this controller does not name one
+        if (no_palm) {
+            h.index = system_->GetTrackedDeviceIndexForControllerRole(i ? vr::TrackedControllerRole_RightHand : vr::TrackedControllerRole_LeftHand);
+            h.valid = h.index < vr::k_unMaxTrackedDeviceCount && poses_[h.index].bPoseIsValid;
+        } else if (h.valid) {
             vr::InputOriginInfo_t origin{};
             h.valid = input->GetOriginTrackedDeviceInfo(pose.activeOrigin, &origin, sizeof origin) == vr::VRInputError_None &&
                       origin.trackedDeviceIndex < vr::k_unMaxTrackedDeviceCount &&
@@ -186,8 +190,17 @@ void OpenVrBackend::read_hands(float predicted) {
             h.index = origin.trackedDeviceIndex;
         }
         if (h.valid) {
-            h.pose = from_vr(pose.pose.mDeviceToAbsoluteTracking);
             h.device = from_vr(poses_[h.index].mDeviceToAbsoluteTracking);
+            char type[64] = {};
+            system_->GetStringTrackedDeviceProperty(h.index, vr::Prop_ControllerType_String, type, sizeof type);
+            h.controller = type;
+            if (const auto own = palms_.find(h.controller); own != palms_.end() || no_palm) {
+                Pose palm = own != palms_.end() ? own->second : kUsualPalm;
+                if (i == kLeft) palm.p.x = -palm.p.x;
+                h.pose = h.device * palm;
+            } else {
+                h.pose = from_vr(pose.pose.mDeviceToAbsoluteTracking);
+            }
             h.grip = grip.x;
             h.trigger = analog(a.trigger).x;
             const auto stick = analog(a.stick);
@@ -199,9 +212,7 @@ void OpenVrBackend::read_hands(float predicted) {
             h.thumbrest = digital(a.thumbrest);
             static bool seen[2] = {};
             if (h.thumbrest && !std::exchange(seen[i], true)) detailf("%s thumbrest: touched for the first time", i ? "Right" : "Left");
-            char type[64] = {};
-            system_->GetStringTrackedDeviceProperty(h.index, vr::Prop_ControllerType_String, type, sizeof type);
-            h.bare = std::strcmp(type, "vd_hand_controller") == 0 || std::strcmp(type, "svl_hand_interaction_augmented") == 0;
+            h.bare = h.controller == "vd_hand_controller" || h.controller == "svl_hand_interaction_augmented";
             vr::VRBoneTransform_t bones[31];
             if (input->GetSkeletalBoneData(a.skeleton, vr::VRSkeletalTransformSpace_Model,
                                            h.bare ? vr::VRSkeletalMotionRange_WithoutController : vr::VRSkeletalMotionRange_WithController,
@@ -233,6 +244,7 @@ void OpenVrBackend::read_hands(float predicted) {
             // Carry on with the last input at the present position of the controller.
             const HandInput& last = hands_[i];
             h.bare = last.bare;
+            h.controller = last.controller;
             if (h.tracked && last.valid && last.index == h.index && ++inactive_frames_[i] <= kInactiveFrames) {
                 const Pose device = h.device;
                 h = last;

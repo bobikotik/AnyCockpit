@@ -22,6 +22,7 @@ struct EngineOptions {
     std::string style;     // "hologram" or "metal" instead of the style of the profile
     std::string gloves, material, watch;  // likewise
     std::filesystem::path picture;  // folder: only look, send nothing
+    std::string controller;  // of the hands in a picture, or the id of a head
     std::string mirror;    // see app/cli.cpp
     int menu = -1;         // show this page of the menu
     int menu_section = 1;  // of that page
@@ -30,6 +31,7 @@ struct EngineOptions {
 struct Looks {  // to choose from
     std::vector<Glove> gloves;
     std::vector<Material> materials;
+    std::vector<Head> heads;  // chosen by the controllers
 };
 
 class Flight {

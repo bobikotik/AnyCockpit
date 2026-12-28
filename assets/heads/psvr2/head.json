@@ -1,0 +1,7 @@
+{
+  "name": "PS VR2 Sense",
+  "controllers": ["playstation_vr2_sense"],
+  "face_deg": 35.4,
+  "trigger": {"pivot": [0, -0.0287, 0.0406], "swing_deg": 16},
+  "ministick": {"pivot": [0.006, -0.0071, 0.0458]}
+}

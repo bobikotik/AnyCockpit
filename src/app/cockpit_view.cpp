@@ -34,6 +34,14 @@ bool drawn(const IControl& control, const std::string& node, int side) {
     return node != kBlockNode && !control.hidden(node) && (control.two_handed() || !node.ends_with(side ? "_left" : "_right"));
 }
 
+std::string head_model(const Head& h) { return "head:" + h.id; }
+
+// Where the node of a head is, relative to the control.
+Pose head_place(const IControl& control, const std::string& node, const HeadShape& shape) {
+    const bool left = node.ends_with("_left");
+    return control.part(std::string(kHead) + (left ? "_left" : "_right")) * control.held_buttons(left ? 0 : 1)->pressed(node, shape);
+}
+
 // A node of the model. What stands on the base changes with it, a handle only moves; see controls/size.h.
 Pose place(const Cockpit::Instance& i, const Pose& world, const std::string& node) {
     const Pose at = world * i.control->part(node);
@@ -47,23 +55,39 @@ void style(std::vector<Item>& items, size_t from, const Cover& as) {
 }  // namespace
 
 CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, ControlType>& types, const std::filesystem::path& hands_folder,
-                         const std::vector<Glove>& gloves, const std::vector<Material>& materials)
+                         const std::vector<Glove>& gloves, const std::vector<Material>& materials, const std::vector<Head>& heads)
     : renderer_(renderer), text_(renderer), gloves_(gloves), materials_(materials) {
-    for (const auto& [name, type] : types) {
+    const auto add = [&](const std::string& name, const std::vector<ModelPiece>& model) {
         auto& pieces = models_[name];
+        for (const ModelPiece& p : model) {
+            const int mesh = renderer.add_mesh(p.vertices, p.indices);
+            if (mesh < 0) throw std::runtime_error("no GPU memory for the model of '" + name + "'");
+            pieces.push_back({p.node, mesh, p.color});
+        }
+    };
+    std::vector<ModelPiece> usual_head;
+    for (const Head& h : heads) {
+        try {
+            const std::vector<ModelPiece> model = load_model(h.model);
+            add(head_model(h), model);
+            if (heads_.empty()) usual_head = model;
+            heads_.push_back(h);
+        } catch (const std::exception& e) {
+            logf("The model of the controller '%s': %s", h.id.c_str(), e.what());
+        }
+    }
+    for (const auto& [name, type] : types) {
         std::vector<ModelPiece> model;
         try {
             model = load_model(type.model);
         } catch (const std::exception& e) {  // a model by the player; the control works, only its labels are seen
             logf("The model of '%s': %s", name.c_str(), e.what());
         }
-        measure_sample(type, model);
-        for (const ModelPiece& p : model) {
-            const int mesh = renderer.add_mesh(p.vertices, p.indices);
-            if (mesh < 0) throw std::runtime_error("no GPU memory for the model of '" + name + "'");
-            pieces.push_back({p.node, mesh, p.color});
-            if (p.node == kBlockNode && (!block_ || name == "keyboard_basic")) block_ = mesh;  // the menu has the same whatever models are added
-        }
+        if (std::any_of(model.begin(), model.end(), [](const ModelPiece& p) { return without_side(p.node) == "trigger"; })) own_heads_.insert(name);
+        measure_sample(type, model, usual_head);
+        add(name, model);
+        for (const Piece& p : models_[name])
+            if (p.node == kBlockNode && (!block_ || name == "keyboard_basic")) block_ = p.mesh;  // the menu has the same whatever models are added
     }
     for (int i = 0; i < 2; ++i) {
         try {
@@ -295,13 +319,42 @@ void CockpitView::add_pieces(std::vector<Item>& items, const std::string& type, 
     for (size_t k = 0; k < pieces.size(); ++k) {
         const Piece& p = pieces[k];
         if (!drawn(control, p.node, side)) continue;
-        Item item{place(p.node), {1, 1, 1}, p.color, p.mesh, glow};
-        made.paint(item, coats[k]);
-        item.backlit = backlit({p.color.r, p.color.g, p.color.b});
-        Color& c = item.color;
-        if (control.lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a}, item.backlit = Item::Backlit::Own;
-        if (const auto tint = control.tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a}, item.backlit = backlit(*tint);
-        items.push_back(item);
+        add_piece(items, control, made, p, coats[k], glow, place(p.node));
+    }
+}
+
+void CockpitView::add_piece(std::vector<Item>& items, const IControl& control, const Covering& made, const Piece& p, const Coat& coat, float glow, const Pose& at) const {
+    Item item{at, {1, 1, 1}, p.color, p.mesh, glow};
+    made.paint(item, coat);
+    item.backlit = backlit({p.color.r, p.color.g, p.color.b});
+    Color& c = item.color;
+    if (control.lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a}, item.backlit = Item::Backlit::Own;
+    if (const auto tint = control.tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a}, item.backlit = backlit(*tint);
+    items.push_back(item);
+}
+
+// The head of the controller that this hand has, on whatever has a place for it. `place`: from the control to the world.
+template <typename Place>
+void CockpitView::add_head(std::vector<Item>& items, const std::string& type, const IControl& control, const Covering& made, float glow, int side, const Place& place) {
+    if (!has_head(type, control)) return;
+    for (int hand = 0; hand < 2; ++hand) {
+        if (!control.two_handed() && hand != side) continue;
+        const Head& head = heads_[head_of_[hand]];
+        const auto& pieces = models_.at(head_model(head));
+        const auto& coats = made.coats.at(head_model(head));
+        for (size_t k = 0; k < pieces.size(); ++k)
+            if (pieces[k].node.ends_with(hand ? "_right" : "_left")) add_piece(items, control, made, pieces[k], coats[k], glow, place(head_place(control, pieces[k].node, head.shape)));
+    }
+}
+
+void CockpitView::see_controllers(const IVrBackend& vr) {
+    for (int n = 0; n < 2; ++n) {
+        const HandInput& h = vr.hand(n);
+        if (heads_.empty() || h.bare || h.controller.empty() || h.controller == controller_[n]) continue;
+        controller_[n] = h.controller;
+        head_of_[n] = head_for(heads_, h.controller);
+        if (controller_[1 - n].empty()) head_of_[1 - n] = head_of_[n];  // the other one is hardly another kind
+        logf("%s controller: %s, drawn as '%s'", n ? "Right" : "Left", h.controller.c_str(), heads_[head_of_[n]].id.c_str());
     }
 }
 
@@ -309,9 +362,10 @@ void CockpitView::add_model(std::vector<Item>& items, const Cockpit& cockpit, in
     const auto& i = cockpit.instances()[n];
     const Pose world = cockpit.world(i);
     add_pieces(items, i.type.type, *i.control, covering(n), glow_[n], i.side(), [&](const std::string& node) { return place(i, world, node); });
+    add_head(items, i.type.type, *i.control, covering(n), glow_[n], i.side(), [&](const Pose& at) { return world * at; });
 }
 
-void CockpitView::measure_sample(const ControlType& type, const std::vector<ModelPiece>& model) {
+void CockpitView::measure_sample(const ControlType& type, const std::vector<ModelPiece>& model, const std::vector<ModelPiece>& head) {
     Sample s{make_control(type.behavior, type.params), {1, 1, 1}, {-1, -1, -1}};
     const auto take = [&](Vec3 v) {
         s.low = {std::min(s.low.x, v.x), std::min(s.low.y, v.y), std::min(s.low.z, v.z)};
@@ -322,6 +376,12 @@ void CockpitView::measure_sample(const ControlType& type, const std::vector<Mode
         const Pose at = kMiniatureView * s.control->part(p.node);
         for (const Vertex& v : p.vertices) take(at.apply(v.position));
     }
+    if (has_head(type.type, *s.control))
+        for (const ModelPiece& p : head) {
+            if (!s.control->two_handed() && !p.node.ends_with("_right")) continue;
+            const Pose at = kMiniatureView * head_place(*s.control, p.node, heads_.front().shape);
+            for (const Vertex& v : p.vertices) take(at.apply(v.position));
+        }
     Decoration d;
     s.control->decorate(d);
     for (const Block& b : d.blocks)
@@ -340,6 +400,7 @@ void CockpitView::add_miniature(std::vector<Item>& items, const Pose& menu, cons
     const Pose world = menu * translation(m.at) * scaled(by) * translation({-middle.x, -s.low.y, -middle.z}) * kMiniatureView;
     const Covering& made = coverings_.front();
     add_pieces(items, m.type, *s.control, made, glow, 1, [&](const std::string& node) { return world * s.control->part(node); });
+    add_head(items, m.type, *s.control, made, glow, 1, [&](const Pose& at) { return world * at; });
     Decoration d;
     s.control->decorate(d);  // the letters would be too small to read
     for (const Block& b : d.blocks) add_block(items, world, b, cap_of(m.type), glow, made, true);
@@ -450,6 +511,7 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
     const auto now = std::chrono::steady_clock::now();
     const float passed = std::chrono::duration<float>(now - last_).count();
     last_ = now;
+    see_controllers(vr);
     for (int n = 0; n < 2; ++n)
         if (hands_[n].now && vr.hand(n).valid) pinch(n, cockpit, vr.hand(n), 1 - std::exp(-passed / kPinchSeconds));
     light_up(cockpit, vr, 1 - std::exp(-passed / kGlowSeconds));
