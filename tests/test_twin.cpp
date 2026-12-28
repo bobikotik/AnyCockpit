@@ -172,6 +172,61 @@ TEST_CASE("twin throttle: the knob of the switch is moved with the trigger") {
     CHECK(t.side() > 0);
 }
 
+TEST_CASE("twin throttle: the hand that holds it chooses by moving sideways") {
+    for (const bool on : {true, false}) {
+        Twin t({{"slide", on}, {"initial", 0.5}});
+        const auto aside = [&](float by, float forward = 0, float tremble = 0) {
+            const Vec3 from = t.hands[1].state.palm.p;
+            for (int i = 1; i <= 40; ++i) {
+                const float share = static_cast<float>(i) / 40;
+                t.hands[1].state.palm.p = from + Vec3{by * share, 0, -forward * share + (i % 2 ? tremble : 0)};
+                t.step();
+            }
+        };
+        const auto name = [&] {
+            Decoration d;
+            t.control().decorate(d);
+            for (const Label& l : d.labels)
+                if (l.on_light) return l.text;
+            return std::string();
+        };
+        t.take();
+        aside(0.015f);
+        CHECK(name() == "L+R");
+        aside(0.015f, 0, 0.002f);
+        CHECK(name() == (on ? "R" : "L+R"));
+        aside(0.10f);  // far beyond the end
+        CHECK(name() == (on ? "R" : "L+R"));
+        aside(-0.028f);  // and at once back
+        CHECK(name() == "L+R");
+        aside(-0.03f);
+        CHECK(name() == (on ? "L" : "L+R"));
+        CHECK(t.left() == Approx(0.5f).epsilon(0.02));
+        CHECK(t.right() == Approx(0.5f).epsilon(0.02));
+        aside(0.03f);
+        CHECK(name() == "L+R");
+        for (const float way : {0.07f, -0.14f, 0.14f}) aside(way * 0.35f, way);  // the arc of an arm that only pushes
+        CHECK(name() == "L+R");
+        CHECK(t.c->held_by(1) == 0);
+    }
+}
+
+TEST_CASE("twin throttle: the handle turns about the palm, for each hand to its own side") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    json p = types.at("throttle_twin").params;
+    const auto make = [&](float degrees) { return p["handle_deg"] = degrees, make_control("twin_lever", p); };
+    const auto a = make(30), b = make(60);  // 30: as the model is
+    for (int hand = 0; hand < 2; ++hand) {
+        const char* side = hand ? "handle_right" : "handle_left";
+        CHECK(length(a->part(side).apply({0.1f, 0, 0}) - Vec3{0.1f, 0, 0}) < 1e-4f);
+        const Pose before = a->hand_anchor(hand), after = b->hand_anchor(hand);
+        CHECK(length(before.p - after.p) < 1e-4f);
+        CHECK(dot(before.rotate({0, 0, -1}), after.rotate({0, 0, -1})) < 0.95f);
+        CHECK(length(b->part(side).apply(before.p) - after.p) < 1e-4f);
+        CHECK(length(b->part(side).rotate(before.rotate({0, 0, -1})) - after.rotate({0, 0, -1})) < 1e-4f);
+    }
+}
+
 TEST_CASE("twin throttle: wrong settings") {
     CHECK_THROWS(Twin({{"levers", "none"}}));
 }

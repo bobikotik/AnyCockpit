@@ -192,6 +192,7 @@ private:
 // Two levers side by side, one for each engine, and a switch that says which of them the hand takes: left, both, right.
 // There is one handle with the buttons; it stands on the chosen lever or between the two. Both do not have to be level: the
 // other one stays where it is until the handle comes past and takes it along, so that no engine jumps when both are chosen.
+// The hand on the handle chooses too, by moving sideways; "slide" turns that off.
 class TwinLever final : public IControl {
 public:
     explicit TwinLever(const nlohmann::json& p) : levers_{one(p), one(p)}, gap_(p.at("gap").get<float>()) {
@@ -203,6 +204,7 @@ public:
             pad.center.x += step_ * static_cast<float>(n - kBoth);
             pads_.push_back(pad);
         }
+        slide_on_ = p.value("slide", true);
         const std::string first = p.value("levers", "both");
         if (first != "left" && first != "both" && first != "right") throw std::runtime_error("twin_lever: levers must be \"left\", \"both\" or \"right\"");
         choose(first == "left" ? kLeft : first == "right" ? kRight : kBoth);
@@ -216,6 +218,8 @@ public:
     void grab(const HandState& hand) override {
         hand_ = hand;
         held_ = true;
+        slide_ = 0;
+        last_ = hand.palm.p;
         lead().grab(hand);
         follow(lead().at());
     }
@@ -224,10 +228,12 @@ public:
         const float before = lead().at();
         lead().hold(hand);
         follow(before);
+        slide(hand.palm.p);
     }
     void release(int hand) override {
         lead().release(hand);
         held_ = false;
+        slide_ = 0;
         follow(lead().at());
     }
     Pose hand_anchor(int hand) const override { return translation({side(), 0, 0}) * lead().hand_anchor(hand); }
@@ -277,6 +283,7 @@ public:
 
 private:
     enum { kLeft, kBoth, kRight };
+    static constexpr float kSlide = 0.025f, kSlideForgets = 0.03f;  // metres to the side for the next choice; and along the levers
     static constexpr float kLevel = 0.004f;  // of the travel; no nearer than that: they are not level
 
     static Lever one(nlohmann::json p) {
@@ -285,8 +292,23 @@ private:
     }
     Lever& lead() { return levers_[lead_]; }
     const Lever& lead() const { return levers_[lead_]; }
-    float side() const { return static_cast<float>(chosen_ - kBoth) * gap_ / 2; }
+    float side() const { return (static_cast<float>(chosen_ - kBoth) + slide_ / kSlide * 0.35f) * gap_ / 2; }
     float knob() const { return (static_cast<float>(chosen_ - kBoth) + lean_ * 0.4f) * step_; }
+
+    // Pushing the levers wears the way to the side off: an arm moves in an arc, and that is no choice.
+    void slide(Vec3 to) {
+        if (!slide_on_) return;
+        slide_ += to.x - last_.x;
+        last_.x = to.x;
+        if (const float pushed = std::fabs(to.z - last_.z); pushed > 0.005f) {  // more than trembling
+            slide_ *= std::max(0.0f, 1 - pushed / kSlideForgets);
+            last_.z = to.z;
+        }
+        slide_ = std::clamp(slide_, chosen_ == kLeft ? 0 : -kSlide, chosen_ == kRight ? 0 : kSlide);
+        if (std::fabs(slide_) < kSlide) return;
+        choose(chosen_ + (slide_ > 0 ? 1 : -1));
+        lead().feel(haptic::kNotch);
+    }
 
     void choose(int which) {  // also while the other hand holds the handle
         if (which == chosen_) return;
@@ -320,6 +342,9 @@ private:
     int chosen_ = kBoth, lead_ = 0;  // the lever whose place the handle has
     bool joined_ = true, held_ = false, pinched_ = false;
     float from_ = 0, lean_ = 0;
+    bool slide_on_ = true;
+    float slide_ = 0;  // of the hand to the side since the last choice
+    Vec3 last_;
     HandState hand_;
     Haptic clicked_;
 };
@@ -332,9 +357,11 @@ Behavior twin_lever_behavior() {
     b.make = make<TwinLever>;
     b.channels = {{"left", "Left lever", "SL0"}, {"right", "Right lever", "SL1"}};
     b.settings.insert(b.settings.begin(), {"levers", "Hand takes at first", 0, 0, 0, {{"both", "both"}, {"left", "left"}, {"right", "right"}}});
+    b.settings.insert(b.settings.begin() + 1, yes_no("slide", "Hand chooses sideways", true));
+    b.settings.insert(b.settings.begin() + 2, {"handle_deg", "Handle turned, °", 0, 90, 10});
     b.reference = "- `initial` — where both levers stand at first: 0..1; normally in the middle with `\"mode\": \"two-sided\"`, otherwise `0`\n"
                   "- `rest_mm` — as for a throttle: 0..30; normally `0`\n"
-                  "\nThe switch at its near end says which lever the hand takes: L, L+R or R. The buttons are the same for all. "
+                  "\nThe switch at its near end says which lever the hand takes: L, L+R or R. The hand that holds the handle chooses as well: 2.5 cm to the side is the next one. The buttons are the same for all. "
                   "If the levers are not level, L+R moves the one that was moved last until it meets the other, then both.\n";
     return b;
 }

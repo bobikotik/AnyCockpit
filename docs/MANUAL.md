@@ -205,6 +205,8 @@ Not tried in a headset yet. "Add a control" → "Twin throttle": two levers side
 
 Press one of the three with a finger or the ray, or take the knob with the trigger and move it. The handle goes to the chosen lever, or between the two. The other hand can move the switch while you hold the handle.
 
+The hand on the handle can choose as well: move it 2.5 cm to the side, and the handle clicks over to the next lever, from L to L+R to R and back. Pushing the levers does not count as moving aside. "Properties" → "Hand chooses sideways" turns this off, and "Handle turned, °" sets how far the handle is turned: 0 points along the levers, 90 lies across them.
+
 Choosing never moves a lever. If the two are not level and you choose L+R, the handle first moves the lever it stood on last. When it passes the other one, you feel a kick, and from there both go together.
 
 The modes and detents are those of the [throttle](#detents), the buttons are the same whichever lever you hold. Channels: `left` and `right`. In the game bind them to the thrust of engine 1 and engine 2. A game with a single axis for the thrust needs only the ordinary throttle. On a panel it takes 3×6 cells.
@@ -239,7 +241,9 @@ Take the knob with the grip and twist the wrist: every step is a click that is f
 
 ### Switch under a cover
 
-Not tried in a headset yet. For what must not happen by accident, such as the master arm or dropping everything: a toggle switch → "Properties" → "Safety cover". The first press, or the first pull of the trigger, only opens the red cover; then the switch works as always. The cover stays open while the switch is on, and closes by itself 2.5 seconds after you have put it back.
+Not tried in a headset yet. For what must not happen by accident, such as the master arm or dropping everything: a toggle switch → "Properties" → "Safety cover". The first press only opens the red cover; then the switch works as always. Or take the cover with the trigger and turn it up, as a real one.
+
+To close it, press its raised edge with a finger or the ray, or take that edge with the trigger and turn it down. If the switch is on, the cover puts it back as it closes. With "Properties" → "Cover closes" → "by itself" it also closes 2.5 seconds after you have put the switch back.
 
 In "Bindings" there is also "Cover open", for games that have a key for the cover.
 

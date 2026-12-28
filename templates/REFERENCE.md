@@ -658,6 +658,8 @@ Held by the hand. Pressed with the trigger of that hand, a finger or the ray. It
 Settings in `params`:
 
 - `levers` — Hand takes at first: `"both"` (both), `"left"` (left), `"right"` (right)
+- `slide` — Hand chooses sideways: `true` (yes), `false` (no)
+- `handle_deg` — Handle turned, °: 0..90; normally `60`
 - `mode` — Mode: `"two-sided"` (two-sided), `"one-sided"` (one-sided)
 - `detent_percent` — Detent at, %: 50..95; normally `80`; only with `"mode": "one-sided"`
 - `middle_zone` — Detent width: 0..0.4; normally `0.15`
@@ -665,7 +667,7 @@ Settings in `params`:
 - `initial` — where both levers stand at first: 0..1; normally in the middle with `"mode": "two-sided"`, otherwise `0`
 - `rest_mm` — as for a throttle: 0..30; normally `0`
 
-The switch at its near end says which lever the hand takes: L, L+R or R. The buttons are the same for all. If the levers are not level, L+R moves the one that was moved last until it meets the other, then both.
+The switch at its near end says which lever the hand takes: L, L+R or R. The hand that holds the handle chooses as well: 2.5 cm to the side is the next one. The buttons are the same for all. If the levers are not level, L+R moves the one that was moved last until it meets the other, then both.
 - `response` — response of the axes, each has its own `deadzone`, `curve`, `gain`, `out_min`. Axes and normal values: `mini` (0.12, 1.3, 1, 0)
 
 ## `toggle` — Toggle switch
@@ -686,6 +688,7 @@ Settings in `params`:
 - `pulse` — Signal of a position: `false` (hold), `true` (pulse); normally `false`
 - `spring` — Returns to middle: `false` (no), `true` (yes); normally `false`
 - `cover` — Safety cover: `false` (no), `true` (yes); normally `false`
+- `cover_closes` — Cover closes: `false` (by hand), `true` (by itself); only with `"cover": true`
 - `label` — short and in capitals: `"GEAR"`
 
 ## `wheel_basic` — Steering wheel
