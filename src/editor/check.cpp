@@ -83,7 +83,9 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
         for (const auto& [key, value] : object.items())
             if (!known.count(key)) add(Kind::Warning, where + ": unknown field \"" + key + "\", it has no effect");
     };
-    fields(file, {"version", "name", "games", "haptics", "game_vibration", "sound", "style", "material", "material_colors", "gloves", "glove_colors", "glove_opacity", "glove_opacity_held", "watch", "color", "backlight", "opacity", "reveal", "hide_both_controllers", "controls", "bindings"}, "profile");
+    std::set<std::string> whole{"version", "name", "games", "controls", "bindings"};
+    for (const std::string& f : taste_fields()) whole.insert(f);
+    fields(file, whole, "profile");
     for (const json& c : file.at("controls")) fields(c, {"id", "type", "position", "rotation", "params", "panel", "slot", "edge", "place", "angle", "style", "material", "material_colors", "opacity"}, c.value("id", ""));
     for (const json& b : file.at("bindings")) fields(b, {"channel", "target", "invert", "part", "when"}, b.value("channel", ""));
 

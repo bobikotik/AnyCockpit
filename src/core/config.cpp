@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <functional>
 #include <set>
 #include <stdexcept>
 
@@ -173,7 +174,86 @@ float parse_opacity(const json& j, float otherwise, const char* key = "opacity")
     if (!(v >= 0 && v <= 1)) throw std::runtime_error(std::string(key) + " must be 0..1");
     return v;
 }
+json number(float v) { return json(std::round(v * 100.0) / 100 + 0.0); }
+std::string list(std::initializer_list<float> values, double digits) {
+    std::string s = "[";
+    for (const float v : values) s += (s.size() > 1 ? ", " : "") + json(std::round(v * digits) / digits + 0.0).dump();
+    return s + "]";
+}
+std::string colors(const Paint& given) {
+    std::string t;
+    for (const auto& [name, c] : {std::pair{"main", given.main}, std::pair{"second", given.second}})
+        if (c) t += (t.empty() ? "\"" : ", \"") + std::string(name) + "\": " + list({c->x, c->y, c->z}, 1e4);
+    return "{" + t + "}";
+}
+
+// One setting of the whole cockpit in the file.
+struct Setting {
+    const char* key;
+    const char* comment;  // written beside it
+    std::function<void(const json&, Taste&)> read;  // leaves the usual value if it is not given
+    std::function<std::string(const Taste&)> write;  // "": nothing to write
+};
+
+Setting range(const char* key, const char* comment, float Taste::*field, float most = 1) {
+    return {key, comment,
+            [=](const json& j, Taste& t) {
+                t.*field = j.value(key, t.*field);
+                if (!(t.*field >= 0 && t.*field <= most)) throw std::runtime_error(std::string(key) + " must be 0.." + number(most).dump());
+            },
+            [=](const Taste& t) { return number(t.*field).dump(); }};
+}
+Setting range(const char* key, const char* comment, std::optional<float> Taste::*field) {
+    return {key, comment,
+            [=](const json& j, Taste& t) { if (j.contains(key)) t.*field = parse_opacity(j, 1, key); },
+            [=](const Taste& t) { return t.*field ? number(*(t.*field)).dump() : std::string(); }};
+}
+Setting yes_no(const char* key, const char* comment, bool Taste::*field) {
+    return {key, comment, [=](const json& j, Taste& t) { t.*field = j.value(key, t.*field); }, [=](const Taste& t) { return std::string(t.*field ? "true" : "false"); }};
+}
+
+const char* name_of(Style s) { return s == Style::Metal ? "\"metal\"" : "\"hologram\""; }
+std::string painted(const Paint& p) { return p == Paint{} ? std::string() : colors(p); }
+
+// In the order of the file.
+const std::vector<Setting> kTaste{
+    range("haptics", "strength of the vibration: 0 off .. 2", &Taste::haptics, 2),
+    range("game_vibration", "of the game, only with the Xbox gamepad: 0 off .. 1", &Taste::game_vibration),
+    range("sound", "volume of the clicks: 0 off .. 1", &Taste::sound),
+    {"style", "hologram or metal",
+     [](const json& j, Taste& t) {
+         t.cover = parse_cover(j, {});  // with the material and its colours
+         if (!j.contains("style")) t.cover.style = Style::Hologram;
+     },
+     [](const Taste& t) { return std::string(name_of(t.cover.style)); }},
+    {"material", "of the controls in metal: a file of assets/materials", [](const json&, Taste&) {}, [](const Taste& t) { return json(t.cover.material).dump(); }},
+    {"material_colors", "", [](const json&, Taste&) {}, [](const Taste& t) { return painted(t.cover.paint); }},
+    {"gloves", "the hands: a file of assets/gloves, or plain: like the controls",
+     [](const json& j, Taste& t) { t.gloves = j.value("gloves", t.gloves); }, [](const Taste& t) { return json(t.gloves).dump(); }},
+    {"glove_colors", "", [](const json& j, Taste& t) { t.glove_paint = parse_paint(j, "glove_colors"); }, [](const Taste& t) { return painted(t.glove_paint); }},
+    range("glove_opacity", "of a free hand: 0 invisible .. 1", &Taste::glove_opacity),
+    range("glove_opacity_held", "of a hand on a handle", &Taste::glove_opacity_held),
+    {"watch", "on the wrist: off, left or right", [](const json& j, Taste& t) { t.watch = parse_wrist(j.value("watch", "off")); },
+     [](const Taste& t) { return std::string(t.watch == Wrist::Left ? "\"left\"" : t.watch == Wrist::Right ? "\"right\"" : "\"off\""); }},
+    {"color", "of the light: red, green, blue, 0 .. 1",
+     [](const json& j, Taste& t) {
+         if (j.contains("color")) t.color = vec3(j["color"]);
+         const auto [low, high] = std::minmax({t.color.x, t.color.y, t.color.z});
+         if (!(low >= 0 && high >= 0.3f && high <= 1)) throw std::runtime_error("color must be three numbers 0..1, the largest at least 0.3");
+     },
+     [](const Taste& t) { return list({t.color.x, t.color.y, t.color.z}, 1e2); }},
+    range("backlight", "of the controls in metal: 0 by day .. 1 at night", &Taste::backlight),
+    range("opacity", "of the controls: 0 invisible .. 1", &Taste::opacity),
+    yes_no("reveal", "show faded controls while a free hand is near", &Taste::reveal),
+    yes_no("hide_both_controllers", "from the game while a control is held; false: only the hand that holds it", &Taste::hide_both_controllers),
+};
 }  // namespace
+
+std::vector<std::string> taste_fields() {
+    std::vector<std::string> all;
+    for (const Setting& s : kTaste) all.push_back(s.key);
+    return all;
+}
 
 Look look_of(const Placement& c, const Profile& profile) {
     const auto panel = std::find_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& p) { return !c.panel.empty() && p.id == c.panel; });
@@ -188,27 +268,7 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
     Profile p;
     p.name = j.at("name").get<std::string>();
     p.games = j.value("games", std::vector<std::string>{});
-    p.haptics = j.value("haptics", 1.0f);
-    if (!(p.haptics >= 0 && p.haptics <= 2)) throw std::runtime_error("haptics must be 0..2");
-    p.game_vibration = j.value("game_vibration", 0.5f);
-    if (!(p.game_vibration >= 0 && p.game_vibration <= 1)) throw std::runtime_error("game_vibration must be 0..1");
-    p.hide_both_controllers = j.value("hide_both_controllers", true);
-    p.sound = j.value("sound", 0.3f);
-    if (!(p.sound >= 0 && p.sound <= 1)) throw std::runtime_error("sound must be 0..1");
-    p.cover = parse_cover(j, {});
-    if (!j.contains("style")) p.cover.style = Style::Hologram;
-    p.gloves = j.value("gloves", p.gloves);
-    p.glove_paint = parse_paint(j, "glove_colors");
-    if (j.contains("glove_opacity")) p.glove_opacity = parse_opacity(j, 1, "glove_opacity");
-    if (j.contains("glove_opacity_held")) p.glove_opacity_held = parse_opacity(j, 1, "glove_opacity_held");
-    p.watch = parse_wrist(j.value("watch", "off"));
-    if (j.contains("color")) p.color = vec3(j["color"]);
-    const auto [low, high] = std::minmax({p.color.x, p.color.y, p.color.z});
-    if (!(low >= 0 && high >= 0.3f && high <= 1)) throw std::runtime_error("color must be three numbers 0..1, the largest at least 0.3");
-    p.backlight = j.value("backlight", 0.0f);
-    if (!(p.backlight >= 0 && p.backlight <= 1)) throw std::runtime_error("backlight must be 0..1");
-    p.opacity = parse_opacity(j, 0.86f);
-    p.reveal = j.value("reveal", true);
+    for (const Setting& one : kTaste) one.read(j, p);
     std::set<std::string> ids;
     for (const json& c : j.at("controls")) {
         Placement x;
@@ -242,38 +302,13 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
 
 // One control or binding per line, so that the file stays pleasant to edit by hand.
 std::string to_text(const Profile& p) {
-    const auto number = [](float v) { return json(std::round(v * 100.0) / 100 + 0.0); };
-    const auto list = [&](std::initializer_list<float> values, double digits) {
-        std::string s = "[";
-        for (const float v : values) s += (s.size() > 1 ? ", " : "") + json(std::round(v * digits) / digits + 0.0).dump();
-        return s + "]";
-    };
-    const auto colors = [&](const Paint& given) {
-        std::string t;
-        for (const auto& [name, c] : {std::pair{"main", given.main}, std::pair{"second", given.second}})
-            if (c) t += (t.empty() ? "\"" : ", \"") + std::string(name) + "\": " + list({c->x, c->y, c->z}, 1e4);
-        return "{" + t + "}";
-    };
-    const auto paint = [&](const char* field, const Paint& given) {
-        return given == Paint{} ? std::string() : std::string("  \"") + field + "\": " + colors(given) + ",\n";
-    };
     std::string s = "{\n  \"version\": " + std::to_string(Profile::kVersion) + ",\n  \"name\": " + json(p.name).dump() + ",\n";
     if (!p.games.empty()) s += "  \"games\": " + json(p.games).dump() + ",  // loaded when one of these runs\n";
-    s += "  \"haptics\": " + number(p.haptics).dump() + ",  // strength of the vibration: 0 off .. 2\n";
-    s += "  \"game_vibration\": " + number(p.game_vibration).dump() + ",  // of the game, only with the Xbox gamepad: 0 off .. 1\n";
-    s += "  \"sound\": " + number(p.sound).dump() + ",  // volume of the clicks: 0 off .. 1\n";
-    s += std::string("  \"style\": ") + (p.cover.style == Style::Metal ? "\"metal\"" : "\"hologram\"") + ",  // hologram or metal\n";
-    s += "  \"material\": " + json(p.cover.material).dump() + ",  // of the controls in metal: a file of assets/materials\n" + paint("material_colors", p.cover.paint);
-    s += "  \"gloves\": " + json(p.gloves).dump() + ",  // the hands: a file of assets/gloves, or plain: like the controls\n" + paint("glove_colors", p.glove_paint);
-    if (p.glove_opacity) s += "  \"glove_opacity\": " + number(*p.glove_opacity).dump() + ",  // of a free hand: 0 invisible .. 1\n";
-    if (p.glove_opacity_held) s += "  \"glove_opacity_held\": " + number(*p.glove_opacity_held).dump() + ",  // of a hand on a handle\n";
-    s += std::string("  \"watch\": ") + (p.watch == Wrist::Left ? "\"left\"" : p.watch == Wrist::Right ? "\"right\"" : "\"off\"") + ",  // on the wrist: off, left or right\n";
-    s += "  \"color\": " + list({p.color.x, p.color.y, p.color.z}, 1e2) + ",  // of the light: red, green, blue, 0 .. 1\n";
-    s += "  \"backlight\": " + number(p.backlight).dump() + ",  // of the controls in metal: 0 by day .. 1 at night\n";
-    s += "  \"opacity\": " + number(p.opacity).dump() + ",  // of the controls: 0 invisible .. 1\n";
-    s += std::string("  \"reveal\": ") + (p.reveal ? "true" : "false") + ",  // show faded controls while a free hand is near\n";
-    s += std::string("  \"hide_both_controllers\": ") + (p.hide_both_controllers ? "true" : "false") +
-         ",  // from the game while a control is held; false: only the hand that holds it\n  \"controls\": [";
+    for (const Setting& one : kTaste) {
+        const std::string value = one.write(p);
+        if (!value.empty()) s += std::string("  \"") + one.key + "\": " + value + "," + (*one.comment ? std::string("  // ") + one.comment : "") + "\n";
+    }
+    s += "  \"controls\": [";
     for (size_t i = 0; i < p.controls.size(); ++i) {
         const Placement& c = p.controls[i];
         const Angles a = angles(c.pose);
@@ -289,10 +324,9 @@ std::string to_text(const Profile& p) {
             if (c.mount.angle != 0) s += ", \"angle\": " + number(c.mount.angle).dump();
         }
         if (c.cover) {
-            const bool metal = c.cover->style == Style::Metal;
-            s += std::string(", \"style\": ") + (metal ? "\"metal\"" : "\"hologram\"");
+            s += std::string(", \"style\": ") + name_of(c.cover->style);
             // Always with the colours: without them they would be those of the profile.
-            if (metal) s += ", \"material\": " + json(c.cover->material).dump() + ", \"material_colors\": " + colors(c.cover->paint);
+            if (c.cover->style == Style::Metal) s += ", \"material\": " + json(c.cover->material).dump() + ", \"material_colors\": " + colors(c.cover->paint);
         }
         if (c.opacity) s += ", \"opacity\": " + number(*c.opacity).dump();
         if (!c.params.empty()) s += ", \"params\": " + c.params.dump();

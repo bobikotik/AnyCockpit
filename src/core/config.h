@@ -71,10 +71,9 @@ struct Placement {
     std::optional<float> opacity = {};
 };
 
-struct Profile {
-    static constexpr int kVersion = 1;
-    std::string name;
-    std::vector<std::string> games;  // executables it is made for, e.g. "AceCombat8.exe": it is loaded when one of them runs
+// How a cockpit looks and feels as a whole: a new, empty profile takes all of it from the one before.
+// A setting is a member here and a row of kTaste in config.cpp; reading, writing and checking the file follow from that.
+struct Taste {
     float haptics = 1;  // strength of the vibration of the controls, 0 turns it off
     float game_vibration = 0.5f;  // of what the game sends to the Xbox gamepad, 0 turns it off
     bool hide_both_controllers = true;  // from the game while a control is held; false: only the hand that holds it
@@ -88,12 +87,20 @@ struct Profile {
     float backlight = 0;  // only in metal: 0 by day .. 1 dark controls whose letters and marks shine
     float opacity = 0.86f;  // of the controls: down to 0.5 only the dark backing fades, then the lines too; metal fades evenly; 0: invisible
     bool reveal = true;  // faded controls show up while a free hand is near
-    std::vector<Placement> controls;
-    std::vector<Binding> bindings;
 
     void use_gloves(const std::string& id) {
         if (std::exchange(gloves, id) != id) glove_paint = {};
     }
+    bool operator==(const Taste&) const = default;
+};
+std::vector<std::string> taste_fields();  // as they are called in the file
+
+struct Profile : Taste {
+    static constexpr int kVersion = 1;
+    std::string name;
+    std::vector<std::string> games;  // executables it is made for, e.g. "AceCombat8.exe": it is loaded when one of them runs
+    std::vector<Placement> controls;
+    std::vector<Binding> bindings;
 };
 
 struct Look {

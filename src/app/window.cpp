@@ -327,8 +327,7 @@ private:
         const Connection::State state = connection_.state;
         const std::string error = connection_.error();
         const auto shown = [](const Status& a) {
-            return std::tie(a.running, a.fps, a.game, a.file, a.message, a.language, a.profiles, a.unsaved, a.kept_for_game, a.detailed_log, a.uses_xbox, a.xbox_driver, a.vjoy,
-                            a.look.cover.style, a.look.cover.material, a.look.gloves, a.look.watch, a.look.color.x, a.look.color.y, a.look.color.z, a.look.opacity, a.look.reveal, a.look.haptics, a.look.sound, a.look.hide_both_controllers);
+            return std::tie(a.running, a.fps, a.game, a.file, a.message, a.language, a.profiles, a.unsaved, a.kept_for_game, a.detailed_log, a.uses_xbox, a.xbox_driver, a.vjoy, static_cast<const Taste&>(a.look));
         };
         const bool same = shown(s) == shown(now_) && state == state_ && error == error_ && setting_up_ == was_setting_up_;
         now_ = std::move(s), state_ = state, error_ = error, was_setting_up_ = setting_up_;
