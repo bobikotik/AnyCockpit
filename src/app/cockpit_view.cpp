@@ -31,6 +31,9 @@ Pose place(const Cockpit::Instance& i, const Pose& world, const std::string& nod
     if (i.whole != 1 || i.base == 1) return at;
     return at * (node.rfind("base", 0) == 0 ? scaled(i.base) : translation(i.shift));
 }
+void style(std::vector<Item>& items, size_t from, const Cover& as) {
+    for (size_t k = from; k < items.size(); ++k) items[k].style = as.style;
+}
 
 }  // namespace
 
@@ -254,140 +257,127 @@ void CockpitView::add_screen(std::vector<Item>& items, const Pose& world, const 
     items.push_back(item);
 }
 
-std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBackend& vr) {
-    std::vector<ScenePanel> panels;
-    const auto now = std::chrono::steady_clock::now();
-    const float passed = std::chrono::duration<float>(now - last_).count(), blend = 1 - std::exp(-passed / kGlowSeconds);
-    for (int n = 0; n < 2; ++n)
-        if (hands_[n].now && vr.hand(n).valid) pinch(n, cockpit, vr.hand(n), 1 - std::exp(-passed / kPinchSeconds));
-    last_ = now;
+void CockpitView::light_up(const Cockpit& cockpit, const IVrBackend& vr, float blend) {
     glow_.resize(cockpit.instances().size());
     for (size_t n = shown_.size(); n < glow_.size(); ++n) shown_.push_back(opacity(static_cast<int>(n)));
     shown_.resize(glow_.size());
-    const auto styled = [](std::vector<Item>& items, size_t from, const Covering& as) {
-        for (size_t k = from; k < items.size(); ++k) items[k].style = as.cover.style;
-    };
     for (size_t n = 0; n < glow_.size(); ++n) {
         // It arrives, so that a control at rest looks the same in every frame and need not be drawn again.
         const auto approach = [blend](float& v, float to) { v = std::fabs(to - v) < 0.004f ? to : v + (to - v) * blend; };
         approach(glow_[n], wanted_glow(cockpit, static_cast<int>(n), vr));
         approach(shown_[n], wanted_opacity(cockpit, static_cast<int>(n), vr));
     }
+}
 
-    // What stands on a panel is drawn in one picture with it: SteamVR would not know which of them is in front.
-    std::vector<std::optional<Seen::Flat>> flat;  // for each of `panels`
-    std::vector<int> order, picture(cockpit.instances().size(), -1);
-    for (const bool fixed : {false, true})
-        for (size_t n = 0; n < cockpit.instances().size(); ++n)
-            if ((cockpit.instances()[n].panel >= 0) == fixed) order.push_back(static_cast<int>(n));
-    for (const int n : order) {
-        const auto& i = cockpit.instances()[n];
-        const Pose world = cockpit.world(i);
-        ScenePanel panel;
-        panel.id = n;
-        panel.center = world.apply(i.type.center);
-        panel.radius = i.type.radius;
-        panel.fine = i.board && i.board->carries && !i.board->free;
-        const bool visible = shown_[n] > kInvisible;
-        if (!visible && i.holder < 0) continue;  // costs nothing
-        const Covering& made = covering(n);
-        const auto& pieces = models_.at(i.type.type);
-        if (visible) for (size_t k = 0; k < pieces.size(); ++k) {
-            const Piece& p = pieces[k];
-            if (p.node == kBlockNode || i.control->hidden(p.node) || (!i.control->two_handed() && p.node.ends_with(i.side() ? "_left" : "_right"))) continue;
-            const Pose at = place(i, world, p.node);
-            Item item{at, {1, 1, 1}, p.color, p.mesh, glow_[n]};
-            made.paint(item, made.coats.at(i.type.type)[k]);
-            item.backlit = backlit({p.color.r, p.color.g, p.color.b});
-            Color& c = item.color;
-            if (i.control->lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a}, item.backlit = Item::Backlit::Own;
-            if (const auto tint = i.control->tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a}, item.backlit = backlit(*tint);
-            panel.items.push_back(item);
-        }
-        if (visible) add_decoration(panel.items, cockpit, n);
-        if (const auto screen = i.control->screen(); visible && screen) add_screen(panel.items, world, *screen, vr.head());
-        // Fainter than its panel: the panel shows through, not the game behind it.
-        const bool veil = i.panel >= 0 && (opacity(n) < opacity(i.panel) || (made.cover.style == Style::Hologram && covering(i.panel).cover.style == Style::Metal));
-        for (Item& item : panel.items) item.opacity = shown_[n], item.veil = veil;
-        styled(panel.items, 0, made);
-        const size_t hands = panel.items.size();
-        // Drawn together with the control, so that fingers and handle cover each other correctly.
-        for (int hand = 0; hand < 2; ++hand) {
-            if (cockpit.held_by(hand) != n) continue;
-            const HandInput& h = vr.hand(hand);
-            panel.live = true;
-            add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device,
-                     h, i.control->seats_hand() && made.cover.style == Style::Hologram ? 0.4f : 0.8f, glove_opacity_held);  // the light of a hologram shows through the fingers
-        }
-        styled(panel.items, hands, coverings_.front());
-        for (Item& item : panel.items) item.night = backlight;
-        if (const int onto = i.panel >= 0 ? picture[i.panel] : -1; onto >= 0) {
-            auto& items = panels[onto].items;
-            // A stick reaches farther than a small panel; what is outside of the picture is not seen.
-            panels[onto].radius = std::max(panels[onto].radius, length(panel.center - panels[onto].center) + panel.radius);
-            items.insert(items.end(), panel.items.begin(), panel.items.end());
-            continue;
-        }
-        picture[n] = static_cast<int>(panels.size());
-        flat.resize(panels.size() + 1);
-        if (i.board)  // what lies on another panel is a little above it
-            flat.back() = Seen::Flat{rigid(world) * translation({0, 0.002f * (hinged(i.mount) ? 0.0f : static_cast<float>(cockpit.depth(n))), 0}), i.board->half_x, i.board->half_z};
-        panels.push_back(std::move(panel));
+// The model as the control stands now.
+void CockpitView::add_model(std::vector<Item>& items, const Cockpit& cockpit, int n) {
+    const auto& i = cockpit.instances()[n];
+    const Pose world = cockpit.world(i);
+    const Covering& made = covering(n);
+    const auto& pieces = models_.at(i.type.type);
+    for (size_t k = 0; k < pieces.size(); ++k) {
+        const Piece& p = pieces[k];
+        if (p.node == kBlockNode || i.control->hidden(p.node) || (!i.control->two_handed() && p.node.ends_with(i.side() ? "_left" : "_right"))) continue;
+        const Pose at = place(i, world, p.node);
+        Item item{at, {1, 1, 1}, p.color, p.mesh, glow_[n]};
+        made.paint(item, made.coats.at(i.type.type)[k]);
+        item.backlit = backlit({p.color.r, p.color.g, p.color.b});
+        Color& c = item.color;
+        if (i.control->lit(p.node)) item.surface = Surface::Plain, c = std::max({c.r, c.g, c.b}) < 0.7f ? Color{0.95f, 0.95f, 0.95f, c.a} : Color{0.02f, 0.02f, 0.02f, c.a}, item.backlit = Item::Backlit::Own;
+        if (const auto tint = i.control->tint(p.node)) item.surface = Surface::Plain, c = {tint->x, tint->y, tint->z, c.a}, item.backlit = backlit(*tint);
+        items.push_back(item);
     }
-    if (cockpit.menu()) {
-        ScenePanel panel;
-        panel.id = cockpit.menu_open() ? kMenuPanel : kWristPanel;
-        panel.center = cockpit.menu_pose().p;
-        panel.radius = cockpit.menu_open() ? Menu::kRadius : WristButton::kRadius;
-        add_decoration(panel.items, cockpit, Cockpit::kMenu);
-        styled(panel.items, 0, coverings_.front());
-        panels.push_back(std::move(panel));
-    }
-    for (int n = 0; n < 2; ++n) {
-        const HandInput& h = vr.hand(n);
-        if (!h.valid || cockpit.held_by(n) >= 0) continue;
-        const HandModel& model = hands_[n];
-        Pose device = h.device;
-        device.p = device.p + model.shift * model.pinching;
-        ScenePanel panel;
-        panel.id = kHandPanel + n;
-        panel.center = device.apply({0, 0, 0.09f});
-        panel.radius = kHandRadius;
-        panel.hand = model.pinching > 0 ? -1 : n;  // it stays with the lever
+}
+
+// A control with the hands that hold it. nullopt: it is not seen now.
+std::optional<ScenePanel> CockpitView::control_picture(const Cockpit& cockpit, int n, const IVrBackend& vr) {
+    const auto& i = cockpit.instances()[n];
+    const Pose world = cockpit.world(i);
+    ScenePanel panel;
+    panel.id = n;
+    panel.center = world.apply(i.type.center);
+    panel.radius = i.type.radius;
+    panel.fine = i.board && i.board->carries && !i.board->free;
+    const bool visible = shown_[n] > kInvisible;
+    if (!visible && i.holder < 0) return std::nullopt;  // costs nothing
+    const Covering& made = covering(n);
+    if (visible) add_model(panel.items, cockpit, n);
+    if (visible) add_decoration(panel.items, cockpit, n);
+    if (const auto screen = i.control->screen(); visible && screen) add_screen(panel.items, world, *screen, vr.head());
+    // Fainter than its panel: the panel shows through, not the game behind it.
+    const bool veil = i.panel >= 0 && (opacity(n) < opacity(i.panel) || (made.cover.style == Style::Hologram && covering(i.panel).cover.style == Style::Metal));
+    for (Item& item : panel.items) item.opacity = shown_[n], item.veil = veil;
+    style(panel.items, 0, made.cover);
+    const size_t hands = panel.items.size();
+    // Drawn together with the control, so that fingers and handle cover each other correctly.
+    for (int hand = 0; hand < 2; ++hand) {
+        if (cockpit.held_by(hand) != n) continue;
+        const HandInput& h = vr.hand(hand);
         panel.live = true;
-        add_hand(panel.items, n, device, h, 0.8f, glove_opacity);
-        if (const auto& p = cockpit.pointer(n); p.instance >= 0 && p.ray) {  // the beginning of the ray, out of the finger
-            const float half = std::min(length(p.at - h.aim.p) - kRayGap, kRayShown) / 2;
-            if (half > 0) panel.items.push_back({h.aim * translation({0, 0, -kRayGap - half}), {0.0006f, 0.0006f, half}, {0.2f, 0.8f, 1.0f, 1}, block_, 1.0f});
-        }
-        styled(panel.items, 0, coverings_.front());
-        if (cockpit.pinched_by(n) >= 0) {  // the lever once more, so that the fingers go round it
-            const auto& i = cockpit.instances()[cockpit.pinched_by(n)];
-            const std::string moving = i.type.params.value("moving_node", "");
-            const Covering& made = covering(cockpit.pinched_by(n));
-            const auto& pieces = models_.at(i.type.type);
-            const size_t from = panel.items.size();
-            for (size_t k = 0; k < pieces.size(); ++k)
-                if (const Piece& p = pieces[k]; p.node == moving) {
-                    panel.items.push_back({place(i, cockpit.world(i), p.node), {1, 1, 1}, p.color, p.mesh, 1.0f});
-                    made.paint(panel.items.back(), made.coats.at(i.type.type)[k]);
-                }
-            styled(panel.items, from, made);
-        }
-        for (Item& item : panel.items) item.night = backlight;
-        const size_t plates = panel.items.size();
-        if (n == 0 && cockpit.menu_open())  // the plates of the tool the menu comes from, along the forearm
-            for (int k = 0; k < 3; ++k)
-                panel.items.push_back({h.device * translation({0.042f, 0, 0.125f + 0.032f * static_cast<float>(k)}) * rotation({0, 0, 1}, -90),
-                                       {0.030f - 0.004f * static_cast<float>(k), 0.0012f, 0.013f}, {0.5f, 0.5f, 0.5f, 1}, block_, 1.0f});
-        styled(panel.items, plates, coverings_.front());
-        panels.push_back(std::move(panel));
+        add_hand(panel.items, hand, cockpit.shown_palm(hand) * inverse(h.pose) * h.device,
+                 h, i.control->seats_hand() && made.cover.style == Style::Hologram ? 0.4f : 0.8f, glove_opacity_held);  // the light of a hologram shows through the fingers
     }
-    flat.resize(panels.size());
+    style(panel.items, hands, coverings_.front().cover);
+    for (Item& item : panel.items) item.night = backlight;
+    return panel;
+}
+
+ScenePanel CockpitView::menu_picture(const Cockpit& cockpit) {
+    ScenePanel panel;
+    panel.id = cockpit.menu_open() ? kMenuPanel : kWristPanel;
+    panel.center = cockpit.menu_pose().p;
+    panel.radius = cockpit.menu_open() ? Menu::kRadius : WristButton::kRadius;
+    add_decoration(panel.items, cockpit, Cockpit::kMenu);
+    style(panel.items, 0, coverings_.front().cover);
+    return panel;
+}
+
+// A hand that holds nothing, with its ray, and the lever of a switch between its fingers.
+ScenePanel CockpitView::hand_picture(const Cockpit& cockpit, int n, const HandInput& h) {
+    const HandModel& model = hands_[n];
+    Pose device = h.device;
+    device.p = device.p + model.shift * model.pinching;
+    ScenePanel panel;
+    panel.id = kHandPanel + n;
+    panel.center = device.apply({0, 0, 0.09f});
+    panel.radius = kHandRadius;
+    panel.hand = model.pinching > 0 ? -1 : n;  // it stays with the lever
+    panel.live = true;
+    add_hand(panel.items, n, device, h, 0.8f, glove_opacity);
+    if (const auto& p = cockpit.pointer(n); p.instance >= 0 && p.ray) {  // the beginning of the ray, out of the finger
+        const float half = std::min(length(p.at - h.aim.p) - kRayGap, kRayShown) / 2;
+        if (half > 0) panel.items.push_back({h.aim * translation({0, 0, -kRayGap - half}), {0.0006f, 0.0006f, half}, {0.2f, 0.8f, 1.0f, 1}, block_, 1.0f});
+    }
+    style(panel.items, 0, coverings_.front().cover);
+    if (cockpit.pinched_by(n) >= 0) {  // the lever once more, so that the fingers go round it
+        const auto& i = cockpit.instances()[cockpit.pinched_by(n)];
+        const std::string moving = i.type.params.value("moving_node", "");
+        const Covering& made = covering(cockpit.pinched_by(n));
+        const auto& pieces = models_.at(i.type.type);
+        const size_t from = panel.items.size();
+        for (size_t k = 0; k < pieces.size(); ++k)
+            if (const Piece& p = pieces[k]; p.node == moving) {
+                panel.items.push_back({place(i, cockpit.world(i), p.node), {1, 1, 1}, p.color, p.mesh, 1.0f});
+                made.paint(panel.items.back(), made.coats.at(i.type.type)[k]);
+            }
+        style(panel.items, from, made.cover);
+    }
+    for (Item& item : panel.items) item.night = backlight;
+    const size_t plates = panel.items.size();
+    if (n == 0 && cockpit.menu_open())  // the plates of the tool the menu comes from, along the forearm
+        for (int k = 0; k < 3; ++k)
+            panel.items.push_back({h.device * translation({0.042f, 0, 0.125f + 0.032f * static_cast<float>(k)}) * rotation({0, 0, 1}, -90),
+                                   {0.030f - 0.004f * static_cast<float>(k), 0.0012f, 0.013f}, {0.5f, 0.5f, 0.5f, 1}, block_, 1.0f});
+    style(panel.items, plates, coverings_.front().cover);
+    return panel;
+}
+
+// Which picture is before which, and what of the ones in front cuts into those behind.
+void CockpitView::stack(std::vector<ScenePanel>& panels, const std::vector<std::optional<Seen::Flat>>& flat, const Pose& head) {
     std::vector<Seen> seen;
     for (size_t k = 0; k < panels.size(); ++k) seen.push_back({flat[k] ? flat[k]->pose.p : panels[k].center, panels[k].radius, flat[k]});
-    const std::vector<int> layers = drawing_order(seen, vr.head().p);
-    const Vec3 eye = vr.head().p;
+    const std::vector<int> layers = drawing_order(seen, head.p);
+    const Vec3 eye = head.p;
     for (size_t k = 0; k < panels.size(); ++k) {
         panels[k].layer = layers[k];
         if (panels[k].id >= kMenuPanel) continue;  // hands and the menu are always seen as a whole
@@ -398,6 +388,46 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
                 if (!item.text && item.opacity >= kHides) panels[k].hiding.push_back(item);
         }
     }
+}
+
+std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBackend& vr) {
+    const auto now = std::chrono::steady_clock::now();
+    const float passed = std::chrono::duration<float>(now - last_).count();
+    last_ = now;
+    for (int n = 0; n < 2; ++n)
+        if (hands_[n].now && vr.hand(n).valid) pinch(n, cockpit, vr.hand(n), 1 - std::exp(-passed / kPinchSeconds));
+    light_up(cockpit, vr, 1 - std::exp(-passed / kGlowSeconds));
+
+    std::vector<ScenePanel> panels;
+    // What stands on a panel is drawn in one picture with it: SteamVR would not know which of them is in front.
+    std::vector<std::optional<Seen::Flat>> flat;  // for each of `panels`
+    std::vector<int> order, picture(cockpit.instances().size(), -1);
+    for (const bool fixed : {false, true})
+        for (size_t n = 0; n < cockpit.instances().size(); ++n)
+            if ((cockpit.instances()[n].panel >= 0) == fixed) order.push_back(static_cast<int>(n));
+    for (const int n : order) {
+        const auto& i = cockpit.instances()[n];
+        std::optional<ScenePanel> drawn = control_picture(cockpit, n, vr);
+        if (!drawn) continue;
+        ScenePanel& panel = *drawn;
+        if (const int onto = i.panel >= 0 ? picture[i.panel] : -1; onto >= 0) {
+            auto& items = panels[onto].items;
+            // A stick reaches farther than a small panel; what is outside of the picture is not seen.
+            panels[onto].radius = std::max(panels[onto].radius, length(panel.center - panels[onto].center) + panel.radius);
+            items.insert(items.end(), panel.items.begin(), panel.items.end());
+            continue;
+        }
+        picture[n] = static_cast<int>(panels.size());
+        flat.resize(panels.size() + 1);
+        if (i.board)  // what lies on another panel is a little above it
+            flat.back() = Seen::Flat{rigid(cockpit.world(i)) * translation({0, 0.002f * (hinged(i.mount) ? 0.0f : static_cast<float>(cockpit.depth(n))), 0}), i.board->half_x, i.board->half_z};
+        panels.push_back(std::move(panel));
+    }
+    if (cockpit.menu()) panels.push_back(menu_picture(cockpit));
+    for (int n = 0; n < 2; ++n)
+        if (vr.hand(n).valid && cockpit.held_by(n) < 0) panels.push_back(hand_picture(cockpit, n, vr.hand(n)));
+    flat.resize(panels.size());
+    stack(panels, flat, vr.head());
     return panels;
 }
 

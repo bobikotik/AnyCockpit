@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "core/order.h"
 #include "interact/cockpit.h"
 #include "platform/screens.h"
 #include "render/glove.h"
@@ -50,7 +51,14 @@ private:
     };
     const Covering& covering(int instance) const { return coverings_[covered_.at(static_cast<size_t>(instance))]; }
     float opacity(int instance) const { return looks_.at(static_cast<size_t>(instance)).opacity; }
+    // Each makes one picture of the scene, or a part of it.
+    std::optional<ScenePanel> control_picture(const Cockpit& cockpit, int instance, const IVrBackend& vr);
+    ScenePanel menu_picture(const Cockpit& cockpit);
+    ScenePanel hand_picture(const Cockpit& cockpit, int which, const HandInput& hand);
+    void add_model(std::vector<Item>& items, const Cockpit& cockpit, int instance);
     void add_decoration(std::vector<Item>& items, const Cockpit& cockpit, int instance);  // or Cockpit::kMenu
+    void light_up(const Cockpit& cockpit, const IVrBackend& vr, float blend);
+    static void stack(std::vector<ScenePanel>& panels, const std::vector<std::optional<Seen::Flat>>& flat, const Pose& head);
     struct Dressed {
         HandMesh mesh;
         int id = -1, watch = -1;
