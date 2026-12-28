@@ -1,0 +1,10 @@
+{
+  "name": "Festive",
+  "parts": {
+    "body": {"color": [0.012, 0.07, 0.03], "finish": "paint"},
+    "grip": {"color": [0.28, 0.012, 0.012], "finish": "leather"},
+    "parts": {"color": [0.62, 0.4, 0.12], "finish": "metal"},
+    "trim": {"color": [0.85, 0.82, 0.74], "finish": "metal"},
+    "inset": {"color": [0.008, 0.028, 0.014], "finish": "leather"}
+  }
+}

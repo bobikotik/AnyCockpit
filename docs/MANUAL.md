@@ -80,6 +80,8 @@ All of them come from "Add a control" in the menu. A name that is a link leads t
 | [Desktop window](#a-window-of-the-desktop) | [Yoke](#yoke) | [Handbrake](#handbrake) | [Media keys](#media-keys) |
 | <img src="controls/throttle-twin.png" alt="Twin throttle" width="200"> | <img src="controls/gear-lever.png" alt="Landing gear lever" width="200"> | <img src="controls/pull-handle.png" alt="Pull handle" width="200"> | <img src="controls/mfd.png" alt="MFD display" width="200"> |
 | [Twin throttle](#twin-throttle) | [Landing gear lever](#landing-gear-lever) | [Pull handle](#pull-handle) | [MFD display](#mfd-display) |
+| <img src="controls/coffee-mug.png" alt="Mug of coffee" width="200"> | <img src="controls/drink-can.png" alt="Can of drink" width="200"> | <img src="controls/christmas-tree.png" alt="Christmas tree" width="200"> | <img src="controls/mistletoe.png" alt="Mistletoe" width="200"> |
+| [Mug of coffee](#trinkets) | [Can of drink](#trinkets) | [Christmas tree](#trinkets) | [Mistletoe](#trinkets) |
 
 ### Floor joystick
 
@@ -315,9 +317,18 @@ The profile `table` is an example. In a profile file the panel has `"layout": "f
 
 It is only to look at: a hand or the ray does nothing to it, so the game never loses the keyboard. A minimised window stands still; a covered one normally goes on. Protected video stays black. Of several windows of one program the one used last is shown. Fewer pictures a second cost less; what does not change, or is behind you, costs almost nothing.
 
+### Trinkets
+
+They do nothing for the game and take no buttons of it: they are for the mood.
+
+- **Mug of coffee** and **can of drink** stand in a holder. Take one with the grip and move it as you like; let go, and it flies back to its holder. The coffee stays level when you tilt the mug.
+- **Christmas tree** and **mistletoe** sway when you steer, with a joystick, a yoke, a wheel or a handlebar: outwards in a turn, towards you when the nose goes up. They can be flicked with a finger. "Swing" and the lights of the tree are under "Properties".
+
+All of them stand on panels too, in the cells or anywhere on a table.
+
 ### Look
 
-There are two styles, switched on the fly on the tab "Look" → "Controls": **hologram**, a dark base with glowing edges, and **solid**, whose edges light up near a hand. A solid cockpit has a material, chosen in the same place: steel, aluminium, carbon, olive, desert, wood and brass, white, racing.
+There are two styles, switched on the fly on the tab "Look" → "Controls": **hologram**, a dark base with glowing edges, and **solid**, whose edges light up near a hand. A solid cockpit has a material, chosen in the same place: steel, aluminium, carbon, olive, desert, wood and brass, white, racing, festive.
 
 ![Materials](materials.png)
 
@@ -333,7 +344,7 @@ A material of your own is one file, without building anything: copy `assets\mate
 
 ![Gloves](gloves.png)
 
-"Gloves" on the tab "Look" dresses the hands, whatever the style: neutral ones for any cockpit, a pilot's, tactical ones with hard knuckles, a spacesuit whose lines shine in the colour of the profile, or bare hands that look like the controls. They are kept in the profile too (`gloves`).
+"Gloves" on the tab "Look" dresses the hands, whatever the style: neutral ones for any cockpit, a pilot's, tactical ones with hard knuckles, a spacesuit whose lines shine in the colour of the profile, Santa's, or bare hands that look like the controls. They are kept in the profile too (`gloves`).
 
 They have a main and a second colour as well (`glove_colors`): the fabric, and what stands out on it.
 
@@ -353,7 +364,7 @@ Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 
 
 Your profiles are in the folder `profiles`. At the first start it is filled with the ready ones from `templates`; later only new ones are added. To get an original profile back, copy its `.json` from `templates` to `profiles`.
 
-Ready sets: `hotas` (joystick and throttle), `table` (the same on a table with angled consoles), `hosas` (two joysticks: the right one is the first vJoy device, the left one the second), `xbox` (gamepad: the middle of the throttle is neutral, forward is the right trigger, back the left one), `helicopter` (collective and cyclic), `yoke` (yoke, throttle, flaps, trim), `car` and `car-xbox` (steering wheel, gear shifter, handbrake, for driving simulators and for games with a gamepad), `race` (racing wheel, sequential shifter, switches for the setup of the car), `moto` (handlebar), `sw-xw` (floor joystick, throttle, S-foils, shields and power), `sw-tf` (yoke with the yaw on its triggers and the fire under the thumbs, a throttle for two engines). The last four, and the panels of `hotas`, `hosas` and `car`, have not been tried in a headset yet. On the tab "Profile" you can also start with an empty one.
+Ready sets: `hotas` (joystick and throttle), `table` (the same on a table with angled consoles), `hosas` (two joysticks: the right one is the first vJoy device, the left one the second), `xbox` (gamepad: the middle of the throttle is neutral, forward is the right trigger, back the left one), `helicopter` (collective and cyclic), `yoke` (yoke, throttle, flaps, trim), `car` and `car-xbox` (steering wheel, gear shifter, handbrake, for driving simulators and for games with a gamepad), `race` (racing wheel, sequential shifter, switches for the setup of the car), `moto` (handlebar), `sw-xw` (floor joystick, throttle, S-foils, shields and power), `sw-tf` (yoke with the yaw on its triggers and the fire under the thumbs, a throttle for two engines), `festive` (joystick and throttle in red, green and gold, with [trinkets](#trinkets), for the New Year and Christmas). The last five, and the panels of `hotas`, `hosas` and `car`, have not been tried in a headset yet. On the tab "Profile" you can also start with an empty one.
 
 While a game is running, "Copy for …" saves the current set under its name, and "Keep for …" ties the open profile to it. From then on it loads by itself as soon as AnyCockpit sees that game, unless there are unsaved changes. AnyCockpit itself is only started by hand.
 
@@ -366,5 +377,5 @@ Which profile belongs to which game, and the last profile, are kept in `user.jso
 ## Profile files
 
 - `profiles\hotas.json`: which controls there are, where (metres from the head: right, up, back) and what they are bound to. Another profile: `AnyCockpit.exe --profile name`. `"haptics"` is the strength of the vibration, from 0 (off) to 2, `"game_vibration"` that of the game (see Look), from 0 to 1, `"sound"` the volume of the clicks, from 0 to 1.
-- Look: `"style": "hologram"` or `"metal"`, with it `"material": "steel"` or another file of `assets\materials`. Controls light up as a hand comes near and are brightest while in use. `"gloves": "neutral"`, `"flight"`, `"tactical"`, `"suit"` or `"plain"` (like the controls). `"watch": "left"`, `"right"` or `"off"`. `style`, `material`, `material_colors` and `opacity` can also stand in the line of one control, for it alone (or for a panel with everything on it).
+- Look: `"style": "hologram"` or `"metal"`, with it `"material": "steel"` or another file of `assets\materials`. Controls light up as a hand comes near and are brightest while in use. `"gloves": "neutral"`, `"flight"`, `"tactical"`, `"suit"`, `"santa"` or `"plain"` (like the controls). `"watch": "left"`, `"right"` or `"off"`. `style`, `material`, `material_colors` and `opacity` can also stand in the line of one control, for it alone (or for a panel with everything on it).
 - Targets: `vjoy:1:axis:X` (X Y Z RX RY RZ SL0 SL1), `vjoy:1:button:5`, `key:LCtrl+G`, `key:Home, PageUp, PageUp` (one after the other), `xbox:1:axis:LX` (LX LY RX RY LT RT), `xbox:1:button:A`. `"invert": true` turns an axis round, `"part": "+"` or `"-"` takes only one half of it. `"when": "kind.pos_2"` lets it work only while that channel is on, so one switch can choose what another one does.

@@ -1,0 +1,10 @@
+{
+  "name": "Santa",
+  "zones": {
+    "back": {"color": [0.36, 0.012, 0.012]},
+    "palm": {"color": [0.26, 0.01, 0.01]},
+    "fingertips": {"color": [0.36, 0.012, 0.012]},
+    "cuff": {"color": [0.45, 0.445, 0.43], "raise_mm": 4},
+    "strap": {"color": [0.45, 0.445, 0.43], "raise_mm": 4}
+  }
+}
