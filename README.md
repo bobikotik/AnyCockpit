@@ -19,7 +19,7 @@ A virtual cockpit on top of any SteamVR game: joystick, throttle, steering wheel
 
 Each of them close up is in the [manual](docs/MANUAL.md#all-controls).
 
-Tested on a Quest 3 through Virtual Desktop and SteamVR. There are bindings for Valve Index and Steam Frame, but they have not been tried on those controllers. [Hands without controllers](docs/MANUAL.md#hands-without-controllers) are an experiment.
+Tested on a Quest 3 through Virtual Desktop and SteamVR. There are bindings for Valve Index and Steam Frame, and SteamVR translates those of the Quest for Pico, PS VR2 Sense, HP Reverb G2 and Vive Focus 3, but none of these controllers has been tried. On a Steam Frame the lower button of the D-pad is X, the other three are Y. [Hands without controllers](docs/MANUAL.md#hands-without-controllers) are an experiment.
 
 > **Made with AI.** The code, models, profiles and documentation of AnyCockpit were written by the AI Claude (Anthropic) in Claude Code, on tasks from and under the direction of the author, who tested the program in the headset and in games.
 
