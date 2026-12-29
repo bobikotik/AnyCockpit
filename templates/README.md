@@ -4,9 +4,9 @@ Everything needed to make a profile without a headset and without reading the co
 
 | File | What it is |
 |---|---|
-| `*.json` | general profiles, ready to use. A profile is which controls there are, where, and what they are bound to |
+| `*.json` | templates: general cockpits, ready to use. `kind` (`aircraft`, `space`, `car`, `gamepad`) and `about` say where one stands in the menu. A profile is which controls there are, where, and what they are bound to |
 | `blank/xbox.json`, `blank/vjoy.json`, `blank/NOTES.md` | what to start from |
-| `../profiles/` | the player's working profiles: these are what AnyCockpit reads. `profiles` is filled from this folder at the first start |
+| `../profiles/` | the player's own profiles, those for a game in a folder with its name. The templates are not copied there |
 | `../examples/GAME/` | ready profiles for games, only in the repository: the profile, `README.md` with controls, setup, sources and what has not been checked, and in `game/` the settings file of the game |
 | `REFERENCE.md` | all controls, channels, settings and targets; made from the code, do not edit by hand |
 
@@ -14,8 +14,8 @@ Everything needed to make a profile without a headset and without reading the co
 
 ## What the result must be
 
-1. `profiles/NAME.json`: the check finds no errors or warnings, and every note of the check makes sense.
-2. A note after the model of `blank/NOTES.md`: `profiles/NAME.md`, or `examples/GAME/README.md` in the repository.
+1. `profiles/GAME/NAME.json`: the check finds no errors or warnings, and every note of the check makes sense.
+2. A note after the model of `blank/NOTES.md`: `profiles/GAME/NAME.md`, or `examples/GAME/README.md` in the repository.
 3. If the game has to be set up, exact instructions; and if its settings are in a file that can be understood, that file with the bindings in it, in `game/` beside the profile, and where to put it. Nothing personal in it: no other joysticks, identifiers or paths of this computer. No scripts.
 
 ## What not to do
@@ -51,7 +51,7 @@ Everything needed to make a profile without a headset and without reading the co
 
 Actions that a gamepad does not have are bound to keys. Do not mix `vjoy` and `xbox` without need: the game will see two devices.
 
-Copy the template from `templates/blank` to `profiles/NAME.json` and fill in `name` (like the file name) and `games`.
+Copy the template from `templates/blank` to `profiles/GAME/NAME.json` (`GAME` is the folder of the game, `NAME` also for a second profile of it) and fill in `name` (like the file name) and `games`.
 
 ### 3. Lay out the actions
 
@@ -131,8 +131,8 @@ Places tried in the headset are in the templates:
 ### 7. Check
 
 ```
-build\bin\AnyCockpit-cli.exe --check NAME
-build\bin\AnyCockpit-cli.exe --profile NAME --picture build\pictures\NAME
+build\bin\AnyCockpit-cli.exe --check "GAME/NAME"
+build\bin\AnyCockpit-cli.exe --profile "GAME/NAME" --picture build\pictures\NAME
 ```
 
 `--check` finds wrong channels and targets, misspelled fields, places out of reach, forgotten bindings. Exit code 1 means there is an error. Fix errors and warnings and read every note: "from several channels" and "free" may be intended, but may also be a mistake.

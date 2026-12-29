@@ -52,6 +52,12 @@ std::set<std::string> all_texts() {
         }
     }
     for (const auto& [section, name] : sections()) found.insert(name);
+    for (const auto& [kind, name] : template_kinds()) found.insert(name);
+    for (const Template& t : load_templates(kRoot / "templates")) {
+        CHECK_FALSE(t.kind.empty());
+        CHECK_FALSE(t.about.empty());
+        found.insert(t.about);
+    }
     for (const Behavior& b : behaviors())
         for (const ChannelInfo& c : b.channels) found.insert(c.name);
     for (const Glove& g : load_gloves(kRoot / "assets/gloves")) found.insert(g.name);

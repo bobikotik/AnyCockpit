@@ -28,7 +28,7 @@ extern const std::array<NamedColor, 12> kCovers;  // for controls and gloves
 class Editor {
 public:
     // `file` is the profile that is loaded in the cockpit, `memory_file` the user.json that `memory` was read from.
-    Editor(Cockpit& cockpit, Profile profile, std::filesystem::path file, Memory memory, std::filesystem::path memory_file);
+    Editor(Cockpit& cockpit, Profile profile, std::filesystem::path file, Memory memory, std::filesystem::path memory_file, const std::filesystem::path& folder = {});  // `folder`: of the profiles, if the file is in one of a game or a template
 
     void offer(std::vector<Glove> gloves, std::vector<Material> materials) { gloves_ = std::move(gloves), materials_ = std::move(materials); }
 
@@ -60,7 +60,9 @@ public:
     const std::string& game() const { return game_; }
     bool kept_for_game() const { return !game_.empty() && library_.profile_for(game_) == file_name(); }
     void keep_for_game(bool keep) { keep_for_game(keep ? file_name() : std::string()); }
-    std::string file_name() const;  // of the profile, without .json
+    std::string file_name() const;  // of the profile, as the Library calls it
+    std::string shown_name() const;  // the same for people
+    const Library& library() const { return library_; }
     void say(const std::string& text);  // shown for a few seconds
     std::string message() const { return status_left_ > 0 ? status_ : ""; }
     void pass_time(float dt) { status_left_ -= dt; }  // while there is no headset to call update()
@@ -75,7 +77,7 @@ public:
     void show(int page, int section = 1);  // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock, Size, General };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock, Size, General, Templates, Games };
     enum class Tab { Cockpit, Control, Look, Profile, General };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -117,6 +119,12 @@ private:
     void xbox_page();
     void add_page();
     void profiles_page();
+    void templates_page();
+    void games_page();  // which one the profile is for
+    void take_new(const std::string& file_name, Profile profile);  // for the running game, if there is one
+    std::string place_for_new() const;  // the game
+    void move_profile(const std::string& game);
+    void rename_game(const std::string& name);
     void look_page();
     void general_page();
     void show_transparency(int row);  // takes two rows
@@ -198,6 +206,9 @@ private:
     int mark_ = 1;  // whose settings are shown on the page of the positions
     bool typing_ = false;   // a name is undone as a whole, not by letters
     bool naming_profile_ = false;
+    enum class NamingGame { No, New, Old } naming_game_ = NamingGame::No;
+    std::string open_game_;  // whose profiles the list shows; "": those without a game
+    std::string kind_ = "aircraft";  // of the templates shown
     std::string draft_;     // of the name of the profile: a file is not renamed letter by letter
     std::string letters_;   // code of the language whose letters are shown
     struct Question { std::vector<std::string> lines; std::string title, yes; Menu::Action action; Page back = Page::Main; std::string other = {}; Menu::Action other_action = nullptr; } question_;

@@ -343,6 +343,7 @@ TEST_CASE("the mode of the throttle") {
 TEST_CASE("a new handlebar gets its axes") {
     Rig r;
     r.tap("Profile");
+    r.tap("New...");
     r.tap("New, empty");
     r.pick("Handlebar, sport");
     const Profile& p = r.editor->profile();

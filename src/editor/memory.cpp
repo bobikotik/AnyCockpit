@@ -1,5 +1,7 @@
 #include "editor/memory.h"
 
+#include <utility>
+
 #include "core/config.h"
 
 namespace anycockpit {
@@ -17,24 +19,30 @@ Memory Memory::load(const std::filesystem::path& file) {
 }
 
 void Memory::save(const std::filesystem::path& file) const {
-    write_file(file, nlohmann::json{{"profile", profile}, {"games", games}, {"detailed_log", detailed_log}, {"language", language}, {"templates", templates}}.dump(2) + "\n");
+    write_file(file, nlohmann::json{{"profile", profile}, {"games", games}, {"detailed_log", detailed_log}, {"language", language}}.dump(2) + "\n");
 }
 
-std::vector<std::string> add_new_templates(const std::filesystem::path& root, Memory& memory) {
-    const bool new_player = !std::filesystem::exists(root / "user.json") && profile_names(root / "profiles").empty();
-    const auto mine = player_profiles(root), templates = root / "templates";
-    std::vector<std::string> added;
-    if (!std::filesystem::exists(templates)) return added;
-    for (const auto& e : std::filesystem::directory_iterator(templates)) {
-        if (e.path().extension() != ".json") continue;
-        const auto text = e.path().stem().u8string();
-        const std::string name(text.begin(), text.end());
-        if (!memory.templates.insert(name).second || std::filesystem::exists(mine / e.path().filename())) continue;
-        std::filesystem::copy_file(e.path(), mine / e.path().filename());
-        added.push_back(name);
+std::vector<std::string> leave_templates(const std::filesystem::path& root, Memory& memory) {
+    if (!std::filesystem::exists(root / "user.json") && profile_names(root / "profiles").empty()) memory.profile = kFirstProfile;
+    const auto mine = player_profiles(root), bin = mine / kDeleted;
+    std::vector<std::string> left;
+    for (const std::string& name : std::exchange(memory.templates, {})) {
+        const auto copy = mine / utf8_path(name + ".json"), ready = root / "templates" / utf8_path(name + ".json");
+        try {
+            if (!std::filesystem::exists(copy) || !std::filesystem::exists(ready) || std::filesystem::exists(bin / copy.filename())) continue;
+            if (to_text(parse_profile(read_json(copy))) != to_text(parse_profile(read_json(ready)))) continue;  // the player has changed it, or it is of an older version
+            std::filesystem::create_directories(bin);
+            std::filesystem::rename(copy, bin / copy.filename());
+        } catch (const std::exception&) {  // then it stays
+            continue;
+        }
+        const std::string now = "template:" + name;
+        if (memory.profile == name) memory.profile = now;
+        for (auto& [game, profile] : memory.games)
+            if (profile == name) profile = now;
+        left.push_back(name);
     }
-    if (new_player && std::filesystem::exists(mine / (std::string(kFirstProfile) + ".json"))) memory.profile = kFirstProfile;
-    return added;
+    return left;
 }
 
 std::string short_name(const std::string& executable) {

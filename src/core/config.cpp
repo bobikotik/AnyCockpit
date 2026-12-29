@@ -112,24 +112,36 @@ std::map<std::string, ControlType> load_control_types(const std::filesystem::pat
 }
 
 std::filesystem::path player_profiles(const std::filesystem::path& root) {
-    const auto folder = root / "profiles", templates = root / "templates";
+    const auto folder = root / "profiles";
     std::filesystem::create_directories(folder);
-    for (const auto& e : std::filesystem::directory_iterator(folder))
-        if (e.path().extension() == ".json") return folder;
-    if (std::filesystem::exists(templates))
-        for (const auto& e : std::filesystem::directory_iterator(templates))
-            if (e.path().extension() == ".json") std::filesystem::copy_file(e.path(), folder / e.path().filename());
     return folder;
 }
 
+bool is_deleted(std::string folder) {
+    std::transform(folder.begin(), folder.end(), folder.begin(), [](unsigned char c) { return c < 128 ? static_cast<char>(std::tolower(c)) : static_cast<char>(c); });
+    return folder == kDeleted;
+}
+
 std::vector<std::string> profile_names(const std::filesystem::path& folder) {
-    std::vector<std::string> names;
+    std::vector<std::string> games, all;
     std::error_code ignored;
-    for (const auto& e : std::filesystem::directory_iterator(folder, ignored)) {
-        const auto name = e.path().stem().u8string();
-        if (e.path().extension() == ".json") names.emplace_back(name.begin(), name.end());
-    }
-    return names;
+    const auto text = [](const std::filesystem::path& p) {
+        const auto s = p.u8string();
+        return std::string(s.begin(), s.end());
+    };
+    const auto look = [&](const std::filesystem::path& where, const std::string& before, std::vector<std::string>& to) {
+        std::vector<std::string> found;
+        for (const auto& e : std::filesystem::directory_iterator(where, ignored))
+            if (e.path().extension() == ".json" && !e.is_directory(ignored)) found.push_back(before + text(e.path().stem()));
+        std::sort(found.begin(), found.end());
+        to.insert(to.end(), found.begin(), found.end());
+    };
+    for (const auto& e : std::filesystem::directory_iterator(folder, ignored))
+        if (e.is_directory(ignored) && !is_deleted(text(e.path().filename()))) games.push_back(text(e.path().filename()));
+    std::sort(games.begin(), games.end());
+    for (const std::string& game : games) look(folder / utf8_path(game), game + "/", all);
+    look(folder, "", all);
+    return all;
 }
 
 Wrist parse_wrist(const std::string& s) {

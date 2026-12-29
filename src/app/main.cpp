@@ -1,6 +1,6 @@
 // AnyCockpit: virtual controls over any SteamVR game.
 //
-//   AnyCockpit.exe [--profile NAME]    profiles/NAME.json instead of the last one; the first start fills profiles/ from templates/
+//   AnyCockpit.exe [--profile NAME]    profiles/NAME.json instead of the last one; NAME may be Game/name or the name of a template
 //   --log                         detailed log, as the box in the window, but only this time
 //   --offline                     do not connect to SteamVR: only the window
 //
@@ -116,9 +116,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     try {  // not worth stopping for
         const auto file = root / "user.json";
         Memory memory = Memory::load(file);
-        const auto known = memory.templates;
-        for (const std::string& name : add_new_templates(root, memory)) logf("New ready profile: %s", name.c_str());
-        if (memory.templates != known) memory.save(file);
+        const bool copies = !memory.templates.empty() || !std::filesystem::exists(file);
+        for (const std::string& name : leave_templates(root, memory)) logf("Unchanged copy of the template '%s' moved to profiles/deleted", name.c_str());
+        if (copies) memory.save(file);
     } catch (const std::exception& e) {
         logf("Templates: %s", e.what());
     }

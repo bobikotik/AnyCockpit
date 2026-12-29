@@ -34,7 +34,7 @@ void choose_language(const std::filesystem::path& root, const std::string& code)
 
 Engine::Engine(const std::filesystem::path& root, EngineOptions options) : root_(root), options_(std::move(options)) {
     const std::filesystem::path folder = player_profiles(root_);
-    const auto file = [&](const std::string& name) { return folder / utf8_path(name + ".json"); };
+    const auto file = [&](const std::string& name) { return profile_file(root_, name); };
     const std::filesystem::path memory_file = root_ / "user.json";
     Memory memory;
     try {
@@ -51,7 +51,7 @@ Engine::Engine(const std::filesystem::path& root, EngineOptions options) : root_
     const auto load = [&] {
         const Profile profile = parse_profile(read_json(file(name)), types);
         cockpit_ = std::make_unique<Cockpit>(profile, types);
-        editor_ = std::make_unique<Editor>(*cockpit_, profile, file(name), memory, memory_file);
+        editor_ = std::make_unique<Editor>(*cockpit_, profile, file(name), memory, memory_file, folder);
         editor_->offer(looks_.gloves, looks_.materials);
         editor_->offer_windows(open_windows);
     };
@@ -59,12 +59,12 @@ Engine::Engine(const std::filesystem::path& root, EngineOptions options) : root_
         load();
     } else {
         try {
-            if (name.empty() || !std::filesystem::exists(file(name))) name = "hotas";
+            if (name.empty() || !std::filesystem::exists(file(name))) name = "template:hotas";
             load();
         } catch (const std::exception& e) {
-            if (name == "hotas") throw;
+            if (name == "template:hotas") throw;
             logf("%s", e.what());
-            failed = std::exchange(name, "hotas");
+            failed = std::exchange(name, "template:hotas");
             load();
         }
     }
@@ -122,6 +122,8 @@ void Engine::publish() {
         const bool repaired = (seen_.vjoy == DriverState::Ready && last.vjoy != DriverState::Ready) || (seen_.xbox_driver && !last.xbox_driver);
         if (repaired && running_) outputs_.clear(), outputs_ = make_outputs();
     }
+    s.shown_file = editor_->shown_name();
+    for (const Template& t : editor_->library().templates()) s.templates.emplace_back(t.id, t.name);
     s.profiles = seen_.profiles, s.vjoy = seen_.vjoy, s.xbox_driver = seen_.xbox_driver;
     const Profile& p = editor_->profile();
     s.look.cover.style = p.cover.style, s.look.cover.material = p.cover.material, s.look.gloves = p.gloves, s.look.watch = p.watch, s.look.color = p.color, s.look.opacity = p.opacity, s.look.reveal = p.reveal;

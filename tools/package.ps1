@@ -1,6 +1,6 @@
 # Packs a release for players: build\package\AnyCockpit-<version>.zip. Run build.bat first.
-# Templates, models and the script are taken from the last commit. The player's own profiles\ stays out: AnyCockpit fills it from
-# templates\ at the first start, so unpacking a new version over an old one keeps the profiles.
+# Templates, models and the script are taken from the last commit. The player's own profiles\ stays out,
+# so unpacking a new version over an old one keeps the profiles.
 # examples\ (ready profiles for games) is only in the repository.
 #   powershell -ExecutionPolicy Bypass -File tools\package.ps1
 $ErrorActionPreference = 'Stop'

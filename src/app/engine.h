@@ -23,7 +23,9 @@ struct Status {
     bool running = false;  // with a headset
     float fps = 0, gpu_ms = 0;  // 0: not measured yet
     std::string game, file, message, language;
-    std::vector<std::string> profiles;
+    std::vector<std::string> profiles;   // see Library
+    std::vector<std::pair<std::string, std::string>> templates;  // and their names
+    std::string shown_file;  // for people
     Profile look;  // without controls and bindings
     bool unsaved = false, kept_for_game = false, detailed_log = false, uses_xbox = false, xbox_driver = false;
     DriverState vjoy = DriverState::Missing;

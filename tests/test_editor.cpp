@@ -342,6 +342,7 @@ TEST_CASE("pressing between menu buttons does not reach what is behind") {
 TEST_CASE("a floor stick is put on the floor") {
     Rig r;
     r.tap("Profile");
+    r.tap("New...");
     r.tap("New, empty");
     r.pick("Joystick, on the desk");
     const Pose desk = r.control("stick").pose;

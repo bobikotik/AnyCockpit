@@ -9,6 +9,7 @@
 #include "platform/log.h"
 #include "app/single.h"
 #include "editor/check.h"
+#include "editor/library.h"
 #include "render/renderer.h"
 #include "vr/desktop_backend.h"
 #include "vr/openvr_backend.h"
@@ -19,7 +20,7 @@ namespace {
 
 constexpr const char* kHelp =
     "  --check NAME                  report what is wrong with a profile; exit code 1 if it cannot work\n"
-    "  --profile NAME                profiles/NAME.json for the commands below\n"
+    "  --profile NAME                profiles/NAME.json for the commands below, also GAME/NAME, or else templates/NAME.json\n"
     "  --picture FOLDER              save how the profile looks to its pilot\n"
     "  --desktop                     try it in a window: the mouse moves the right hand, its left button is the grip,\n"
     "                                the right one turns the wrist, space is the trigger, the wheel moves up and down\n"
@@ -45,7 +46,7 @@ BOOL WINAPI on_console(DWORD) {
 }
 
 int check(const std::string& name, const std::filesystem::path& root) {
-    const auto file = name.ends_with(".json") ? utf8_path(name) : player_profiles(root) / utf8_path(name + ".json");
+    const auto file = name.ends_with(".json") ? utf8_path(name) : profile_file(root, name);
     std::vector<std::string> problems;
     const auto types = usable_control_types(root / "assets/controls", problems);
     for (const std::string& p : problems) std::printf("WARNING  left out: %s\n", p.c_str());

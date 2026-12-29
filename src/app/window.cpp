@@ -12,6 +12,7 @@
 #include "platform/log.h"
 #include "app/ui.h"
 #include "core/language.h"
+#include "editor/library.h"
 
 namespace anycockpit {
 
@@ -168,10 +169,13 @@ private:
         ui.card({x, y, kColumn, 212}, tr("Profile"));
         y += 44;
         std::vector<Ui::Option> options;
-        for (const std::string& p : now_.profiles) options.push_back({p, [this, p] { choose_profile(p); }, p == now_.file});
-        const float w = ui.button_width(tr("Save"));
-        ui.choice("profile", {x + 16, y, kColumn - 32 - w - 10, 32}, now_.file, std::move(options));
-        ui.button("save", {x + kColumn - 16 - w, y, w, 32}, tr("Save"), now_.unsaved ? Ui::Action([this] { save(); }) : nullptr, true);
+        const bool ready = is_template(now_.file);
+        for (const std::string& p : now_.profiles) options.push_back({game_of(p).empty() ? p : game_of(p) + "  /  " + title_of(p), [this, p] { choose_profile(p); }, p == now_.file});
+        for (const auto& [id, name] : now_.templates) options.push_back({tr("Template: {}", name), [this, id = id] { choose_profile(id); }, id == now_.file});
+        const std::string keep = ready ? tr("Save as mine") : tr("Save");
+        const float w = ui.button_width(keep);
+        ui.choice("profile", {x + 16, y, kColumn - 32 - w - 10, 32}, now_.shown_file, std::move(options));
+        ui.button("save", {x + kColumn - 16 - w, y, w, 32}, keep, now_.unsaved || ready ? Ui::Action([this] { save(); }) : nullptr, true);
         const std::string game = short_name(now_.game);
         ui.toggle("for_game", {x + 16, y + 44, kColumn - 32, 32}, game.empty() ? tr("Load it for the game (none is running)") : tr("Load it for {}", game), now_.kept_for_game,
                   game.empty() ? nullptr : Ui::Action([this] {
@@ -267,7 +271,7 @@ private:
     // Asks what to do with unsaved changes, then carries on unless the player wants to go back.
     void keep_changes(std::function<void()> then) {
         if (!engine_.status().unsaved && !now_.unsaved) return then();
-        ui_->ask(tr("Save the changes?"), tr("The profile \"{}\" has unsaved changes.", now_.file),
+        ui_->ask(tr("Save the changes?"), tr("The profile \"{}\" has unsaved changes.", now_.shown_file),
                  {{tr("Save"), [this, then] { save(), then(); }}, {tr("Do not save"), then}, {tr("Cancel"), nullptr}});
     }
 
@@ -321,13 +325,13 @@ private:
         if (IsIconic(window_)) return;
         Status s = engine_.status();
         if (s.commands_done < sent_ || ui_->dragging()) {  // what was changed here is still on its way
-            s.look = now_.look, s.file = now_.file, s.language = now_.language;
+            s.look = now_.look, s.file = now_.file, s.shown_file = now_.shown_file, s.language = now_.language;
             s.detailed_log = now_.detailed_log, s.kept_for_game = now_.kept_for_game;
         }
         const Connection::State state = connection_.state;
         const std::string error = connection_.error();
         const auto shown = [](const Status& a) {
-            return std::tie(a.running, a.fps, a.game, a.file, a.message, a.language, a.profiles, a.unsaved, a.kept_for_game, a.detailed_log, a.uses_xbox, a.xbox_driver, a.vjoy, static_cast<const Taste&>(a.look));
+            return std::tie(a.running, a.fps, a.game, a.file, a.shown_file, a.message, a.language, a.profiles, a.unsaved, a.kept_for_game, a.detailed_log, a.uses_xbox, a.xbox_driver, a.vjoy, static_cast<const Taste&>(a.look));
         };
         const bool same = shown(s) == shown(now_) && state == state_ && error == error_ && setting_up_ == was_setting_up_;
         now_ = std::move(s), state_ = state, error_ = error, was_setting_up_ = setting_up_;

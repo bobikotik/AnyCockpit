@@ -33,8 +33,8 @@ Pose facing(Vec3 at, Vec3 eyes) {
 
 }  // namespace
 
-Editor::Editor(Cockpit& cockpit, Profile profile, std::filesystem::path file, Memory memory, std::filesystem::path memory_file)
-    : cockpit_(cockpit), profile_(std::move(profile)), file_(std::move(file)), library_(file_.parent_path(), std::move(memory), std::move(memory_file)) {
+Editor::Editor(Cockpit& cockpit, Profile profile, std::filesystem::path file, Memory memory, std::filesystem::path memory_file, const std::filesystem::path& folder)
+    : cockpit_(cockpit), profile_(std::move(profile)), file_(std::move(file)), library_(folder.empty() ? file_.parent_path() : folder, std::move(memory), std::move(memory_file)) {
     cockpit_.set_menu_bar(Menu::kCarry - Vec3{Menu::kCarryHalf, 0, 0}, Menu::kCarry + Vec3{Menu::kCarryHalf, 0, 0});
     saved_ = as_saved();
     refresh();
@@ -117,7 +117,13 @@ void Editor::adjust(const std::function<void(Profile&)>& edit, bool undoable) {
 
 void Editor::open(const std::string& profile) { load(library_.file(profile)); }
 
-std::string Editor::file_name() const { return name_of(file_); }
+std::string Editor::file_name() const { return library_.id_of(file_); }
+
+std::string Editor::shown_name() const {
+    const std::string id = file_name(), game = game_of(id);
+    if (is_template(id)) return tr("Template: {}", profile_.name);
+    return game.empty() ? id : game + " / " + title_of(id);
+}
 
 void Editor::set_detailed_log(bool on) {
     library_.memory.detailed_log = on;
@@ -358,6 +364,7 @@ void Editor::set_target(const std::string& target) {
 }
 
 void Editor::save(const std::filesystem::path& file) {
+    if (is_template(library_.id_of(file))) return take_new(title_of(library_.id_of(file)), profile_);  // it stays as it is
     guarded([&] {
         // The examples have comments that saving would lose.
         auto backup = file;
@@ -383,7 +390,7 @@ void Editor::leave(std::function<void()> then) {
         go(Page::Profiles);  // where it stays if that fails
         then();
     };
-    ask(tr("Save the changes?"), {tr("The profile \"{}\" has unsaved changes.", file_name())}, tr("Save"), [this, go_on] {
+    ask(tr("Save the changes?"), {tr("The profile \"{}\" has unsaved changes.", shown_name())}, tr("Save"), [this, go_on] {
         save(file_);
         if (!unsaved_) go_on();
     }, Page::Profiles);
@@ -405,10 +412,9 @@ void Editor::load(const std::filesystem::path& file) {
 }
 
 void Editor::rename_profile(const std::string& name) {
-    if (name == file_name()) return go(Page::Profiles);
+    if (name == title_of(file_name())) return go(Page::Profiles);
     guarded([&] {
-        library_.rename(file_name(), name);
-        file_ = library_.file(name);
+        file_ = library_.file(library_.rename(file_name(), name));
         profile_.name = name;
         for (Profile& p : undo_) p.name = name;
         if (unsaved_) remember();
@@ -420,9 +426,11 @@ void Editor::rename_profile(const std::string& name) {
 void Editor::remove_profile() {
     const std::string name = file_name();
     const auto& all = library_.names();
-    const auto next = std::find_if(all.begin(), all.end(), [&](const std::string& n) { return n != name; });
-    if (next == all.end()) return;
-    const auto other = library_.file(*next);
+    // Another one for the same game rather than any.
+    auto next = std::find_if(all.begin(), all.end(), [&](const std::string& n) { return n != name && game_of(n) == game_of(name); });
+    if (next == all.end()) next = std::find_if(all.begin(), all.end(), [&](const std::string& n) { return n != name; });
+    if (next == all.end() && library_.templates().empty()) return;
+    const auto other = library_.file(next == all.end() ? library_.templates().front().id : *next);
     load(other);
     if (file_ != other) return;  // it is damaged, and that has been said
     guarded([&] {
@@ -448,7 +456,11 @@ void Editor::go(Page page) {
     named_ = 0;
     follower_.clear(), search_.reset();
     typing_ = naming_profile_ = false;
-    if (page == Page::Profiles) library_.refresh();
+    naming_game_ = NamingGame::No;
+    if (page == Page::Profiles) library_.refresh(), open_game_ = game_of(file_name());
+    if (page == Page::Templates)
+        for (const Template& t : library_.templates())
+            if (t.id == file_name()) kind_ = t.kind;
     if (page == Page::Window) windows_ = open_windows_ ? open_windows_() : std::vector<WindowName>{};
     menu_.scroll_to(page == Page::Controls ? controls_top_ : 0);
     filling_.clear();
@@ -469,7 +481,7 @@ Editor::Tab Editor::tab() const {
     if (page_ == Page::Name) return naming_profile_ ? Tab::Profile : Tab::Control;
     if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Size || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || page_ == Page::Undock || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
-    return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : page_ == Page::General ? Tab::General : Tab::Look;
+    return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles || page_ == Page::Templates || page_ == Page::Games ? Tab::Profile : page_ == Page::General ? Tab::General : Tab::Look;
 }
 
 void Editor::build() {
@@ -507,6 +519,8 @@ void Editor::build() {
         case Page::Colors: colors_page(); break;
         case Page::Gloves: gloves_page(); break;
         case Page::Profiles: profiles_page(); break;
+        case Page::Templates: templates_page(); break;
+        case Page::Games: games_page(); break;
         case Page::Materials: materials_page(); break;
         case Page::Name: name_page(); break;
         case Page::When: when_page(); break;
@@ -528,7 +542,10 @@ void Editor::build() {
         typing_ = false;
         change([&](Profile& p) { p = last; }, false);
     }));
-    menu_.button(kLastRow, 7.6f, 10.7f, unsaved_ ? tr("Save") : tr("Saved"), unsaved_ ? Menu::Action([this] { save(file_); }) : nullptr);
+    if (is_template(file_name())) {
+        menu_.hint(kLastRow, 7.6f, 10.7f, tr("The template stays as it is, you get a profile of your own"));
+        menu_.button(kLastRow, 7.6f, 10.7f, tr("Save as mine"), [this] { save(file_); });
+    } else menu_.button(kLastRow, 7.6f, 10.7f, unsaved_ ? tr("Save") : tr("Saved"), unsaved_ ? Menu::Action([this] { save(file_); }) : nullptr);
 }
 
 std::string Editor::pointed_hint() const {

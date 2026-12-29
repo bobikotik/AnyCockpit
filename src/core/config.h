@@ -127,10 +127,12 @@ nlohmann::json read_json(const std::filesystem::path& path);
 ControlType parse_control_type(const std::string& type, const nlohmann::json& json, const std::filesystem::path& folder);
 // A folder that cannot be used is left out and named in `problems`; without them it throws.
 std::map<std::string, ControlType> load_control_types(const std::filesystem::path& folder, std::vector<std::string>* problems = nullptr);
-// The folder of the player's own profiles. If it has none yet, those in templates/ are copied there; later it is left alone,
-// so that a new version of AnyCockpit does not touch them.
+// The folder of the player's own profiles; made if there is none. The ready ones stay in templates/.
 std::filesystem::path player_profiles(const std::filesystem::path& root);
-std::vector<std::string> profile_names(const std::filesystem::path& folder);  // without .json
+// Without .json; those in a folder, which stands for a game, as "Game/name" and before the others.
+std::vector<std::string> profile_names(const std::filesystem::path& folder);
+constexpr const char* kDeleted = "deleted";  // the folder there that is no game
+bool is_deleted(std::string folder);  // in any case, as Windows sees it
 // Without the types every control on a panel is taken to fill one cell.
 Profile parse_profile(const nlohmann::json& json, const std::map<std::string, ControlType>& types = {});
 std::string to_text(const Profile& profile);  // JSON

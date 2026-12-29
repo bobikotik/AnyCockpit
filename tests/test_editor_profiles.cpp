@@ -194,6 +194,7 @@ TEST_CASE("profiles: changes are saved or dropped on leaving, and nothing is ask
 
     change();
     r.tap("Profile");
+    r.tap("New...");
     r.tap("New, empty");
     r.tap("Save");
     CHECK(controls() == r.start.controls.size() + 1);
@@ -213,10 +214,14 @@ TEST_CASE("a profile for every game") {
     CHECK(r.editor->file().stem() == "hotas");  // nothing is kept for it yet
     r.tap("Profile");
     r.tap("Copy for ES2");
-    CHECK(r.editor->file().stem() == "ES2");
-    CHECK(pinned().at("ES2-Win64-Shipping.exe") == "ES2");
+    CHECK(r.editor->file_name() == "ES2/hotas");
+    CHECK(pinned().at("ES2-Win64-Shipping.exe") == "ES2/hotas");
+    CHECK(r.shows("ES2 (1)"));
+    CHECK(r.shows("hotas •"));
     r.editor->set_game("Other.exe", true);
-    CHECK(r.editor->file().stem() == "ES2");
+    CHECK(r.editor->file_name() == "ES2/hotas");
+    CHECK(r.editor->menu().pad_of("xbox") < 0);  // the others are folded
+    r.tap("Without a game (2)");
     r.tap("xbox");
     r.tap("Profile");
     r.tap("Keep for Other");
@@ -226,17 +231,37 @@ TEST_CASE("a profile for every game") {
     CHECK(r.editor->file().stem() == "xbox");  // --profile was given
     r.editor->set_game("", true);
     r.editor->set_game("ES2-Win64-Shipping.exe", true);
-    CHECK(r.editor->file().stem() == "ES2");
+    CHECK(r.editor->file_name() == "ES2/hotas");
     CHECK(r.cockpit->instances().size() == r.start.controls.size());
-    CHECK(Memory::load(r.folder / "user.memory").profile == "ES2");
+    CHECK(Memory::load(r.folder / "user.memory").profile == "ES2/hotas");
 
     // Unsaved work is not thrown away.
     r.step();
     r.tap("Add a control");
     r.pick("Throttle, upright grip");
     r.editor->set_game("Other.exe", true);
-    CHECK(r.editor->file().stem() == "ES2");
+    CHECK(r.editor->file_name() == "ES2/hotas");
     CHECK(r.editor->unsaved());
+}
+
+TEST_CASE("a profile is put under a game in the menu") {
+    Rig r;
+    r.tap("Profile");
+    r.tap("Game: none");
+    r.tap("Another game...");
+    for (const char* key : {"A", "B"}) r.tap(key);
+    r.tap("Move there");
+    CHECK(r.editor->file_name() == "AB/hotas");
+    CHECK(r.shows("AB (1)"));
+    r.tap("Game: AB");
+    r.tap("Rename this game");
+    r.tap("C");
+    r.tap("Rename");
+    CHECK(r.editor->file_name() == "ABC/hotas");
+    CHECK(Memory::load(r.folder / "user.memory").profile == "ABC/hotas");
+    r.tap("Without a game");
+    CHECK(r.editor->file_name() == "hotas");
+    CHECK(profile_names(r.folder) == std::vector<std::string>{"hotas", "xbox"});
 }
 
 TEST_CASE("a profile names its game, the player may decide otherwise") {
@@ -272,6 +297,7 @@ TEST_CASE("a profile names its game, the player may decide otherwise") {
 TEST_CASE("an empty profile grows into a HOSAS") {
     Rig r;
     r.tap("Profile");
+    r.tap("New...");
     r.tap("New, empty");
     CHECK(r.cockpit->instances().empty());
     for (int i = 0; i < 2; ++i) {
@@ -285,66 +311,138 @@ TEST_CASE("an empty profile grows into a HOSAS") {
     CHECK(user_of(p, "vjoy:2:axis:X") == "stick2.x");
 }
 
-TEST_CASE("the templates fill an empty folder of profiles and then stay out of it") {
-    const auto root = std::filesystem::temp_directory_path() / "anycockpit_test_root";
+TEST_CASE("a new player starts with the first template, copies of older versions leave the profiles") {
+    const std::string first = title_of(kFirstProfile);
+    CHECK(std::filesystem::exists(kRoot / "templates" / (first + ".json")));
+    const auto root = std::filesystem::temp_directory_path() / "anycockpit_test_leave";
     std::filesystem::remove_all(root);
     std::filesystem::create_directories(root / "templates");
-    write_file(root / "templates/a.json", "1");
-    write_file(root / "templates/b.json", "1");
-    write_file(root / "templates/note.md", "1");
-    const auto folder = player_profiles(root);
-    CHECK(std::filesystem::exists(folder / "a.json"));
-    CHECK(std::filesystem::exists(folder / "b.json"));
-    CHECK_FALSE(std::filesystem::exists(folder / "note.md"));
-
-    write_file(folder / "a.json", "2");  // the player's version
-    std::filesystem::remove(folder / "b.json");
-    player_profiles(root);
-    CHECK(read_json(folder / "a.json") == 2);
-    CHECK_FALSE(std::filesystem::exists(folder / "b.json"));
-    std::filesystem::remove_all(root);
-}
-
-TEST_CASE("only a new player starts with the first profile") {
-    CHECK(std::filesystem::exists(kRoot / "templates" / (std::string(kFirstProfile) + ".json")));
-    const auto root = std::filesystem::temp_directory_path() / "anycockpit_test_first";
-    std::filesystem::remove_all(root);
-    std::filesystem::create_directories(root / "templates");
-    for (const std::string name : {"hotas", kFirstProfile}) write_file(root / "templates" / (name + ".json"), "{}");
+    for (const std::string name : {"hotas", "xbox", "hosas", "car"}) std::filesystem::copy_file(kRoot / "templates" / (name + ".json"), root / "templates" / (name + ".json"));
     Memory memory;
-    add_new_templates(root, memory);
+    CHECK(leave_templates(root, memory).empty());
     CHECK(memory.profile == kFirstProfile);
+    CHECK(profile_names(player_profiles(root)).empty());  // they stay in templates/
 
-    memory = {};  // the profiles are there already: an update, even if none was ever chosen
-    add_new_templates(root, memory);
-    CHECK(memory.profile.empty());
-    std::filesystem::remove_all(root / "profiles");
+    // What a version that copied them has left.
+    const auto mine = root / "profiles";
+    for (const std::string name : {"hotas", "xbox", "car"}) std::filesystem::copy_file(root / "templates" / (name + ".json"), mine / (name + ".json"));
+    Profile own = parse_profile(read_json(mine / "xbox.json"));
+    own.controls.pop_back();
+    write_file(mine / "xbox.json", to_text(own));
+    memory = {};
     memory.profile = "hotas";
+    memory.games = {{"A.exe", "hotas"}, {"B.exe", "xbox"}};
+    memory.templates = {"hotas", "xbox", "hosas"};  // the car was put there by the player
     memory.save(root / "user.json");
-    add_new_templates(root, memory);
-    CHECK(memory.profile == "hotas");
+    CHECK(leave_templates(root, memory) == std::vector<std::string>{"hotas"});
+    CHECK(profile_names(mine) == std::vector<std::string>{"car", "xbox"});
+    CHECK(std::filesystem::exists(mine / "deleted/hotas.json"));
+    CHECK(memory.profile == "template:hotas");
+    CHECK(memory.games.at("A.exe") == "template:hotas");
+    CHECK(memory.games.at("B.exe") == "xbox");
+    CHECK(leave_templates(root, memory).empty());  // once
+    CHECK(memory.profile == "template:hotas");
+
+    CHECK(profile_file(root, "xbox") == mine / "xbox.json");
+    CHECK(profile_file(root, "hosas") == root / "templates/hosas.json");
+    CHECK(profile_file(root, "Game/hosas") == mine / "Game/hosas.json");
     std::filesystem::remove_all(root);
 }
 
-TEST_CASE("templates of a new version reach the player once") {
-    const auto root = std::filesystem::temp_directory_path() / "anycockpit_test_templates";
-    std::filesystem::remove_all(root);
-    std::filesystem::create_directories(root / "templates");
-    std::filesystem::create_directories(root / "profiles");
-    const auto put = [&](const char* file, const char* text) { std::ofstream(root / file) << text; };
-    put("templates/hotas.json", "{}");
-    put("templates/car.json", "{}");
-    put("profiles/hotas.json", R"({"mine": 1})");
+namespace {
+// A program folder with templates and the profiles of two games.
+struct Shelf {
+    std::filesystem::path root = std::filesystem::temp_directory_path() / "anycockpit_test_shelf", folder = root / "profiles";
+    std::map<std::string, ControlType> types = load_control_types(kRoot / "assets/controls");
+    Shelf() {
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root / "templates");
+        for (const std::string name : {"hotas", "xbox"}) std::filesystem::copy_file(kRoot / "templates" / (name + ".json"), root / "templates" / (name + ".json"));
+        for (const std::string game : {"Alpha", "Beta"}) std::filesystem::create_directories(folder / game);
+        for (const std::string name : {"Alpha/one", "Alpha/two", "Beta/one", "loose"}) put(name);
+    }
+    ~Shelf() {
+        std::error_code ignored;
+        std::filesystem::remove_all(root, ignored);
+    }
+    void put(const std::string& name, const std::vector<std::string>& games = {}) {
+        Profile p = parse_profile(read_json(kRoot / "templates/xbox.json"));
+        p.name = title_of(name), p.games = games;
+        write_file(folder / utf8_path(name + ".json"), to_text(p));
+    }
+    Library library(Memory memory = {}) { return Library(folder, std::move(memory), root / "user.json"); }
+};
+}  // namespace
+
+TEST_CASE("profiles stand in the folders of their games") {
+    Shelf s;
+    std::filesystem::create_directories(s.folder / "deleted");
+    s.put("deleted/old");
     Memory memory;
-    CHECK(add_new_templates(root, memory) == std::vector<std::string>{"car"});
-    CHECK(read_json(root / "profiles/hotas.json").contains("mine"));  // not touched
+    memory.profile = "Alpha/two";
+    memory.games = {{"Alpha.exe", "Alpha/two"}, {"Loose.exe", "loose"}};
+    Library l = s.library(memory);
+    CHECK(l.names() == std::vector<std::string>{"Alpha/one", "Alpha/two", "Beta/one", "loose"});
+    CHECK(l.games() == std::vector<std::string>{"Alpha", "Beta"});
+    REQUIRE(l.templates().size() == 2);
+    CHECK(l.templates()[0].id == "template:hotas");
+    CHECK(l.templates()[0].kind == "aircraft");
+    for (const std::string id : {"Alpha/one", "loose", "template:hotas"}) CHECK(l.id_of(l.file(id)) == id);
 
-    std::filesystem::remove(root / "profiles/car.json");
-    memory.save(root / "user.json");
-    memory = Memory::load(root / "user.json");
-    CHECK(add_new_templates(root, memory).empty());  // deleted on purpose
+    CHECK(l.rename("Alpha/two", "three") == "Alpha/three");
+    CHECK(l.memory.profile == "Alpha/three");
+    CHECK(l.memory.games.at("Alpha.exe") == "Alpha/three");
+    CHECK_THROWS(l.rename("Alpha/three", "one"));
+    CHECK(l.move("Beta/one", "Alpha") == "Alpha/one-2");  // the name is taken there
+    CHECK_FALSE(std::filesystem::exists(s.folder / "Beta"));  // nothing left in it
+    CHECK(l.move("loose", "Gamma") == "Gamma/loose");
+    CHECK(l.memory.games.at("Loose.exe") == "Gamma/loose");
+    CHECK(l.move("Gamma/loose", "") == "loose");
+    for (const char* bad : {"deleted", "Deleted", "a/b", "..", "NUL"}) CHECK_THROWS(l.move("loose", bad));
 
-    put("templates/helicopter.json", "{}");
-    CHECK(add_new_templates(root, memory) == std::vector<std::string>{"helicopter"});
-    std::filesystem::remove_all(root);
+    CHECK_THROWS(l.rename_game("Alpha", "deleted"));
+    l.rename_game("Alpha", "Омега");
+    CHECK(l.games() == std::vector<std::string>{"Омега"});
+    CHECK(l.memory.games.at("Alpha.exe") == "Омега/three");
+    l.remove("Омега/three");
+    CHECK(std::filesystem::exists(s.folder / "deleted/three.json"));
+    CHECK_FALSE(l.memory.games.contains("Alpha.exe"));
+}
+
+TEST_CASE("a new profile goes where those of the running game are") {
+    Shelf s;
+    s.put("Beta/one", {"Beta-Win64-Shipping.exe", "BetaDemo.exe"});
+    Library l = s.library();
+    CHECK(l.folder_for("BetaDemo.exe") == "Beta");
+    CHECK(l.folder_for("New-Win64-Shipping.exe") == "New");
+    l.keep("BetaDemo.exe", "loose");  // another one is loaded, but its folder is known
+    CHECK(l.folder_for("BetaDemo.exe") == "Beta");
+}
+
+TEST_CASE("a template is only read") {
+    Shelf s;
+    Library l = s.library();
+    const auto file = l.file("template:hotas");
+    const Profile start = parse_profile(read_json(file), s.types);
+    const auto written = std::filesystem::last_write_time(file);
+    Cockpit cockpit(start, s.types);
+    Editor e(cockpit, start, file, {}, s.root / "user.json", s.folder);
+    CHECK(e.file_name() == "template:hotas");
+    CHECK(e.shown_name() == "Template: HOTAS");
+    e.adjust([](Profile& p) { p.sound += 0.2f; });
+    e.set_game("Alpha.exe", false);
+    e.save();
+    CHECK(e.file_name() == "Alpha/hotas");
+    CHECK(e.kept_for_game());
+    CHECK_FALSE(e.unsaved());
+    CHECK(e.profile().sound == Approx(start.sound + 0.2f));
+    CHECK(e.profile().games == std::vector<std::string>{"Alpha.exe"});
+    CHECK(std::filesystem::last_write_time(file) == written);
+    CHECK(Memory::load(s.root / "user.json").profile == "Alpha/hotas");
+    e.open("template:xbox");
+    e.set_game("", true);
+    e.save();
+    CHECK(e.file_name() == "xbox");  // no game: with the others
+    e.save();
+    CHECK(e.file_name() == "xbox");  // now it is the player's own
 }
