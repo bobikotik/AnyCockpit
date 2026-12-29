@@ -23,8 +23,6 @@ const std::array<NamedColor, 12> kCovers{{
 
 namespace {
 
-std::string percent(float v) { return number(std::round(v * 100)) + "%"; }
-
 float strongest(Vec3 c) { return std::max({c.x, c.y, c.z}); }
 bool colourless(Vec3 c) { return strongest(c) - std::min({c.x, c.y, c.z}) < 0.15f * strongest(c); }
 
@@ -47,12 +45,7 @@ Vec3 with_hue(Vec3 c, float degrees) {  // equally bright and saturated
 }  // namespace
 
 void Editor::look_page() {
-    header(tr("Look and feel"));
-    const auto adjust = [this](float Profile::*field, float by, float high) {
-        return [this, field, by, high] {
-            change([&](Profile& p) { p.*field = std::round(std::clamp(p.*field + by, 0.0f, high) * 100) / 100; });
-        };
-    };
+    header(tr("Look"));
     const auto worn = std::find_if(gloves_.begin(), gloves_.end(), [&](const Glove& g) { return g.id == profile_.gloves; });
     menu_.button(2, 0, 12, tr("Controls: {}", cover_name(profile_.cover)), [this] { go(Page::Materials); });
     menu_.button(3, 0, 12, tr("Gloves: {}", worn != gloves_.end() ? tr(worn->name) : profile_.gloves), [this] { go(Page::Gloves); });
@@ -62,14 +55,19 @@ void Editor::look_page() {
         const float from = 4.0f * static_cast<float>(i);
         menu_.button(5, from, from + 4, tr(wrists[i].first), [this, w = wrists[i].second] { change([&](Profile& p) { p.watch = w; }); }, profile_.watch == wrists[i].second);
     }
-    menu_.hint(6, 0, 12, tr("Clicks and stops of the cockpit, felt in the hand; 0: off"));
-    add_stepper(menu_, 6, tr("Vibration"), percent(profile_.haptics), adjust(&Profile::haptics, -0.1f, 2), adjust(&Profile::haptics, 0.1f, 2));
-    int row = 7;
-    if (std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [](const Binding& b) { return b.target.starts_with("xbox:"); })) {
-        menu_.hint(row, 0, 12, tr("What the game sends to the gamepad, felt by the hand on a control"));
-        add_stepper(menu_, row++, tr("Vibration of the game"), percent(profile_.game_vibration), adjust(&Profile::game_vibration, -0.1f, 1), adjust(&Profile::game_vibration, 0.1f, 1));
-    }
-    add_stepper(menu_, row, tr("Click sound"), percent(profile_.sound), adjust(&Profile::sound, -0.1f, 1), adjust(&Profile::sound, 0.1f, 1));
+    show_transparency(6);
+}
+
+// Of everything that has no look of its own.
+void Editor::show_transparency(int row) {
+    const auto fade = [this](float by) {
+        return [this, by] { change([&](Profile& p) { p.opacity = 1 - std::clamp(std::round((1 - p.opacity + by) * 10) / 10, 0.0f, 1.0f); }); };
+    };
+    add_stepper(menu_, row, tr("Transparency"), number(std::round((1 - profile_.opacity) * 100)) + "%", fade(-0.1f), fade(0.1f));
+    menu_.hint(row + 1, 0, 12, tr("Faint controls get clear when a hand comes near"));
+    menu_.button(row + 1, 0, 12, profile_.reveal ? tr("Show near a hand: yes") : tr("Show near a hand: no"), [this] {
+        change([](Profile& p) { p.reveal = !p.reveal; });
+    }, profile_.reveal);
 }
 
 void Editor::open_colors(Tint tint) {
@@ -158,26 +156,18 @@ std::vector<Entry> Editor::covers(const Cover* now, const std::function<void(con
 void Editor::materials_page() {
     header(tr("Look of the controls"), Page::Look);
     const bool metal = profile_.cover.style == Style::Metal;
-    add_list(menu_, covers(&profile_.cover, [this](const std::function<void(Cover&)>& edit) { change([&](Profile& p) { edit(p.cover); }); }), 3, 2, 3);
+    add_list(menu_, covers(&profile_.cover, [this](const std::function<void(Cover&)>& edit) { change([&](Profile& p) { edit(p.cover); }); }), 3, 2, 5);
     if (metal) {
-        menu_.button(5, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Controls); }, profile_.cover.paint.main.has_value());
-        menu_.button(5, 6, 12, tr("Colour of the handles"), [this] { open_colors(Tint::Grips); }, profile_.cover.paint.second.has_value());
+        menu_.button(7, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Controls); }, profile_.cover.paint.main.has_value());
+        menu_.button(7, 6, 12, tr("Colour of the handles"), [this] { open_colors(Tint::Grips); }, profile_.cover.paint.second.has_value());
         const auto lamp = [this](float by) {
             return [this, by] { change([&](Profile& p) { p.backlight = std::clamp(std::round((p.backlight + by) * 10) / 10, 0.0f, 1.0f); }); };
         };
-        menu_.hint(6, 0, 12, tr("In the dark: the cockpit dims and its lamps shine"));
-        add_stepper(menu_, 6, tr("Backlight"), number(std::round(profile_.backlight * 100)) + "%", lamp(-0.1f), lamp(0.1f));
+        menu_.hint(8, 0, 12, tr("In the dark: the cockpit dims and its lamps shine"));
+        add_stepper(menu_, 8, tr("Backlight"), number(std::round(profile_.backlight * 100)) + "%", lamp(-0.1f), lamp(0.1f));
     } else {
-        menu_.button(5, 0, 12, tr("Colour of the light"), [this] { open_colors(Tint::Light); });
+        menu_.button(7, 0, 12, tr("Colour of the light"), [this] { open_colors(Tint::Light); });
     }
-    const auto fade = [this](float by) {
-        return [this, by] { change([&](Profile& p) { p.opacity = 1 - std::clamp(std::round((1 - p.opacity + by) * 10) / 10, 0.0f, 1.0f); }); };
-    };
-    add_stepper(menu_, 7, tr("Transparency"), number(std::round((1 - profile_.opacity) * 100)) + "%", fade(-0.1f), fade(0.1f));
-    menu_.hint(8, 0, 12, tr("Faint controls get clear when a hand comes near"));
-    menu_.button(8, 0, 12, profile_.reveal ? tr("Show near a hand: yes") : tr("Show near a hand: no"), [this] {
-        change([](Profile& p) { p.reveal = !p.reveal; });
-    }, profile_.reveal);
 }
 
 std::string Editor::look_name(const Placement& p) const {

@@ -90,7 +90,6 @@ TEST_CASE("the colour of the hologram") {
 TEST_CASE("transparency") {
     Rig r;
     r.tap("Look");
-    r.tap("Controls: Hologram");
     CHECK(r.shows("14%"));
     r.tap("+");  // the first one on the page
     CHECK(r.editor->profile().opacity == Approx(0.8f));

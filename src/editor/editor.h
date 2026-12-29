@@ -75,8 +75,8 @@ public:
     void show(int page, int section = 1);  // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock, Size };
-    enum class Tab { Cockpit, Control, Look, Profile };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock, Size, General };
+    enum class Tab { Cockpit, Control, Look, Profile, General };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
     void refresh();  // outgoing bindings
@@ -118,6 +118,8 @@ private:
     void add_page();
     void profiles_page();
     void look_page();
+    void general_page();
+    void show_transparency(int row);  // takes two rows
     void colors_page();
     void gloves_page();
     void materials_page();

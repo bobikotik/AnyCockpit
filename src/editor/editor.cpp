@@ -469,7 +469,7 @@ Editor::Tab Editor::tab() const {
     if (page_ == Page::Name) return naming_profile_ ? Tab::Profile : Tab::Control;
     if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Size || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || page_ == Page::Undock || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
-    return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
+    return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : page_ == Page::General ? Tab::General : Tab::Look;
 }
 
 void Editor::build() {
@@ -482,12 +482,14 @@ void Editor::build() {
     menu_.clear();
     title_.clear();
     back_ = nullptr;
-    const std::pair<std::string, Page> tabs[] = {{tr("Cockpit"), Page::Main}, {tr("Control"), Page::Control}, {tr("Look"), Page::Look}, {tr("Profile"), Page::Profiles}};
-    for (int i = 0; i < 4; ++i) {
-        const float x = 1.3f + 2.05f * static_cast<float>(i);
-        menu_.button(0, x, x + 2.05f, tabs[i].first, [this, page = tabs[i].second] { go(page); }, static_cast<Tab>(i) == tab());
+    struct { std::string name; Page page; float width; } const tabs[] = {
+        {tr("Cockpit"), Page::Main, 1.75f}, {tr("Control"), Page::Control, 1.85f}, {tr("Look"), Page::Look, 1.2f}, {tr("Profile"), Page::Profiles, 1.8f}, {tr("Settings"), Page::General, 2.0f}};
+    float x = 1.25f;
+    for (int i = 0; i < 5; ++i) {
+        menu_.button(0, x, x + tabs[i].width, tabs[i].name, [this, page = tabs[i].page] { go(page); }, static_cast<Tab>(i) == tab());
+        x += tabs[i].width;
     }
-    menu_.button(0, 9.6f, 10.7f, "×", [this] { shown_ = false; });
+    menu_.button(0, x, 10.75f, "×", [this] { shown_ = false; });
     switch (page_) {
         case Page::Main: main_page(); break;
         case Page::Controls: header(tr("All controls"), Page::Main); controls_list(); break;
@@ -514,6 +516,7 @@ void Editor::build() {
         case Page::Dress: dress_page(); break;
         case Page::Size: size_page(); break;
         case Page::Marks: marks_page(); break;
+        case Page::General: general_page(); break;
         case Page::Window: window_page(); break;
     }
     const std::string hint = pointed_hint();

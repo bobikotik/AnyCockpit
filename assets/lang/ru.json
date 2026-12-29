@@ -2,6 +2,9 @@
   "name": "Русский",
   "letters": ["ЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭЁ", "ЯЧСМИТЬБЮ"],
   "texts": {
+    "Settings": "Настройки",
+    "Kept in this profile:": "Хранится в этом профиле:",
+    "For the whole program:": "Для всей программы:",
     "not bound": "не назначено",
     "Works: always": "Действует: всегда",
     "Open the panel": "Открыть панель",
@@ -289,7 +292,6 @@
     "Lock": "Блокировка",
     "Lock to lock, °": "От упора до упора, °",
     "Look": "Вид",
-    "Look and feel": "Вид и ощущения",
     "Look of the controls": "Вид элементов",
     "Look: {}": "Вид: {}",
     "Main colour": "Основной цвет",

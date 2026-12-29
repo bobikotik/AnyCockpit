@@ -154,7 +154,7 @@ Turn the palm of your left hand to your face: a MENU button appears on the wrist
 
 The tab "Control" always shows the control that you used last: take the joystick or press a button, and its page is there, with "Arrange controls" or without. The tabs "Look" and "Profile" stay open meanwhile.
 
-Four tabs are always at the top: **Cockpit** (arranging, new controls, the list of all of them), **Control** (everything about the selected one), **Look** (style, material, gloves, watch, colour, transparency, vibration, sound) and **Profile** (choosing, copies, the game, language). Point at a line with a finger or the ray, and the title says what it is for. "Back", "Undo" and "Save" are always at the bottom.
+Five tabs are always at the top: **Cockpit** (arranging, new controls, the list of all of them), **Control** (everything about the selected one), **Look** (style, material, gloves, watch, colour, transparency), **Profile** (choosing, copies, the game) and **Settings** (vibration, sound, hands of the game, language). Point at a line with a finger or the ray, and the title says what it is for. "Back", "Undo" and "Save" are always at the bottom.
 
 "All controls" lists every panel with what stands on it. Long lists are scrolled with the thumbstick of a free hand, or by dragging the bar at the right with a finger or with the ray and the trigger.
 
@@ -360,7 +360,7 @@ Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 
 
 **A look of its own.** What is set on the tab "Look" is for the menu, the gloves "like the controls" and every control that has nothing else. On the page of a control, "Look" gives it a style, material, colours and transparency of its own: a carbon throttle beside a holographic keyboard, or an invisible stick over the one in the cockpit of the game. "As all" goes back. What stands on a panel follows the panel until it gets a look itself. The colour of the light, the backlight and showing near a hand are the same for all.
 
-**Vibration of the game**, on the first page of Look when the profile has an Xbox gamepad: what the game sends to the gamepad is felt by the hand that holds a control. Clicks and stops of the cockpit break through it, so they stay clear. 0 turns it off. Games send nothing to a vJoy joystick this way.
+**Vibration of the game**, on the tab "Settings" when the profile has an Xbox gamepad: what the game sends to the gamepad is felt by the hand that holds a control. Clicks and stops of the cockpit break through it, so they stay clear. 0 turns it off. Games send nothing to a vJoy joystick this way.
 
 ### Profiles and games
 

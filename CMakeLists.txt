@@ -16,7 +16,7 @@ add_library(anycockpit_core STATIC
     src/interact/cockpit.cpp src/interact/arranging.cpp src/session/pilot.cpp
     src/editor/assign.cpp src/editor/check.cpp src/editor/menu.cpp src/editor/memory.cpp src/editor/library.cpp
     src/editor/changes.cpp src/editor/layout.cpp src/editor/editor.cpp src/editor/pages_cockpit.cpp src/editor/pages_control.cpp src/editor/pages_bindings.cpp src/editor/pages_follow.cpp
-    src/editor/pages_look.cpp src/editor/pages_profile.cpp)
+    src/editor/pages_look.cpp src/editor/pages_profile.cpp src/editor/pages_general.cpp)
 target_include_directories(anycockpit_core PUBLIC src)
 target_include_directories(anycockpit_core SYSTEM PUBLIC third_party)
 
