@@ -69,6 +69,7 @@ struct Placement {
     // Its own look. What is not set comes from the panel it is fixed to, then from the profile.
     std::optional<Cover> cover = {};
     std::optional<float> opacity = {};
+    std::optional<float> hand = {};  // opacity of a hand that holds it; else Taste::glove_opacity_held
 };
 
 // How a cockpit looks and feels as a whole: a new, empty profile takes all of it from the one before.
@@ -110,9 +111,11 @@ inline const Placement* find_control(const Profile& profile, const std::string& 
 }
 nlohmann::json all_params(const ControlType& type, const nlohmann::json& own);  // of the model, with what the player has set
 
+constexpr float kInvisible = 0.02f;  // opacity
 struct Look {
     Cover cover;
     float opacity = 1;
+    std::optional<float> hand = {};  // of the one that holds it; nothing: as it suits the style
 };
 Look look_of(const Placement& control, const Profile& profile);
 

@@ -30,7 +30,7 @@ public:
                 const std::vector<Material>& materials, const std::vector<Head>& heads);
 
     float backlight = 0;  // Profile::backlight
-    std::optional<float> glove_opacity, glove_opacity_held;  // see Profile
+    std::optional<float> glove_opacity;  // see Profile; that of a hand which holds something is in the look of what it holds
     bool reveal = true;  // faded controls show up near a free hand
     Wrist watch = Wrist::None;
     Screens* screens = nullptr;
@@ -63,7 +63,6 @@ private:
     ScenePanel hand_picture(const Cockpit& cockpit, int which, const HandInput& hand);
     // Ids of the pictures: a control has its index, and what has left it that index from kAwayPanel on.
     static constexpr int kAwayPanel = 450, kMenuPanel = 900, kWristPanel = 901, kHandPanel = 1000;
-    static constexpr float kInvisible = 0.02f;  // opacity
     struct HeldHand { Pose device; std::vector<Pose> bones; };
     HeldHand held_hand(int which, const Cockpit& cockpit, const HandInput& hand) const;
     static Pose place(const Cockpit::Instance& i, const Pose& world, const std::string& node);

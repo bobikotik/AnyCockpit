@@ -116,7 +116,7 @@ void CockpitView::add_holders(ScenePanel& panel, const Cockpit& cockpit, int n, 
         HandInput drawn = h;
         auto [device, bones] = held_hand(hand, cockpit, h);
         drawn.bones = std::move(bones);  // the watch is on them
-        add_hand(panel.items, hand, device, drawn, through ? 0.4f : 0.8f, glove_opacity_held);
+        add_hand(panel.items, hand, device, drawn, through ? 0.4f : 0.8f, looks_.at(static_cast<size_t>(n)).hand);
     }
     style(panel.items, from, coverings_.front().cover);
     for (size_t k = from; k < panel.items.size(); ++k) panel.items[k].night = backlight;

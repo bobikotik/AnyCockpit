@@ -232,7 +232,7 @@ const std::vector<Setting> kTaste{
      [](const json& j, Taste& t) { t.gloves = j.value("gloves", t.gloves); }, [](const Taste& t) { return json(t.gloves).dump(); }},
     {"glove_colors", "", [](const json& j, Taste& t) { t.glove_paint = parse_paint(j, "glove_colors"); }, [](const Taste& t) { return painted(t.glove_paint); }},
     range("glove_opacity", "of a free hand: 0 invisible .. 1", &Taste::glove_opacity),
-    range("glove_opacity_held", "of a hand on a handle", &Taste::glove_opacity_held),
+    range("glove_opacity_held", "of a hand on a handle; a control can have its own, hand_opacity", &Taste::glove_opacity_held),
     {"watch", "on the wrist: off, left or right", [](const json& j, Taste& t) { t.watch = parse_wrist(j.value("watch", "off")); },
      [](const Taste& t) { return std::string(t.watch == Wrist::Left ? "\"left\"" : t.watch == Wrist::Right ? "\"right\"" : "\"off\""); }},
     {"color", "of the light: red, green, blue, 0 .. 1",
@@ -270,7 +270,10 @@ Look look_of(const Placement& c, const Profile& profile) {
     const Placement* panel = c.panel.empty() ? nullptr : find_control(profile, c.panel);
     Look look{profile.cover, profile.opacity};
     if (panel) look = {panel->cover.value_or(look.cover), panel->opacity.value_or(look.opacity)};
-    return {c.cover.value_or(look.cover), c.opacity.value_or(look.opacity)};
+    const float opacity = c.opacity.value_or(look.opacity);
+    std::optional<float> hand = c.hand ? c.hand : profile.glove_opacity_held;
+    if (!hand && opacity < kInvisible) hand = 0.0f;  // it lies over one that the game draws, with a hand of its own
+    return {c.cover.value_or(look.cover), opacity, hand};
 }
 
 Profile parse_profile(const json& j, const std::map<std::string, ControlType>& types) {
@@ -298,6 +301,7 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
         if (c.contains("place") || c.contains("edge") || c.contains("angle")) std::swap(x.board, x.panel);
         if (c.contains("style") || c.contains("material") || c.contains("material_colors")) x.cover = parse_cover(c, p.cover);
         if (c.contains("opacity")) x.opacity = parse_opacity(c, 1);
+        if (c.contains("hand_opacity")) x.hand = parse_opacity(c, 1, "hand_opacity");
         if (!ids.insert(x.id).second) throw std::runtime_error("duplicate control id '" + x.id + "'");
         p.controls.push_back(std::move(x));
     }
@@ -340,6 +344,7 @@ std::string to_text(const Profile& p) {
             if (c.cover->style == Style::Metal) s += ", \"material\": " + json(c.cover->material).dump() + ", \"material_colors\": " + colors(c.cover->paint);
         }
         if (c.opacity) s += ", \"opacity\": " + number(*c.opacity).dump();
+        if (c.hand) s += ", \"hand_opacity\": " + number(*c.hand).dump();
         if (!c.params.empty()) s += ", \"params\": " + c.params.dump();
         s += "}";
     }

@@ -133,13 +133,13 @@ void Flight::dress() {
     std::vector<Look> looks;
     for (const Placement& c : profile.controls) {
         const Look look = look_of(c, profile);
-        looks.push_back({as_asked(look.cover), options_.picture.empty() ? look.opacity : 1.0f});  // in a picture it has to be seen
+        looks.push_back({as_asked(look.cover), options_.picture.empty() ? look.opacity : 1.0f, look.hand});  // in a picture it has to be seen
     }
     view_.cover_with(as_asked(profile.cover), std::move(looks));
     view_.watch = options_.watch.empty() ? profile.watch : parse_wrist(options_.watch);
     view_.backlight = profile.backlight;
     view_.reveal = profile.reveal;
-    view_.glove_opacity = profile.glove_opacity, view_.glove_opacity_held = profile.glove_opacity_held;
+    view_.glove_opacity = profile.glove_opacity;
 }
 
 void Flight::feel(const PilotOutput& out) {

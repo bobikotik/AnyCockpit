@@ -219,6 +219,12 @@ void Editor::dress_page() {
     };
     add_stepper(menu_, row, tr("Transparency"), number(std::round((1 - look.opacity) * 100)) + "%", fade(-0.1f), fade(0.1f), kStepper);
     menu_.button(row, kStepper, 12, otherwise, [this, n] { change([n](Profile& q) { q.controls[n].opacity.reset(); }); }, !p.opacity);
+    if (cockpit_.instances()[n].control->grip_near({}, 0).radius <= 0) return;  // no hand holds it
+    const auto hand = [this, n, now = look.hand.value_or(look.cover.style == Style::Hologram ? 0.6f : 1.0f)](float by) {
+        return [=, this] { change([&](Profile& q) { q.controls[n].hand = std::clamp(std::round((now - by) * 10) / 10, 0.0f, 1.0f); }); };
+    };
+    add_stepper(menu_, row + 1, tr("Hand on it"), look.hand ? number(std::round((1 - *look.hand) * 100)) + "%" : tr("auto"), hand(-0.1f), hand(0.1f), kStepper);
+    menu_.button(row + 1, kStepper, 12, tr("As all"), [this, n] { change([n](Profile& q) { q.controls[n].hand.reset(); }); }, !p.hand);
 }
 
 void Editor::gloves_page() {

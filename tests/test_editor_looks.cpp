@@ -23,6 +23,36 @@ TEST_CASE("gloves have a transparency of their own, free and on a handle") {
     CHECK_THROWS(parse_profile(j));
 }
 
+TEST_CASE("a hand on a control: its own transparency, then that of the profile, and none on an invisible control") {
+    Rig r;
+    r.editor->offer({}, materials());
+    const auto hand = [&](const std::string& id) { return look_of(r.control(id), r.editor->profile()).hand; };
+    CHECK_FALSE(hand("stick"));
+    const size_t n = static_cast<size_t>(&r.control("stick") - r.editor->profile().controls.data());
+    r.editor->adjust([n](Profile& p) { p.controls[n].opacity = 0.0f; });
+    CHECK(hand("stick") == 0.0f);
+    CHECK_FALSE(hand("throttle"));
+    r.editor->adjust([](Profile& p) { p.glove_opacity_held = 0.5f; });
+    CHECK(hand("stick") == 0.5f);
+    CHECK(hand("throttle") == 0.5f);
+    r.editor->adjust([n](Profile& p) { p.controls[n].hand = 1.0f; });
+    CHECK(hand("stick") == 1.0f);
+    const Profile again = parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true), r.cockpit->types());
+    CHECK(again.controls[n].hand == 1.0f);
+    auto j = nlohmann::json::parse(to_text(again), nullptr, true, true);
+    j["controls"][n]["hand_opacity"] = 2;
+    CHECK_THROWS(parse_profile(j, r.cockpit->types()));
+
+    r.tap("Control");
+    r.tap("Joystick stick");
+    r.tap("Look and size: as all, 100%");
+    CHECK(r.shows("Hand on it"));
+    CHECK(r.shows("0%"));
+    r.editor->adjust([n](Profile& p) { p.controls[n].hand.reset(), p.glove_opacity_held.reset(), p.controls[n].opacity.reset(); });
+    r.step();
+    CHECK(r.shows("auto"));
+}
+
 TEST_CASE("a new profile looks like the one before it") {
     Rig r;
     r.editor->adjust([](Profile& p) { p.cover.style = Style::Metal, p.cover.material = "carbon", p.gloves = "tactical", p.watch = Wrist::Left; });
