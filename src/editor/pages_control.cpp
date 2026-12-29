@@ -368,7 +368,7 @@ void Editor::letters_of(const std::string& text) {
 void Editor::name_page() {
     if (naming_profile_) {
         const bool game = naming_game_ != NamingGame::No;
-        header(tr("{}: name", game ? tr("Game") : tr("Profile")), game ? Page::Games : Page::Profiles);
+        header(tr("{}: name", game ? tr("Game") : tr("Profile")), game ? Page::Games : Page::Own);
         menu_.text(2, 0, 12, draft_ + "_");
         letters(draft_, [this](const std::string& text) { draft_ = text; });
         menu_.button(8, 0, 8, naming_game_ == NamingGame::New ? tr("Move there") : tr("Rename"), draft_.empty() ? nullptr : Menu::Action([this] {

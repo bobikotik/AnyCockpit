@@ -40,15 +40,6 @@ Flight::Flight(const EngineOptions& options, Cockpit& cockpit, Editor& editor, c
     : options_(options), cockpit_(cockpit), editor_(editor), vr_(vr), renderer_(renderer), steamvr_(steamvr), screens_(renderer), view_(renderer, cockpit.types(), hand_models(), looks.gloves, looks.materials, looks.heads),
       pilot_(cockpit, editor, options.menu, options.menu_section), sound_(editor.profile().sound), stats_(kReportEvery), shown_file_(editor.file()) {
     view_.screens = &screens_;
-    std::map<std::string, std::unique_ptr<Cockpit>> templates;
-    for (const Template& t : editor.library().templates()) {
-        try {
-            templates[t.id] = std::make_unique<Cockpit>(parse_profile(read_json(editor.library().file(t.id)), cockpit.types()), cockpit.types());
-        } catch (const std::exception& e) {
-            logf("No picture of %s: %s", t.id.c_str(), e.what());
-        }
-    }
-    view_.offer(std::move(templates));
     for (int i = 0; i < 2; ++i) vr.set_rest_hand(i, view_.rest_hand(i));
     std::map<std::string, Pose> palms;
     for (const Head& h : looks.heads)
@@ -72,9 +63,29 @@ void Flight::frame(float dt, const Outputs& outputs) {
     for (size_t n = 0; n < cockpit_.instances().size(); ++n)
         if (const auto screen = cockpit_.instances()[n].control->screen())
             if (const float aspect = screens_.aspect(screen->source); aspect > 0) cockpit_.fit(static_cast<int>(n), aspect);
+    picture_profile();
     vr_.present(renderer_, view_.build(cockpit_, vr_));
     measure(dt);
     if (mirrors_[0] && flown_ >= kMirrorAfter) mirror();
+}
+
+// One in a frame: it takes about a millisecond.
+void Flight::picture_profile() {
+    const Library& library = editor_.library();
+    for (const std::string& id : editor_.pictured()) {
+        const auto written = library.written(id);
+        const auto known = pictured_.find(id);
+        if (known != pictured_.end() && known->second == written) continue;
+        pictured_[id] = written;
+        try {
+            const Profile profile = parse_profile(read_json(library.file(id)), cockpit_.types());
+            view_.picture(id, &profile, cockpit_.types());
+        } catch (const std::exception& e) {
+            view_.picture(id, nullptr, cockpit_.types());
+            logf("No picture of %s: %s", id.c_str(), e.what());
+        }
+        return;
+    }
 }
 
 void Flight::follow_game(float dt) {

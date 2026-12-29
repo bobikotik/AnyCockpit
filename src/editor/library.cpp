@@ -13,12 +13,8 @@ std::string name_of(const std::filesystem::path& file) {
     return {s.begin(), s.end()};
 }
 
-const std::vector<TemplateKind>& template_kinds() {
-    static const std::vector<TemplateKind> all{{"aircraft", "Aircraft", "yoke_basic"}, {"space", "Spaceships", "stick_center"}, {"car", "Cars, motorcycles", "wheel_basic"}, {"gamepad", "Xbox gamepad", "stick_basic"}, {"", "Other", "button_round"}};
-    return all;
-}
-
 std::vector<Template> load_templates(const std::filesystem::path& folder) {
+    const std::vector<std::string> kinds{"aircraft", "space", "car", "gamepad"};
     std::vector<Template> all;
     for (const std::string& name : profile_names(folder)) {
         if (!game_of(name).empty()) continue;  // templates/blank
@@ -28,11 +24,10 @@ std::vector<Template> load_templates(const std::filesystem::path& folder) {
             t.name = j.value("name", name), t.kind = j.value("kind", ""), t.about = j.value("about", ""), t.order = j.value("order", t.order);
         } catch (const std::exception&) {  // reported when it is loaded
         }
-        const auto& kinds = template_kinds();
-        if (std::none_of(kinds.begin(), kinds.end(), [&](const auto& k) { return k.id == t.kind; })) t.kind.clear();
         all.push_back(std::move(t));
     }
-    std::stable_sort(all.begin(), all.end(), [](const Template& a, const Template& b) { return a.order < b.order; });
+    const auto place = [&](const Template& t) { return std::pair(std::find(kinds.begin(), kinds.end(), t.kind), t.order); };
+    std::stable_sort(all.begin(), all.end(), [&](const Template& a, const Template& b) { return place(a) < place(b); });
     return all;
 }
 
@@ -96,6 +91,11 @@ std::vector<std::string> Library::games() const {
 std::filesystem::path Library::file(const std::string& id) const {
     if (is_template(id)) return folder_.parent_path() / "templates" / utf8_path(title_of(id) + ".json");
     return (game_of(id).empty() ? folder_ : folder_ / utf8_path(game_of(id))) / utf8_path(title_of(id) + ".json");
+}
+
+std::filesystem::file_time_type Library::written(const std::string& id) const {
+    const auto known = known_.find(id);
+    return known == known_.end() ? std::filesystem::file_time_type{} : known->second.written;
 }
 
 std::string Library::id_of(const std::filesystem::path& file) const {

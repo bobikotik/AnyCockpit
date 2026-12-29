@@ -119,19 +119,25 @@ void CockpitView::cover_with(const Cover& all, std::vector<Look> each) {
     if (same) return;
     coverings_.clear();
     covered_.clear();
-    const auto add = [this](const Cover& cover) {
-        const auto known = std::find_if(coverings_.begin(), coverings_.end(), [&](const Covering& c) { return c.cover == cover; });
-        if (known != coverings_.end()) return static_cast<size_t>(known - coverings_.begin());
-        Covering c{cover, {}, {}};
-        const auto found = std::find_if(materials_.begin(), materials_.end(), [&](const Material& m) { return m.id == cover.material; });
-        if (!materials_.empty()) c.material = painted(found == materials_.end() ? materials_.front() : *found, cover.paint);
-        for (const auto& [type, pieces] : models_)
-            for (const Piece& p : pieces) c.coats[type].push_back(coat_of(c.material, p.node, {p.color.r, p.color.g, p.color.b}));
-        coverings_.push_back(std::move(c));
-        return coverings_.size() - 1;
-    };
-    add(all);
-    for (const Look& look : looks_) covered_.push_back(add(look.cover));
+    place_of(coverings_, all);
+    for (const Look& look : looks_) covered_.push_back(place_of(coverings_, look.cover));
+}
+
+CockpitView::Covering CockpitView::covering_of(const Cover& cover) const {
+    Covering c{cover, {}, {}};
+    const auto found = std::find_if(materials_.begin(), materials_.end(), [&](const Material& m) { return m.id == cover.material; });
+    if (!materials_.empty()) c.material = painted(found == materials_.end() ? materials_.front() : *found, cover.paint);
+    for (const auto& [type, pieces] : models_)
+        for (const Piece& p : pieces) c.coats[type].push_back(coat_of(c.material, p.node, {p.color.r, p.color.g, p.color.b}));
+    return c;
+}
+
+// Where it is among them; it is added if it is not there yet.
+size_t CockpitView::place_of(std::vector<Covering>& all, const Cover& cover) const {
+    const auto known = std::find_if(all.begin(), all.end(), [&](const Covering& c) { return c.cover == cover; });
+    if (known != all.end()) return static_cast<size_t>(known - all.begin());
+    all.push_back(covering_of(cover));
+    return all.size() - 1;
 }
 
 void CockpitView::Covering::paint(Item& item, const Coat& coat) const {
@@ -319,44 +325,97 @@ void CockpitView::measure_sample(const ControlType& type, const std::vector<Mode
     if (s.low.x < s.high.x) samples_[type.type] = std::move(s);
 }
 
-void CockpitView::offer(std::map<std::string, std::unique_ptr<Cockpit>> templates) {
-    for (auto& [name, cockpit] : templates) {
-        Scene s{std::move(cockpit), {100, 100, 100}, {-100, -100, -100}};
-        for (const auto& i : s.cockpit->instances()) {
-            const Pose world = kSceneView * s.cockpit->world(i);
-            for (const Piece& p : models_.at(i.type.type)) {
-                if (!drawn(*i.control, p.node, i.side())) continue;
-                const Pose at = place(i, world, p.node);
-                for (int corner = 0; corner < 8; ++corner) extend(s.low, s.high, at.apply({corner & 1 ? p.high.x : p.low.x, corner & 2 ? p.high.y : p.low.y, corner & 4 ? p.high.z : p.low.z}));
-            }
-            Decoration d;
-            i.control->decorate(d);
-            for (const Block& b : d.blocks)  // most of a panel
-                for (const float x : {-1.0f, 1.0f})
-                    for (const float z : {-1.0f, 1.0f}) extend(s.low, s.high, world.apply(b.center + Vec3{x * b.half.x, b.half.y, z * b.half.z}));
-        }
-        if (s.low.x < s.high.x) scenes_.insert_or_assign(name, std::move(s));
+void CockpitView::bounds(const Cockpit& cockpit, const Cockpit::Instance& i, Vec3& low, Vec3& high) const {
+    const Pose world = kSceneView * cockpit.world(i);
+    for (const Piece& p : models_.at(i.type.type)) {
+        if (!drawn(*i.control, p.node, i.side())) continue;
+        const Pose at = place(i, world, p.node);
+        for (int corner = 0; corner < 8; ++corner) extend(low, high, at.apply({corner & 1 ? p.high.x : p.low.x, corner & 2 ? p.high.y : p.low.y, corner & 4 ? p.high.z : p.low.z}));
     }
+    Decoration d;
+    i.control->decorate(d);
+    for (const Block& b : d.blocks)  // most of a panel
+        for (const float x : {-1.0f, 1.0f})
+            for (const float z : {-1.0f, 1.0f}) extend(low, high, world.apply(b.center + Vec3{x * b.half.x, b.half.y, z * b.half.z}));
+}
+
+// The sticks, throttles and wheels tell one cockpit from another; the rest is left out, unless there is nothing else.
+// True to scale they would be small and far apart. So they move to the largest one, the nearest first, as far as none gets
+// in the way of another, and all stand on the menu, whatever their height.
+void CockpitView::picture(const std::string& id, const Profile* profile, const std::map<std::string, ControlType>& types) {
+    scenes_.erase(id);
+    if (!profile) return;
+    Scene s{std::make_unique<Cockpit>(*profile, types), {}, {}, {}, profile->color, {100, 100, 100}, {-100, -100, -100}};
+    const auto& all = s.cockpit->instances();
+    struct Part { Vec3 low{100, 100, 100}, high{-100, -100, -100}; };
+    std::map<size_t, Part> parts;
+    const auto main = [](const Cockpit::Instance& i) {
+        const Section section = behavior(i.type.behavior).section;
+        return section == Section::Sticks || section == Section::Throttles || section == Section::Vehicles;
+    };
+    const bool any = std::any_of(all.begin(), all.end(), main);
+    for (size_t n = 0; n < all.size(); ++n) {
+        Cover cover = look_of(profile->controls[n], *profile).cover;
+        cover.style = Style::Metal;  // solid: lines would be too thin
+        s.covered.push_back(place_of(s.coverings, cover));
+        if (any && !main(all[n])) continue;
+        Part p;
+        bounds(*s.cockpit, all[n], p.low, p.high);
+        if (p.low.x < p.high.x) parts[n] = p;
+    }
+    if (parts.empty()) return;
+    const auto middle = [](const Part& p) { return (p.low + p.high) * 0.5f; };
+    const auto area = [](const Part& p) { return (p.high.x - p.low.x) * (p.high.z - p.low.z); };
+    const Vec3 center = middle(std::max_element(parts.begin(), parts.end(), [&](const auto& p, const auto& q) { return area(p.second) < area(q.second); })->second);
+    std::vector<size_t> order;
+    for (const auto& [n, p] : parts) order.push_back(n);
+    const auto off = [&](size_t n) { const Vec3 v = middle(parts.at(n)) - center; return Vec3{v.x, 0, v.z}; };
+    std::stable_sort(order.begin(), order.end(), [&](size_t p, size_t q) { return length(off(p)) < length(off(q)); });
+    std::map<size_t, Vec3> moves;
+    for (const size_t n : order) {
+        constexpr float kGap = 0.02f, kStep = 0.05f;
+        const auto free = [&](Vec3 move) {
+            const Part& p = parts.at(n);
+            return std::none_of(moves.begin(), moves.end(), [&](const auto& other) {
+                const Part& q = parts.at(other.first);
+                const Vec3 apart = middle(p) + move - middle(q) - other.second, room = (p.high - p.low + q.high - q.low) * 0.5f;
+                return std::fabs(apart.x) < room.x + kGap && std::fabs(apart.z) < room.z + kGap;
+            });
+        };
+        float by = 0;
+        while (by < 1 && !free(off(n) * (by - 1))) by += kStep;
+        moves[n] = off(n) * (std::min(by, 1.0f) - 1) + Vec3{0, -parts.at(n).low.y, 0};
+    }
+    for (const auto& [n, p] : parts) extend(s.low, s.high, p.low + moves[n]), extend(s.low, s.high, p.high + moves[n]);
+    s.moved = std::move(moves);
+    scenes_.insert_or_assign(id, std::move(s));
 }
 
 void CockpitView::add_scene(std::vector<Item>& items, const Pose& menu, const Miniature& m, const Scene& s, float glow) {
     const Vec3 size = s.high - s.low, middle = (s.high + s.low) * 0.5f;
     const float by = std::min({2 * m.half_x / size.x, 2 * m.half_z / size.z, kMiniatureDeep / size.y});
-    const Pose view = menu * translation(m.at) * scaled(by) * translation({-middle.x, -s.low.y, -middle.z}) * kSceneView;
-    const Covering& made = coverings_.front();
-    for (const auto& i : s.cockpit->instances()) {
-        const Pose world = view * s.cockpit->world(i);
+    const Pose view = menu * translation(m.at) * scaled(by) * translation({-middle.x, -s.low.y, -middle.z});
+    const size_t from = items.size();
+    for (const auto& [n, move] : s.moved) {
+        const auto& i = s.cockpit->instances()[n];
+        const Covering& made = s.coverings[s.covered[n]];
+        const Pose world = view * translation(move) * kSceneView * s.cockpit->world(i);
         add_pieces(items, i.type.type, *i.control, made, glow, i.side(), [&](const std::string& node) { return place(i, world, node); });
         add_head(items, i.type.type, *i.control, made, glow, i.side(), [&](const Pose& at) { return world * at; });
         Decoration d;
         i.control->decorate(d);
         for (const Block& b : d.blocks) add_block(items, world, b, cap_of(i.type.type), glow, made, true);
     }
+    for (size_t k = from; k < items.size(); ++k) {
+        items[k].style = Style::Metal;
+        if (items[k].backlit != Item::Backlit::Light) continue;
+        items[k].backlit = Item::Backlit::Own;  // the light of that cockpit, not of this one
+        items[k].color = {s.color.x, s.color.y, s.color.z, items[k].color.a};
+    }
 }
 
 // It stands on its place and comes out of the menu towards the eyes.
 void CockpitView::add_miniature(std::vector<Item>& items, const Pose& menu, const Miniature& m, float glow) {
-    if (const auto scene = scenes_.find(m.type); scene != scenes_.end()) return add_scene(items, menu, m, scene->second, glow);
     const auto found = samples_.find(m.type);
     if (found == samples_.end()) return;
     const Sample& s = found->second;
@@ -421,6 +480,12 @@ ScenePanel CockpitView::menu_picture(const Cockpit& cockpit) {
     panel.radius = cockpit.menu_open() ? Menu::kRadius : WristButton::kRadius;
     add_decoration(panel.items, cockpit, Cockpit::kMenu);
     style(panel.items, 0, coverings_.front().cover);
+    Decoration d;
+    cockpit.menu()->decorate(d);
+    std::vector<Item> scenes;  // before the letters, which have to come last
+    for (const Miniature& m : d.miniatures)
+        if (const auto scene = scenes_.find(m.type); scene != scenes_.end()) add_scene(scenes, cockpit.menu_pose(), m, scene->second, 0.25f);
+    panel.items.insert(panel.items.begin(), scenes.begin(), scenes.end());
     return panel;
 }
 

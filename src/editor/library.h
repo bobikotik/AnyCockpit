@@ -17,12 +17,10 @@ namespace anycockpit {
 std::string name_of(const std::filesystem::path& file);  // without .json, UTF-8
 
 struct Template {
-    std::string id, name, kind, about;  // `kind`: see template_kinds(); `about` in English
-    int order = 100;  // the lowest first
+    std::string id, name, kind, about;  // `kind`: "aircraft", "space", "car", "gamepad"; `about` in English
+    int order = 100;  // among those of its kind, the lowest first
 };
-struct TemplateKind { std::string id, name, sign; };  // `name` in English; `sign`: the control that stands for it
-const std::vector<TemplateKind>& template_kinds();  // in the order of the menu
-std::vector<Template> load_templates(const std::filesystem::path& folder);
+std::vector<Template> load_templates(const std::filesystem::path& folder);  // kind by kind
 constexpr const char* kTemplate = "template:";
 inline bool is_template(const std::string& id) { return id.starts_with(kTemplate); }
 
@@ -42,6 +40,7 @@ public:
     std::vector<std::string> games() const;  // that have a folder
     const std::vector<Template>& templates() const { return templates_; }
     std::filesystem::path file(const std::string& id) const;
+    std::filesystem::file_time_type written(const std::string& id) const;  // as of the last refresh(); a template: never
     std::string id_of(const std::filesystem::path& file) const;
     std::filesystem::path new_file(const std::string& game, const std::string& name) const;  // with a number if the name is taken
     std::string folder_for(const std::string& executable) const;  // the game whose folder has profiles for it, or a name for a new one

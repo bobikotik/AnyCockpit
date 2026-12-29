@@ -71,13 +71,15 @@ public:
     const std::string& language() const { return library_.memory.language; }
     void set_language(const std::string& code);  // "": that of Windows
 
+    const std::vector<std::string>& pictured() const { return pictured_; }  // the profiles whose pictures the menu shows
+
     bool wants_devices() const { return page_ == Page::Follow && shown_; }  // see Cockpit::set_devices(): one is being chosen
 
     void pin(const Pose& pose);  // keeps the menu open there, for pictures and tests
     void show(int page, int section = 1);  // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock, Size, General, Templates, Games };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock, Size, General, Own, Games };
     enum class Tab { Cockpit, Control, Look, Profile, General };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -119,7 +121,10 @@ private:
     void xbox_page();
     void add_page();
     void profiles_page();
-    void templates_page();
+    enum class Shelf { Templates, Games, Others };
+    void open_shelf(Shelf shelf);  // on the page of the profiles
+    std::vector<std::string> on_shelf(Shelf shelf) const;
+    void own_page();  // what can be done with the profile that is open
     void with_own(std::function<void()> then);
     void games_page();  // which one the profile is for
     void take_new(const std::string& file_name, Profile profile);  // for the running game, if there is one
@@ -208,8 +213,8 @@ private:
     bool typing_ = false;   // a name is undone as a whole, not by letters
     bool naming_profile_ = false;
     enum class NamingGame { No, New, Old } naming_game_ = NamingGame::No;
-    std::string open_game_;  // whose profiles the list shows; "": those without a game
-    std::string kind_ = "aircraft";  // of the templates shown
+    Shelf shelf_ = Shelf::Templates;
+    std::vector<std::string> pictured_;
     std::string draft_;     // of the name of the profile: a file is not renamed letter by letter
     std::string letters_;   // code of the language whose letters are shown
     struct Question { std::vector<std::string> lines; std::string title, yes; Menu::Action action; Page back = Page::Main; std::string other = {}; Menu::Action other_action = nullptr; } question_;

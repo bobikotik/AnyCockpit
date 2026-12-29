@@ -78,7 +78,7 @@ struct Block {
     float turn = 0;  // about Y, after that
 };
 struct Miniature {  // a control as it looks at rest, made as small as this place; for the menu
-    std::string type;  // ControlType, or a template: then the whole cockpit is shown
+    std::string type;  // ControlType, or a profile: then its cockpit is shown
     Vec3 at;           // the middle of the place; it stands on that
     float half_x = 0, half_z = 0;
     int pad = -1;      // as for a block

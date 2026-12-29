@@ -3,6 +3,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -49,6 +50,7 @@ private:
     void follow_game(float dt);
     bool take_seat();
     PilotInput input();
+    void picture_profile();  // for the menu
     void dress();  // the look, as the profile wants it
     void feel(const PilotOutput& out);
     void note_changes();
@@ -68,6 +70,7 @@ private:
     std::unique_ptr<Joysticks> joysticks_;  // only while something follows them
     FrameStats stats_;
     FrameReport report_;
+    std::map<std::string, std::filesystem::file_time_type> pictured_;  // profiles, and how old each picture is
     std::optional<int> exit_code_;
 
     float flown_ = 0, since_asked_ = 1e9f;  // seconds

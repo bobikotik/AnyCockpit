@@ -212,7 +212,10 @@ void Editor::pin(const Pose& pose) {
 void Editor::show(int page, int section) {
     section_[0] = sections()[std::clamp<size_t>(static_cast<size_t>(section), 1, sections().size()) - 1].first;
     if (cockpit_.selected() < 0) cockpit_.select(1);
-    if (page_ != static_cast<Page>(page)) go(static_cast<Page>(page));
+    if (page_ != static_cast<Page>(page)) {
+        go(static_cast<Page>(page));
+        if (page_ == Page::Profiles) open_shelf(static_cast<Shelf>(std::clamp(section, 1, 3) - 1));
+    }
     if (page_ == Page::Colors && profile_.cover.style == Style::Metal) open_colors(Tint::Controls);
     if (((page_ >= Page::Channel && page_ <= Page::Xbox) || page_ == Page::When) && channel_.empty() && selected()) channel_ = selected()->id + ".trigger";
 }
@@ -412,14 +415,14 @@ void Editor::load(const std::filesystem::path& file) {
 }
 
 void Editor::rename_profile(const std::string& name) {
-    if (name == title_of(file_name())) return go(Page::Profiles);
+    if (name == title_of(file_name())) return go(Page::Own);
     guarded([&] {
         file_ = library_.file(library_.rename(file_name(), name));
         profile_.name = name;
         for (Profile& p : undo_) p.name = name;
         if (unsaved_) remember();
         else save(file_);  // the name is in the file too
-        go(Page::Profiles);
+        go(Page::Own);
     });
 }
 
@@ -457,12 +460,15 @@ void Editor::go(Page page) {
     follower_.clear(), search_.reset();
     typing_ = naming_profile_ = false;
     naming_game_ = NamingGame::No;
-    if (page == Page::Profiles) library_.refresh(), open_game_ = game_of(file_name());
-    if (page == Page::Templates)
-        for (const Template& t : library_.templates())
-            if (t.id == file_name()) kind_ = t.kind;
+    if (page == Page::Profiles) {
+        library_.refresh();
+        const std::string running = game_.empty() ? "" : library_.folder_for(game_);
+        const auto games = library_.games();
+        const bool ready = std::find(games.begin(), games.end(), running) != games.end();
+        open_shelf(ready || !game_of(file_name()).empty() ? Shelf::Games : is_template(file_name()) ? Shelf::Templates : Shelf::Others);
+    }
     if (page == Page::Window) windows_ = open_windows_ ? open_windows_() : std::vector<WindowName>{};
-    menu_.scroll_to(page == Page::Controls ? controls_top_ : 0);
+    if (page != Page::Profiles) menu_.scroll_to(page == Page::Controls ? controls_top_ : 0);
     filling_.clear();
 }
 
@@ -477,11 +483,11 @@ void Editor::follow(int used) {
 }
 
 Editor::Tab Editor::tab() const {
-    if (page_ == Page::Confirm) return question_.back == Page::Profiles ? Tab::Profile : Tab::Control;
+    if (page_ == Page::Confirm) return question_.back == Page::Profiles || question_.back == Page::Own ? Tab::Profile : Tab::Control;
     if (page_ == Page::Name) return naming_profile_ ? Tab::Profile : Tab::Control;
     if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Size || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || page_ == Page::Undock || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
-    return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles || page_ == Page::Templates || page_ == Page::Games ? Tab::Profile : page_ == Page::General ? Tab::General : Tab::Look;
+    return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles || page_ == Page::Own || page_ == Page::Games ? Tab::Profile : page_ == Page::General ? Tab::General : Tab::Look;
 }
 
 void Editor::build() {
@@ -492,6 +498,7 @@ void Editor::build() {
     if (page_ == Page::Undock && !(selected() && !joined_to(selected()->id).empty())) go(Page::Control);
     if (page_ == Page::Window && !(selected() && cockpit_.instances()[cockpit_.selected()].control->screen())) go(Page::Control);
     menu_.clear();
+    pictured_.clear();
     title_.clear();
     back_ = nullptr;
     struct { std::string name; Page page; float width; } const tabs[] = {
@@ -519,7 +526,7 @@ void Editor::build() {
         case Page::Colors: colors_page(); break;
         case Page::Gloves: gloves_page(); break;
         case Page::Profiles: profiles_page(); break;
-        case Page::Templates: templates_page(); break;
+        case Page::Own: own_page(); break;
         case Page::Games: games_page(); break;
         case Page::Materials: materials_page(); break;
         case Page::Name: name_page(); break;

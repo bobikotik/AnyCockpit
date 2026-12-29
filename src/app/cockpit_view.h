@@ -35,7 +35,7 @@ public:
     Wrist watch = Wrist::None;
     Screens* screens = nullptr;
     std::string time, flown;  // shown on it
-    void offer(std::map<std::string, std::unique_ptr<Cockpit>> templates);  // for the miniatures, by the names these ask for
+    void picture(const std::string& id, const Profile* profile, const std::map<std::string, ControlType>& types);  // for the miniatures that ask for this name; nullptr: none
     void wear(const std::string& glove, const Paint& paint = {});  // an unknown one: the default
     void cover_with(const Cover& all, std::vector<Look> each);  // the menu and the hands, and every control of the profile
     std::vector<ScenePanel> build(const Cockpit& cockpit, const IVrBackend& vr);
@@ -117,9 +117,19 @@ private:
         Vec3 low, high;  // what it takes, seen as a miniature is
     };
     std::map<std::string, Sample> samples_;
-    struct Scene { std::unique_ptr<Cockpit> cockpit; Vec3 low, high; };
+    struct Scene {  // what is held in a cockpit, as a miniature
+        std::unique_ptr<Cockpit> cockpit;
+        std::vector<Covering> coverings;
+        std::vector<size_t> covered;  // by instance
+        std::map<size_t, Vec3> moved;  // what is shown of them, and how far it is moved: closer together
+        Vec3 color;                   // of its light
+        Vec3 low, high;
+    };
     std::map<std::string, Scene> scenes_;
     void add_scene(std::vector<Item>& items, const Pose& menu, const Miniature& m, const Scene& scene, float glow);
+    void bounds(const Cockpit& cockpit, const Cockpit::Instance& i, Vec3& low, Vec3& high) const;  // as seen in a miniature
+    Covering covering_of(const Cover& cover) const;
+    size_t place_of(std::vector<Covering>& all, const Cover& cover) const;
     HandModel hands_[2];
     std::vector<Glove> gloves_;
     std::vector<Material> materials_;

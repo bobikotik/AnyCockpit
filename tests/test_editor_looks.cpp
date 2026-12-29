@@ -59,7 +59,7 @@ TEST_CASE("a new profile looks like the one before it") {
     r.step();
     r.tap("Save");
     r.tap("Profile");
-    r.tap("New profile");
+    r.tap("Templates");
     r.tap("Empty");
     const Profile& p = r.editor->profile();
     CHECK(p.controls.empty());

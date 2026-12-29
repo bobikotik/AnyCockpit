@@ -121,7 +121,7 @@ void Menu::scroll(int hand, float stick_y, float dt) {
     if (top_ != before) felt_[hand] = haptic::step(0.2f);
 }
 
-void Menu::tile(float row, float rows, float from, float to, const Tile& t, Action action) {
+void Menu::tile(float row, float rows, float from, float to, const Tile& t, Action action, bool active) {
     constexpr float kLine = 0.0115f, kEdge = 0.004f;
     const Pad p = area(row, from, to, rows);
     const bool can = static_cast<bool>(action);
@@ -130,16 +130,16 @@ void Menu::tile(float row, float rows, float from, float to, const Tile& t, Acti
         pads_.insert(pads_.end() - 1, p);
         actions_.push_back(std::move(action));
         names_.push_back(t.more.empty() ? t.name : t.name + ", " + t.more);
-        shown_.blocks.push_back({{p.center.x, -0.001f, p.center.z}, {p.half_x, 0.001f, p.half_z}, {0.06f, 0.065f, 0.075f}, index});
+        shown_.blocks.push_back({{p.center.x, -0.001f, p.center.z}, {p.half_x, 0.001f, p.half_z}, {0.06f, 0.065f, 0.075f}, index, active});
     }
     const float bottom = p.center.z + p.half_z - kEdge, room = 2 * p.half_x - 0.003f;
     std::string first = t.name, second = t.more;
     float height = kText * 0.85f;
     if (const size_t gap = middle_gap(t.name); second.empty() && gap != std::string::npos) first = t.name.substr(0, gap), second = t.name.substr(gap + 1), height = kText;
-    shown_.labels.push_back({first, {p.center.x, 0.0006f, bottom - 1.5f * kLine}, kText, room});
-    if (!second.empty()) shown_.labels.push_back({second, {p.center.x, 0.0006f, bottom - 0.5f * kLine}, height, room});
+    shown_.labels.push_back({first, {p.center.x, 0.0006f, bottom - 1.5f * kLine}, kText, room, active});
+    if (!second.empty()) shown_.labels.push_back({second, {p.center.x, 0.0006f, bottom - 0.5f * kLine}, height, room, active});
     const float top = p.center.z - p.half_z + kEdge, low = bottom - 2 * kLine - kEdge;
-    shown_.miniatures.push_back({t.type, {p.center.x, 0.0005f, (top + low) / 2}, p.half_x - 2 * kEdge, (low - top) / 2, index});
+    shown_.miniatures.push_back({t.type, {p.center.x, 0.0005f, (top + low) / 2}, p.half_x - kEdge, (low - top) / 2, index});
 }
 
 void Menu::button_with(int row, float from, float to, const std::string& type, const std::string& text, Action action, bool active) {
@@ -153,8 +153,8 @@ void Menu::button_with(int row, float from, float to, const std::string& type, c
 
 void Menu::text(int row, float from, float to, const std::string& text) { button(row, from, to, text, nullptr); }
 
-void Menu::hint(int row, float from, float to, const std::string& text) {
-    if (!text.empty()) hints_.push_back({area(static_cast<float>(row), from, to), text});
+void Menu::hint(float row, float rows, float from, float to, const std::string& text) {
+    if (!text.empty()) hints_.push_back({area(row, from, to, rows), text});
 }
 
 std::string Menu::hint_at(Vec3 at) const {

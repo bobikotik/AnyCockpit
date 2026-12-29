@@ -83,6 +83,7 @@ TEST_CASE("a profile is renamed and deleted in the menu") {
     r.editor->keep_for_game(true);
     r.step();
     r.tap("Profile");
+    r.tap("This profile...");
     r.tap("Rename");
     r.tap("Erase all");
     CHECK(r.editor->file_name() == "hotas");  // not before it is confirmed
@@ -151,11 +152,14 @@ TEST_CASE("profiles: save, save as, switch") {
     r.tap("Cancel");
     CHECK(r.editor->file().stem() == "hotas");
     CHECK(r.editor->unsaved());
+    r.tap("Profile");
+    r.tap("This profile...");
     r.tap("Save a copy");
     CHECK(r.editor->file().stem() == "hotas-2");
     CHECK_FALSE(r.editor->unsaved());
     CHECK(parse_profile(read_json(r.folder / "hotas-2.json")).controls.size() == r.start.controls.size() + 1);
     CHECK(parse_profile(read_json(r.folder / "hotas.json")).controls.size() == r.start.controls.size());
+    r.tap("Profile");
     r.tap("xbox");
     CHECK(r.editor->file().stem() == "xbox");
     CHECK(r.cockpit->instances().size() == 2);
@@ -194,7 +198,7 @@ TEST_CASE("profiles: changes are saved or dropped on leaving, and nothing is ask
 
     change();
     r.tap("Profile");
-    r.tap("New profile");
+    r.tap("Templates");
     r.tap("Empty");
     r.tap("Save");
     CHECK(controls() == r.start.controls.size() + 1);
@@ -213,17 +217,20 @@ TEST_CASE("a profile for every game") {
     r.editor->set_game("ES2-Win64-Shipping.exe", true);
     CHECK(r.editor->file().stem() == "hotas");  // nothing is kept for it yet
     r.tap("Profile");
+    r.tap("This profile...");
     r.tap("Copy for ES2");
     CHECK(r.editor->file_name() == "ES2/hotas");
     CHECK(pinned().at("ES2-Win64-Shipping.exe") == "ES2/hotas");
-    CHECK(r.shows("ES2 (1)"));
-    CHECK(r.shows("hotas •"));
+    CHECK(r.shows("Game: ES2"));
+    r.tap("Profile");
+    CHECK(r.editor->menu().pad_of("ES2, hotas •") >= 0);
     r.editor->set_game("Other.exe", true);
     CHECK(r.editor->file_name() == "ES2/hotas");
-    CHECK(r.editor->menu().pad_of("xbox") < 0);  // the others are folded
-    r.tap("Without a game (2)");
+    CHECK(r.editor->menu().pad_of("xbox") < 0);  // it is on another shelf
+    r.tap("Others");
     r.tap("xbox");
     r.tap("Profile");
+    r.tap("This profile...");
     r.tap("Keep for Other");
     r.editor->set_game("", true);
     CHECK(r.editor->file().stem() == "xbox");  // quitting a game changes nothing
@@ -247,13 +254,14 @@ TEST_CASE("a profile for every game") {
 TEST_CASE("a profile is put under a game in the menu") {
     Rig r;
     r.tap("Profile");
-    r.tap("Game...");
+    CHECK(r.editor->menu().pad_of("Games") < 0);  // there are none
+    r.tap("This profile...");
+    r.tap("Game: none");
     r.tap("Another game...");
     for (const char* key : {"A", "B"}) r.tap(key);
     r.tap("Move there");
     CHECK(r.editor->file_name() == "AB/hotas");
-    CHECK(r.shows("AB (1)"));
-    r.tap("Game...");
+    r.tap("Game: AB");
     r.tap("Rename this game");
     r.tap("C");
     r.tap("Rename");
@@ -276,10 +284,12 @@ TEST_CASE("a profile names its game, the player may decide otherwise") {
     e.set_game("Own.exe", true);
     CHECK(e.file().filename() == "own.json");
     r.tap("Profile");
-    CHECK(r.shows("own (Own, OwnDemo)"));
+    CHECK(r.shows("own •"));
+    r.tap("This profile...");
     r.tap("Kept for Own");
     CHECK(r.shows("Keep for Own"));
     e.set_game("", true);
+    r.tap("Profile");
     r.tap("xbox");
     REQUIRE(e.file().filename() == "xbox.json");
     e.set_game("Own.exe", true);
@@ -290,6 +300,7 @@ TEST_CASE("a profile names its game, the player may decide otherwise") {
     // A copy for another game does not claim the first one.
     e.set_game("Other.exe", true);
     r.tap("Profile");
+    r.tap("This profile...");
     r.tap("Copy for Other");
     CHECK(e.profile().games == std::vector<std::string>{"Other.exe"});
 }
@@ -297,7 +308,7 @@ TEST_CASE("a profile names its game, the player may decide otherwise") {
 TEST_CASE("an empty profile grows into a HOSAS") {
     Rig r;
     r.tap("Profile");
-    r.tap("New profile");
+    r.tap("Templates");
     r.tap("Empty");
     CHECK(r.cockpit->instances().empty());
     for (int i = 0; i < 2; ++i) {
@@ -454,7 +465,7 @@ TEST_CASE("a template is only read") {
     };
     tap("Cockpit");
     tap("New profile");
-    tap("Xbox gamepad");
+    CHECK(e.pictured() == std::vector<std::string>{"template:hotas", "template:xbox"});
     const std::string tile = "Xbox, HOTAS as a gamepad";
     tap(tile);
     CHECK(e.file_name() == "template:xbox");

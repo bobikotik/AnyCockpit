@@ -31,7 +31,7 @@ void Editor::main_page() {
     menu_.button(6, 0, 12, tr("All controls: {}", std::to_string(profile_.controls.size())), [this] { go(Page::Controls); });
     if (!editing) {
         menu_.hint(7, 0, 12, tr("Choose a ready cockpit, change it and save it as yours"));
-        menu_.button(7, 0, 12, tr("New profile"), [this] { go(Page::Templates); });
+        menu_.button(7, 0, 12, tr("New profile"), [this] { go(Page::Profiles), open_shelf(Shelf::Templates); });
     }
     menu_.hint(8, 0, 12, tr("Sit as you play and look ahead, then press"));
     menu_.button(8, 0, 12, tr("Put the cockpit in front of me"), [this] { recentre_ = true; });

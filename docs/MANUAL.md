@@ -6,7 +6,7 @@
 
 <img src="window.png" alt="The AnyCockpit window" width="700">
 
-The window shows what works and what is missing, and changes the general settings: profile, style and material, gloves, watch, colour, transparency, vibration, sound. You see changes in the headset at once; "Save" writes them to the profile. Everything else is in the menu inside VR. The language is at the top right, normally that of Windows; in the headset it is changed on the tab "Profile". Closing the window closes AnyCockpit.
+The window shows what works and what is missing, and changes the general settings: profile, style and material, gloves, watch, colour, transparency, vibration, sound. You see changes in the headset at once; "Save" writes them to the profile. Everything else is in the menu inside VR. The language is at the top right, normally that of Windows; in the headset it is changed on the tab "Settings". Closing the window closes AnyCockpit.
 
 If something is wrong, turn on "Detailed log" or start `AnyCockpit.exe --log`: `logs\anycockpit.log` will also have the frame rate, lost controllers and grabs. Normally only starts, games, profiles and errors are written there. The logs of the last three runs stay beside it as `anycockpit.1.log` and so on. After a crash there is also a file `crash-….dmp`: send it together with the log. It holds the state of the program and the paths of its files, so the name of your Windows user may be in it.
 
@@ -166,7 +166,7 @@ Five tabs are always at the top: **Cockpit** (arranging, new controls, the list 
 - **Rename** a control: letters appear in the menu, and the name changes on the control at once. On a rotary switch the arrows go on to the names of its marks. Up to 5–6 letters are read best, longer names get smaller. A stick or a throttle has no name plate, its name is seen only in the menu.
 - **Bindings** of a control: an axis, a button, a key with Ctrl/Shift/Alt or a gamepad button. "Send a signal in 3 s" presses only this channel: in the meantime click the binding field in the menu of the game.
 - **When** on the page of a binding: the action can depend on how another control stands. "Works: always" → a mark of a rotary switch, a position of a toggle switch or a button that stays down; then bind it as usual. So the hat picks enemies or cargo, whichever the switch shows. The page lists all the marks with what is bound to each. Deleting a control that others depend on asks first.
-- **Rename** and **Delete** on the tab "Profile" are for the profile that is loaded. A deleted one moves to the folder `profiles\deleted` and can be put back from there.
+- **Rename** and **Delete** on the tab "Profile" → "This profile..." are for the profile that is loaded. A deleted one moves to the folder `profiles\deleted` and can be put back from there.
 - **Undo** takes changes back, **Save** writes the profile. Comments in the file are lost then; the former file stays next to it as `.json.bak`.
 
 ### Sensitivity and dead zones
@@ -366,9 +366,11 @@ Transparency goes up to 100 % (`opacity` in the profile, 0 is invisible). Up to 
 
 There are two kinds. **Templates** are ready cockpits to start from; they come with the program, are in the folder `templates` and are never changed. **Your profiles** are in the folder `profiles`, those for a game in a folder of their own, such as `profiles\EVERSPACE 2\ES2.json`: a game can have as many as you like. A new player starts with the template `festive`, after that the profile used last is opened.
 
-To make a profile: "New profile" on the tab "Cockpit" or "Profile". The kinds are at the left, the templates of the chosen one at the right with pictures, as in "Add a control"; "Empty" starts with nothing. The chosen cockpit stands before you at once: add, remove and move what you like. Nothing is written until you press "Save" at the bottom right; the template itself stays as it is. If a game is running, the profile is put under that game and tied to it, otherwise the menu asks which game it is for.
+The tab "Profile" works like "Add a control". At the left are **Templates**, **Games** (your profiles that are for a game, those of the running one first) and **Others** (yours without a game); at the right each profile has a tile with a picture of its joysticks, throttles and wheels in their own colours, closer together than in reality; panels and small things are left out. A press opens the profile. A dot marks the one that loads by itself when its game starts.
 
-The list on the tab "Profile" shows your profiles by games: press a game to unfold it, press a profile to open it. A dot marks the one that loads by itself when the game starts. "Game..." puts the open profile under another game, a new one or none, and can rename the game; "Save a copy" makes a second profile for the same game. If the open profile has unsaved changes, the menu asks whether to save them. In the window your profiles are in one list and the templates in another below it.
+To make a profile, choose a template ("New profile" on the tab "Cockpit" leads there too) or "Empty". The chosen cockpit stands before you at once: add, remove and move what you like. Nothing is written until you press "Save" at the bottom right; the template itself stays as it is. If a game is running, the profile is put under that game and tied to it, otherwise the menu asks which game it is for.
+
+"This profile..." at the bottom left has everything for the profile that is open. "Game" puts it under another game, a new one or none, and can rename the game; "Save a copy" makes a second profile for the same game; "Drop changes" goes back to what was saved. If the open profile has unsaved changes when you choose another, the menu asks whether to save them. In the window your profiles are in one list and the templates in another below it.
 
 Older versions copied the templates into `profiles`. Copies that you have not changed go to `profiles\deleted` at the first start of the new version; changed ones stay among yours.
 

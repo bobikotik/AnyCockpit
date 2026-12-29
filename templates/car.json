@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Car",
   "kind": "car",
-  "about": "wheel, gears, handbrake",
+  "about": "wheel and gears",
   "order": 1,
   "haptics": 1.0,  // strength of the vibration: 0 off .. 2
   "sound": 0.3,  // volume of the clicks: 0 off .. 1
