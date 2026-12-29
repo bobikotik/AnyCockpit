@@ -50,7 +50,7 @@ private:
 Behavior button_behavior() {
     return {.name = "button", .make = make<Button>, .section = Section::Buttons,
             .channels = {{"press", "Press"}},
-            .settings = {yes_no("latching", "Stays down", false),
+            .settings = {explained(yes_no("latching", "Stays down", false), "Pressed once it stays on, pressed again it goes off"),
                          color_setting()},
             .stands = [](const std::string&, const nlohmann::json& params) { return params.value("latching", false); }};
 }

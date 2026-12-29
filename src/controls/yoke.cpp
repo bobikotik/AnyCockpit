@@ -147,8 +147,8 @@ Behavior yoke_behavior() {
             .channels = {{"x", "Roll", "X"}, {"y", "Pitch", "Y"}, {"rudder", "Rudder", "RZ"}},
             .settings = {{"range_deg", "Stop to stop, °", 90, 270, 30},
                          {"travel_cm", "Push and pull, cm", 8, 16, 2},
-                         yes_no("returns", "Returns to centre", true),
-                         {"triggers", "Triggers", 0, 0, 0, {{"buttons", "buttons"}, {"rudder", "rudder"}}},
+                         explained(yes_no("returns", "Returns to centre", true), "Let go: back to the centre, or it stays as it was"),
+                         explained({"triggers", "Triggers", 0, 0, 0, {{"buttons", "buttons"}, {"rudder", "rudder"}}}, "Both triggers are buttons, or together the rudder"),
                          ministick_setting()},
             .more = {"deadzone", "curve"},
             .unused = [](const std::string& channel, const nlohmann::json& params) {

@@ -118,9 +118,9 @@ private:
 Behavior slider_behavior() {
     return {.name = "slider", .make = make<Slider>, .section = Section::Dials, .label = "SL",
             .channels = {{"level", "Level", "SL1"}},
-            .settings = {yes_no("middle", "Holds in the middle", false),
-                         yes_no("spring", "Returns to middle", false),
-                         {"steps", "Steps", 0, kMostSteps, 1}},
+            .settings = {explained(yes_no("middle", "Holds in the middle", false), "It clicks into the middle, as for trim"),
+                         explained(yes_no("spring", "Returns to middle", false), "Let go, it goes back to the middle by itself"),
+                         explained({"steps", "Steps", 0, kMostSteps, 1}, "Stops on the way, as for flaps; 0: moves freely")},
             .more = {"initial"},
             .reference = "- `steps` — 0 is smooth; 3 stops at 0, 1/3, 2/3 and 1, for flaps\n"
                          "- `initial` — where it stands at first: 0..1; normally in the middle with `middle` or `spring`, otherwise `0`\n"};

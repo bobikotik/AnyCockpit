@@ -73,7 +73,7 @@ private:
 
 Behavior grid_behavior() {
     return {.name = "grid", .make = make<GridPanel>,
-            .settings = {{"layout", "Layout", 0, 0, 0, {{"cells", "cells"}, {"anywhere", "free"}}},
+            .settings = {explained({"layout", "Layout", 0, 0, 0, {{"cells", "cells"}, {"anywhere", "free"}}}, "In cells, side by side, or wherever you put it"),
                          {"columns", "Columns", 1, Grid::kMostColumns, 1, {}, "layout", "cells"},
                          {"rows", "Rows", 1, Grid::kMostRows, 1, {}, "layout", "cells"},
                          {"width_cm", "Width, cm", Grid::kLeastCm, Grid::kMostWidthCm, 5, {}, "layout", "free"},

@@ -95,7 +95,7 @@ Behavior pull_behavior() {
     return {.name = "pull", .make = make<Pull>, .section = Section::Buttons, .label = "PULL",
             .channels = {{"on", "Pulled"}},
             .settings = {{"stays", "Let go", 0, 0, 0, {{"goes back", false}, {"stays out", true}}},
-                         {"signal", "Signal", 0, 0, 0, {{"while out", "held"}, {"once", "once"}, {"three times", "three"}}},
+                         explained({"signal", "Signal", 0, 0, 0, {{"while out", "held"}, {"once", "once"}, {"three times", "three"}}}, "What the game gets when it is pulled"),
                          color_setting()},
             .stands = [](const std::string&, const json& params) { return params.value("signal", "held") == "held"; },
             .reference = "\nIt counts from 85 % of its way of 7 cm. `\"signal\": \"three\"` presses three times in a row, for games that eject only then.\n"};

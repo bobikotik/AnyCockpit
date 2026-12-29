@@ -218,9 +218,9 @@ Behavior switch_behavior() {
     return {.name = "switch", .make = make<Switch>, .section = Section::Buttons, .label = "SW",
             .channels = {{"up", "Up / on"}, {"middle", "Middle"}, {"down", "Down / off"}, {"flip", "Every flip"}, {"cover", "Cover open"}},
             .settings = {{"positions", "Positions", 0, 0, 0, {{"2", 2}, {"3", 3}}},
-                         {"pulse", "Signal of a position", 0, 0, 0, {{"hold", false}, {"pulse", true}}},
-                         yes_no("spring", "Returns to middle", false),
-                         yes_no("cover", "Safety cover", false),
+                         explained({"pulse", "Signal of a position", 0, 0, 0, {{"hold", false}, {"pulse", true}}}, "Hold: on while it stands there. Pulse: a short press at the move"),
+                         explained(yes_no("spring", "Returns to middle", false), "Let go, it goes back to the middle by itself"),
+                         explained(yes_no("cover", "Safety cover", false), "A cover to be opened first, against a press by accident"),
                          {"cover_closes", "Cover closes", 0, 0, 0, {{"by hand", false}, {"by itself", true}}, "cover", "true"}},
             .unused = [](const std::string& channel, const nlohmann::json& params) {
                 return (channel.ends_with(".middle") && params.value("positions", 2) == 2) || (channel.ends_with(".cover") && !params.value("cover", false));

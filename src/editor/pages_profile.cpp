@@ -31,6 +31,7 @@ void Editor::profiles_page() {
         menu_.text(5, 0, 12, tr("No game is running"));
     } else {
         const bool here = library_.profile_for(game_) == file_name();
+        menu_.hint(5, 0, 12, tr("When this game starts, this profile is loaded by itself"));
         menu_.button(5, 0, 12, here ? tr("Kept for {}", short_name(game_)) : tr("Keep for {}", short_name(game_)),
                      [this, here] { keep_for_game(here ? "" : file_name()); }, here);
     }
@@ -74,6 +75,7 @@ void Editor::profiles_page() {
         set_language(next < all.size() ? all[next].code : "");
     });
     const bool both = profile_.hide_both_controllers;
+    menu_.hint(8, 0, 12, tr("Against hands of the game that do things of their own"));
     menu_.button(8, 0, 12, both ? tr("Hide both hands from the game in flight") : tr("Hide only the hand on a control"), [this] {
         change([](Profile& p) { p.hide_both_controllers = !p.hide_both_controllers; });
     }, both);

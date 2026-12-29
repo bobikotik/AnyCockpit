@@ -53,6 +53,7 @@ void Menu::clear() {
     pads_.clear();
     actions_.clear();
     names_.clear();
+    hints_.clear();
     shown_ = {};
     Pad sheet;
     sheet.half_x = kWidth / 2;
@@ -151,6 +152,16 @@ void Menu::button_with(int row, float from, float to, const std::string& type, c
 }
 
 void Menu::text(int row, float from, float to, const std::string& text) { button(row, from, to, text, nullptr); }
+
+void Menu::hint(int row, float from, float to, const std::string& text) {
+    if (!text.empty()) hints_.push_back({area(static_cast<float>(row), from, to), text});
+}
+
+std::string Menu::hint_at(Vec3 at) const {
+    for (const auto& [where, text] : hints_)
+        if (std::fabs(at.x - where.center.x) <= where.half_x && std::fabs(at.z - where.center.z) <= where.half_z) return text;
+    return "";
+}
 
 void Menu::graph(int row, float from, float to, const std::function<float(float)>& y, float x) {
     const Pad top = area(static_cast<float>(row), from, to);

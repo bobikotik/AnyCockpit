@@ -21,7 +21,9 @@ Response response_from(const nlohmann::json& params, const std::string& key, Res
     return r;
 }
 
-Setting ministick_setting() { return {"ministick", "Thumbstick", 0, 0, 0, {{"axis", "axis"}, {"hat", "hat"}}}; }
+Setting ministick_setting() {
+    return explained({"ministick", "Thumbstick", 0, 0, 0, {{"axis", "axis"}, {"hat", "hat"}}}, "The thumbstick as an axis, or as a hat with four directions");
+}
 
 bool Setting::matters(const nlohmann::json& params) const {
     if (needs_key.empty()) return true;

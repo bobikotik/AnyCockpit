@@ -16,7 +16,9 @@ namespace anycockpit {
 void Editor::main_page() {
     header("AnyCockpit: " + profile_.name + (unsaved_ ? " *" : ""));
     const bool editing = cockpit_.editing();
+    menu_.hint(2, 0, 12, tr("Take controls with the grip and put them where you want them"));
     menu_.button(2, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
+    menu_.hint(3, 0, 12, tr("What is moved goes in even steps; off: anywhere"));
     menu_.button(3, 0, 12, tr("Snap to 5 mm, 5°"), [this] {
         snap_ = !snap_;
         cockpit_.set_snap(snap_);
@@ -27,6 +29,7 @@ void Editor::main_page() {
     }
     menu_.button(5, 0, 12, tr("Add a control"), [this] { go(Page::Add); });
     menu_.button(6, 0, 12, tr("All controls: {}", std::to_string(profile_.controls.size())), [this] { go(Page::Controls); });
+    menu_.hint(8, 0, 12, tr("Sit as you play and look ahead, then press"));
     menu_.button(8, 0, 12, tr("Put the cockpit in front of me"), [this] { recentre_ = true; });
 }
 

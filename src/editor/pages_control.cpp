@@ -44,11 +44,16 @@ void Editor::control_page() {
     else if (screen && !keys) window(0, third);
     else if (follows) menu_.button(2, 0, third, tr("Follows a real one"), [this] { go(Page::Follow); });
     else menu_.button(2, 0, third, tr("Bindings"), [this] { go(Page::Bindings); });
-    if (tuned)
+    if (tuned) {
+        menu_.hint(2, 8, 12, tr("Dead zone, softness and gain of each axis"));
         menu_.button(2, 8, 12, tr("Sensitivity"), [this] {
             go(Page::Curves);
             cockpit_.set_editing(false);  // to try it
         });
+    }
+    if (!panel && !follows && !screen) menu_.hint(2, 0, third, tr("What each part of it sends to the game"));
+    if (board) menu_.hint(2, 8, 12, tr("What stands over it moves with it from now on"));
+    menu_.hint(2, third, 2 * third, tr("How it moves and what model it is"));
     menu_.button(2, third, 2 * third, tr("Properties"), behavior(cockpit_.types().at(p.type).behavior).settings.empty() ? nullptr : Menu::Action([this] { go(Page::Settings); }));
     menu_.button(7, 0, panel ? 5.0f : 4.0f, board ? tr("Copy with all on it") : panel ? tr("Copy with its buttons") : tr("Copy"), [this] { copy_control(); });
     menu_.button(7, panel ? 5.0f : 4.0f, 8, tr("Rename"), [this, p] {
@@ -71,6 +76,7 @@ void Editor::control_page() {
         menu_.button(4, 0, 6, tr("Whole panel"), [this, id = p.panel] {
             cockpit_.select(index_of(profile_, id));
         });
+        menu_.hint(4, 6, 12, tr("It stands by itself then, a little above the panel"));
         menu_.button(4, 6, 12, tr("Take off the panel"), [this, n] {
             change([n](Profile& q) {
                 q.controls[n].panel.clear();
@@ -83,9 +89,11 @@ void Editor::control_page() {
     const std::vector<int> others = panel ? joined_to(p.id) : std::vector<int>{};
     const float half = others.empty() ? 6.0f : 4.0f;
     if (!others.empty()) menu_.button(4, 8, 12, tr("Undock"), [this, others] { others.size() == 1 ? undock(others.front()) : go(Page::Undock); });
+    menu_.hint(4, 0, half, tr("Upright again, without a tilt; it stays turned as it is"));
     menu_.button(4, 0, half, tr("Set level"), [this, n] {
         change([n](Profile& q) { q.controls[n].pose = with_angles(q.controls[n].pose.p, {angles(q.controls[n].pose).yaw, 0, 0}); });
     });
+    menu_.hint(4, half, 2 * half, tr("Its front to your seat"));
     menu_.button(4, half, 2 * half, tr("Turn to me"), [this, n] {
         change([n](Profile& q) {
             const Pose& at = q.controls[n].pose;
@@ -258,6 +266,7 @@ void Editor::settings_page() {
     for (const Setting& s : b.settings) {
         if (cockpit_.instances()[n].follows() && by_hand.count(s.key)) continue;
         if (!s.matters(params)) continue;
+        if (!s.hint.empty()) menu_.hint(row, 0, 12, tr(s.hint));
         if (s.choices.empty()) {
             const float value = params.value(s.key, s.low);
             const auto to = [set, s, value](float by) {
@@ -436,15 +445,20 @@ void Editor::curves_page() {
         const bool percent = field != std::string("curve");
         add_stepper(menu_, at, name, percent ? number(std::round(value * 100)) + "%" : number(value), by(-1), by(1), kLeft);
     };
+    menu_.hint(3, 0, kLeft, tr("Near the centre nothing happens: against a shaking hand"));
     row(3, tr("Dead zone"), "deadzone", r.deadzone, 0, 0.4f, 0.02f);
+    menu_.hint(4, 0, kLeft, tr("Above 1: finer near the centre, steeper at the edge"));
     row(4, tr("Softness"), "curve", r.curve, 0.5f, 3, 0.25f);
+    menu_.hint(5, 0, kLeft, tr("Above 100%: the full signal before the end of the way"));
     row(5, tr("Gain"), "gain", r.gain, 0.5f, 2, 0.1f);
+    menu_.hint(6, 0, kLeft, tr("Jumps over the dead zone that the game itself has"));
     row(6, tr("Game threshold"), "out_min", r.out_min, 0, 0.4f, 0.02f);
     menu_.button(7, 0, kLeft / 2, tr("Reset"), [this, n, key] {
         change([&](Profile& q) {
             if (q.controls[n].params.contains("response")) q.controls[n].params["response"].erase(key);
         });
     });
+    menu_.hint(7, kLeft / 2, kLeft, tr("The other axes of this control get the same"));
     menu_.button(7, kLeft / 2, kLeft, tr("To all axes"), all.size() < 2 ? nullptr : Menu::Action([this, n, r, all] {
         change([&](Profile& q) {
             const auto two = [](float v) { return std::round(v * 100.0) / 100; };

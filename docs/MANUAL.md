@@ -154,7 +154,7 @@ Turn the palm of your left hand to your face: a MENU button appears on the wrist
 
 The tab "Control" always shows the control that you used last: take the joystick or press a button, and its page is there, with "Arrange controls" or without. The tabs "Look" and "Profile" stay open meanwhile.
 
-Four tabs are always at the top: **Cockpit** (arranging, new controls, the list of all of them), **Control** (everything about the selected one), **Look** (style, material, gloves, watch, colour, transparency, vibration, sound) and **Profile** (choosing, copies, the game, language). "Back", "Undo" and "Save" are always at the bottom.
+Four tabs are always at the top: **Cockpit** (arranging, new controls, the list of all of them), **Control** (everything about the selected one), **Look** (style, material, gloves, watch, colour, transparency, vibration, sound) and **Profile** (choosing, copies, the game, language). Point at a line with a finger or the ray, and the title says what it is for. "Back", "Undo" and "Save" are always at the bottom.
 
 "All controls" lists every panel with what stands on it. Long lists are scrolled with the thumbstick of a free hand, or by dragging the bar at the right with a finger or with the ray and the trigger.
 

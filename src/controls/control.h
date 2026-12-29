@@ -253,7 +253,13 @@ struct Setting {
     std::string needs_key = {}, needs_value = {};  // only matters while that setting has this value: a word, "true" or "false"
     bool matters(const nlohmann::json& params) const;
     std::vector<float> (*row)(const nlohmann::json& params) = nullptr;  // a number of each mark: all as they are used now, ascending
+    std::string hint = {};  // for the menu: what it is good for
 };
+
+inline Setting explained(Setting s, const std::string& hint) {
+    s.hint = hint;
+    return s;
+}
 
 // What a channel is called for people. "pos_" stands for "pos_1", "pos_2"..., its number goes to the {} in the name.
 struct ChannelInfo {

@@ -60,10 +60,13 @@ void Editor::look_page() {
         const float from = 4.0f * static_cast<float>(i);
         menu_.button(5, from, from + 4, tr(wrists[i].first), [this, w = wrists[i].second] { change([&](Profile& p) { p.watch = w; }); }, profile_.watch == wrists[i].second);
     }
+    menu_.hint(6, 0, 12, tr("Clicks and stops of the cockpit, felt in the hand; 0: off"));
     add_stepper(menu_, 6, tr("Vibration"), number(profile_.haptics), adjust(&Profile::haptics, -0.1f, 2), adjust(&Profile::haptics, 0.1f, 2));
     int row = 7;
-    if (std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [](const Binding& b) { return b.target.starts_with("xbox:"); }))
+    if (std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [](const Binding& b) { return b.target.starts_with("xbox:"); })) {
+        menu_.hint(row, 0, 12, tr("What the game sends to the gamepad, felt by the hand on a control"));
         add_stepper(menu_, row++, tr("Vibration of the game"), number(profile_.game_vibration), adjust(&Profile::game_vibration, -0.1f, 1), adjust(&Profile::game_vibration, 0.1f, 1));
+    }
     add_stepper(menu_, row, tr("Click sound"), number(profile_.sound), adjust(&Profile::sound, -0.1f, 1), adjust(&Profile::sound, 0.1f, 1));
 }
 
@@ -160,6 +163,7 @@ void Editor::materials_page() {
         const auto lamp = [this](float by) {
             return [this, by] { change([&](Profile& p) { p.backlight = std::clamp(std::round((p.backlight + by) * 10) / 10, 0.0f, 1.0f); }); };
         };
+        menu_.hint(6, 0, 12, tr("In the dark: the cockpit dims and its lamps shine"));
         add_stepper(menu_, 6, tr("Backlight"), number(std::round(profile_.backlight * 100)) + "%", lamp(-0.1f), lamp(0.1f));
     } else {
         menu_.button(5, 0, 12, tr("Colour of the light"), [this] { open_colors(Tint::Light); });
@@ -168,6 +172,7 @@ void Editor::materials_page() {
         return [this, by] { change([&](Profile& p) { p.opacity = 1 - std::clamp(std::round((1 - p.opacity + by) * 10) / 10, 0.0f, 1.0f); }); };
     };
     add_stepper(menu_, 7, tr("Transparency"), number(std::round((1 - profile_.opacity) * 100)) + "%", fade(-0.1f), fade(0.1f));
+    menu_.hint(8, 0, 12, tr("Faint controls get clear when a hand comes near"));
     menu_.button(8, 0, 12, profile_.reveal ? tr("Show near a hand: yes") : tr("Show near a hand: no"), [this] {
         change([](Profile& p) { p.reveal = !p.reveal; });
     }, profile_.reveal);
@@ -209,6 +214,7 @@ void Editor::dress_page() {
     const auto hand = [this, n, now = look.hand.value_or(look.cover.style == Style::Hologram ? 0.6f : 1.0f)](float by) {
         return [=, this] { change([&](Profile& q) { q.controls[n].hand = std::clamp(std::round((now - by) * 10) / 10, 0.0f, 1.0f); }); };
     };
+    menu_.hint(row + 1, 0, 12, tr("How transparent your hand is while it holds this control"));
     add_stepper(menu_, row + 1, tr("Hand on it"), look.hand ? number(std::round((1 - *look.hand) * 100)) + "%" : tr("auto"), hand(-0.1f), hand(0.1f), kStepper);
     menu_.button(row + 1, kStepper, 12, tr("As all"), [this, n] { change([n](Profile& q) { q.controls[n].hand.reset(); }); }, !p.hand);
 }
@@ -234,10 +240,15 @@ void Editor::size_page() {
     };
     if (p.panel.empty()) {
         const SizeRange range = size_range({}, type.contains("width") ? nlohmann::json::object() : type);
+        menu_.hint(row, 0, 12, tr("All of it; under a handle only the base"));
         line(tr("Size"), "size", range.low, range.high);
     }
-    if (has_length(type) && p.panel.empty()) line(tr("Length of the travel"), "base_length", kShortBase, kLongBase);
+    if (has_length(type) && p.panel.empty()) {
+        menu_.hint(row, 0, 12, tr("Longer is finer, shorter is quicker"));
+        line(tr("Length of the travel"), "base_length", kShortBase, kLongBase);
+    }
     if (has_height(type)) {
+        menu_.hint(row, 0, 12, tr("Down to 10%: a flat plate"));
         line(tr("Height of the base"), "base_height", kFlat, kHighest);
         menu_.text(row + 1, 0, 12, tr("The handle stays as large as your controller"));
     }
@@ -263,7 +274,9 @@ void Editor::gloves_page() {
         add_stepper(menu_, row, name, now ? number(std::round((1 - *now) * 100)) + "%" : tr("auto"), by(-0.1f), by(0.1f), kStepper);
         menu_.button(row, kStepper, 12, tr("Auto"), [this, what] { change([&](Profile& p) { (p.*what).reset(); }); }, !now);
     };
+    menu_.hint(7, 0, 12, tr("Of a hand that holds nothing"));
     fade(7, tr("Transparency"), &Profile::glove_opacity, 1);
+    menu_.hint(8, 0, 12, tr("Transparency of a hand that holds a control"));
     fade(8, tr("On a handle"), &Profile::glove_opacity_held, profile_.cover.style == Style::Hologram ? 0.6f : 1.0f);
     if (plain) return menu_.text(6, 0, 12, tr("These have the colours of the controls"));
     menu_.button(6, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Glove); }, profile_.glove_paint.main.has_value());

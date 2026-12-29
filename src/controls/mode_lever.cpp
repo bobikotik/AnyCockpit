@@ -230,7 +230,7 @@ Behavior mode_lever_behavior() {
     return {.name = "mode_lever", .make = make<ModeLever>, .section = Section::Throttles, .place = translation({0, -0.45f, -0.45f}),
             .channels = {{"thrust", "Thrust", "SL0"}, {"pos_", "Mark {}"}, {"enter_", "Arrival at mark {}"}, {"leave_", "Leaving mark {}"}},
             .settings = {{"positions", "Positions", 2, kMost, 1},
-                         {"thrust", "Thrust", 0, 0, 0, {{"while pulled", "held"}, {"stays", "kept"}}},
+                         explained({"thrust", "Thrust", 0, 0, 0, {{"while pulled", "held"}, {"stays", "kept"}}}, "The lever between its positions: springs back, or stays there"),
                          ministick_setting()},
             .mark_settings = {{.key = "places", .name = "Place, %", .low = 0, .high = 100, .step = 5, .row = places},
                               {"trigger", "Trigger", 0, 0, 0, {{"forward", "forward"}, {"back", "back"}, {"button", "button"}}},

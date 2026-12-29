@@ -84,6 +84,7 @@ private:
     void follow(int used);  // the page of the control that was used last
     void build();
     Tab tab() const;
+    std::string pointed_hint() const;  // about what a finger or a ray is on
     void header(const std::string& title);  // of the first page of a tab
     void header(const std::string& title, Page back);
     void controls_list();

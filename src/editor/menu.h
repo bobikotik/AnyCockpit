@@ -4,6 +4,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "controls/control.h"
@@ -34,6 +35,9 @@ public:
     int top() const { return top_; }
     void scroll_to(int line) { top_ = line; }
     void text(int row, float from, float to, const std::string& text);
+    // What this part of a row is for: said while a finger or a ray is on it.
+    void hint(int row, float from, float to, const std::string& text);
+    std::string hint_at(Vec3 at) const;  // in the space of the menu; "": nothing to say
     // A control to choose: small as it is, with its name below. `row` and `rows` may be fractions.
     struct Tile { std::string type, name, more; };  // `more`: a second line, what sets it apart
     void tile(float row, float rows, float from, float to, const Tile& tile, Action action);
@@ -57,6 +61,7 @@ private:
     std::vector<Pad> pads_;  // the last one is the sheet: it stops the ray from reaching what is behind
     std::vector<Action> actions_;
     std::vector<std::string> names_;
+    std::vector<std::pair<Pad, std::string>> hints_;
     Decoration shown_;
     Action pressed_;
     int top_ = 0, lines_ = 0, visible_ = 0;  // of the list

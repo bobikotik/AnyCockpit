@@ -155,6 +155,27 @@ TEST_CASE("the size of a control and of a panel is changed in the menu") {
     CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).controls[0].params == r.editor->profile().controls[0].params);
 }
 
+TEST_CASE("the title says what the pointed part of a page is for") {
+    Rig r;
+    r.tap("Control");
+    r.tap("Throttle throttle");
+    r.tap("Sensitivity");
+    const std::string hint = "Jumps over the dead zone that the game itself has";
+    CHECK_FALSE(r.shows(hint));
+    const Pose menu = r.cockpit->menu_pose();
+    const auto& pads = r.editor->menu().pads();
+    Vec3 lowest{0, 0, -1};
+    for (size_t k = 0; k < pads.size(); ++k)
+        if (!pads[k].inert && r.editor->menu().hint_at(pads[k].center) == hint) lowest = pads[k].center;
+    REQUIRE(lowest.z > -1);
+    r.hands[1].fingertip = menu.apply(lowest + Vec3{0, 0.01f, 0});
+    r.step(2);
+    CHECK(r.shows(hint));
+    r.hands[1] = idle();
+    r.step(2);
+    CHECK_FALSE(r.shows(hint));
+}
+
 TEST_CASE("a throttle can be longer and its base flat") {
     Rig r;
     r.tap("Control");

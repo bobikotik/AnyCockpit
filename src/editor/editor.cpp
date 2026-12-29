@@ -512,7 +512,8 @@ void Editor::build() {
         case Page::Marks: marks_page(); break;
         case Page::Window: window_page(); break;
     }
-    menu_.text(kTitleRow, 0.2f, 11.8f, status_left_ > 0 ? status_ : title_);
+    const std::string hint = pointed_hint();
+    menu_.text(kTitleRow, 0.2f, 11.8f, status_left_ > 0 ? status_ : hint.empty() ? title_ : hint);
     menu_.button(kLastRow, 1.3f, 4.4f, tr("← Back"), back_);
     menu_.button(kLastRow, 4.4f, 7.6f, tr("Undo"), undo_.empty() ? nullptr : Menu::Action([this] {
         Profile last = std::move(undo_.back());
@@ -521,6 +522,15 @@ void Editor::build() {
         change([&](Profile& p) { p = last; }, false);
     }));
     menu_.button(kLastRow, 7.6f, 10.7f, unsaved_ ? tr("Save") : tr("Saved"), unsaved_ ? Menu::Action([this] { save(file_); }) : nullptr);
+}
+
+std::string Editor::pointed_hint() const {
+    for (const int hand : {1, 0}) {
+        const Cockpit::Pointer& p = cockpit_.pointer(hand);
+        if (p.instance != Cockpit::kMenu) continue;
+        if (const std::string hint = menu_.hint_at(inverse(pose_).apply(p.at)); !hint.empty()) return hint;
+    }
+    return "";
 }
 
 void Editor::ask(const std::string& title, std::vector<std::string> lines, const std::string& yes, Menu::Action action, Page back) {

@@ -237,7 +237,7 @@ Behavior handlebar_behavior() {
             .settings = {{"range_deg", "Lock to lock, °", 30, 110, 10},
                          {"throttle", "Gas", 0, 0, 0, {{"twist grip", "twist"}, {"trigger", "trigger"}}},
                          {"throttle_deg", "Grip travel, °", 30, 90, 10},
-                         {"lean", "Lean in turns", 0, 0, 0, {{"off", "off"}, {"steers", "steer"}, {"steers with the bar", "both"}, {"own axis", "axis"}}},
+                         explained({"lean", "Lean in turns", 0, 0, 0, {{"off", "off"}, {"steers", "steer"}, {"steers with the bar", "both"}, {"own axis", "axis"}}}, "Leaning the whole bar aside: what it does in the game"),
                          {"lean_deg", "Lean to a side, °", 10, 45, 5},
                          ministick_setting()},
             .more = {"deadzone", "curve"},

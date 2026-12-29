@@ -181,8 +181,8 @@ private:
 Behavior wheel_behavior() {
     return {.name = "wheel", .make = make<Wheel>, .section = Section::Vehicles, .place = translation({0, -0.35f, -0.45f}),
             .channels = {{"steer", "Steering", "X"}, {"gas", "Gas", "Y"}, {"brake", "Brake", "Z"}},
-            .settings = {{"range_deg", "Lock to lock, °", 180, 1080, 90},
-                         yes_no("returns", "Returns to centre", true),
+            .settings = {explained({"range_deg", "Lock to lock, °", 180, 1080, 90}, "The whole turn from one stop to the other, as in the game"),
+                         explained(yes_no("returns", "Returns to centre", true), "Let go: back to the centre, or it stays as it was"),
                          ministick_setting()},
             .more = {"curve", "held", "paddle_pivot"},
             .reference = "- `held`: `\"rim\"`, the hands may take it anywhere and slide; `\"sides\"`, each hand has its own grip and stays on it. It belongs to the model.\n"};

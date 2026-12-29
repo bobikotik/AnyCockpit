@@ -357,9 +357,9 @@ Behavior twin_lever_behavior() {
     b.name = "twin_lever";
     b.make = make<TwinLever>;
     b.channels = {{"left", "Left lever", "SL0"}, {"right", "Right lever", "SL1"}};
-    b.settings.insert(b.settings.begin(), {"levers", "Hand takes at first", 0, 0, 0, {{"both", "both"}, {"left", "left"}, {"right", "right"}}});
-    b.settings.insert(b.settings.begin() + 1, yes_no("slide", "Hand chooses sideways", true));
-    b.settings.insert(b.settings.begin() + 2, {"handle_deg", "Handle turned, °", 0, 90, 10});
+    b.settings.insert(b.settings.begin(), explained({"levers", "Hand takes at first", 0, 0, 0, {{"both", "both"}, {"left", "left"}, {"right", "right"}}}, "Which of the two levers a hand moves when it takes the handle"));
+    b.settings.insert(b.settings.begin() + 1, explained(yes_no("slide", "Hand chooses sideways", true), "Move the hand on the handle aside to take the other lever"));
+    b.settings.insert(b.settings.begin() + 2, explained({"handle_deg", "Handle turned, °", 0, 90, 10}, "0: along the levers, 90: across them"));
     b.reference = "- `initial` — where both levers stand at first: 0..1; normally in the middle with `\"mode\": \"two-sided\"`, otherwise `0`\n"
                   "- `rest_mm` — as for a throttle: 0..30; normally `0`\n"
                   "\nThe switch at its near end says which lever the hand takes: L, L+R or R. The hand that holds the handle chooses as well: 2.5 cm to the side is the next one. The buttons are the same for all. "
@@ -370,9 +370,9 @@ Behavior twin_lever_behavior() {
 Behavior lever_behavior() {
     return {.name = "lever", .make = make<Lever>, .section = Section::Throttles, .place = translation({0, -0.45f, -0.45f}),
             .channels = {{"value", "Lever", "SL0"}},
-            .settings = {{"mode", "Mode", 0, 0, 0, {{"two-sided", "two-sided"}, {"one-sided", "one-sided"}}},
-                         {"detent_percent", "Detent at, %", 50, 95, 5, {}, "mode", "one-sided"},
-                         {"middle_zone", "Detent width", 0, 0.4f, 0.05f},
+            .settings = {explained({"mode", "Mode", 0, 0, 0, {{"two-sided", "two-sided"}, {"one-sided", "one-sided"}}}, "Two-sided: zero in the middle, reverse behind it"),
+                         explained({"detent_percent", "Detent at, %", 50, 95, 5, {}, "mode", "one-sided"}, "Where the afterburner of the game begins"),
+                         explained({"middle_zone", "Detent width", 0, 0.4f, 0.05f}, "How firmly the lever clicks into its marks; 0: not at all"),
                          ministick_setting()},
             .more = {"initial", "rest_mm", "notches_percent"},
             .reference = "- `initial` — where the lever stands at first: 0..1; normally in the middle with `\"mode\": \"two-sided\"`, otherwise `0`\n"

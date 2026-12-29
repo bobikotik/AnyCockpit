@@ -90,6 +90,7 @@ void Editor::channel_page() {
     const bool bound = whole != profile_.bindings.end();
     header(called(channel_), Page::Bindings);
     menu_.text(2, 0, 6, tr("Now: {}", targets_of(channel_, &when_)));
+    menu_.hint(2, 6, 12, tr("Always, or only while another control stands so"));
     menu_.button(2, 6, 12, when_.empty() ? tr("Always") : tr("When {}", stand_name(when_)), [this] { go(Page::When); }, !when_.empty());
     menu_.button(3, 0, 6, tr("Joystick axis"), [this] { go(Page::Axis); });
     menu_.button(3, 6, 12, tr("Joystick button"), [this] {
@@ -102,6 +103,7 @@ void Editor::channel_page() {
     menu_.button(4, 0, 6, tr("Key"), [this] { go(Page::Key); });
     menu_.button(4, 6, 12, tr("Xbox gamepad"), [this] { go(Page::Xbox); });
     menu_.button(5, 0, 6, tr("Remove the binding"), bound ? Menu::Action([this] { set_target(""); }) : nullptr);
+    if (bound) menu_.hint(5, 6, 12, tr("If the game answers the wrong way round"));
     if (bound)
         menu_.button(5, 6, 12, whole->invert ? tr("Inverted: yes") : tr("Inverted: no"), [this] {
             change([&](Profile& p) {
@@ -110,12 +112,14 @@ void Editor::channel_page() {
             });
         }, whole->invert);
     menu_.text(6, 0, 12, tr("To bind it in the menu of the game:"));
+    menu_.hint(7, 0, 12, tr("So the game does not take another axis by mistake"));
     menu_.button(7, 0, 12, only_this_ ? tr("The game gets only this") : tr("Send only this to the game"), [this] {
         only_this_ = !only_this_;
         refresh();
     }, only_this_);
     std::string signal = tr("Send a signal in 3 s");
     if (signal_ >= 0) signal = signal_ < kSignalDelay ? tr("Signal in {} s", std::to_string(static_cast<int>(std::ceil(kSignalDelay - signal_)))) : tr("Sending the signal");
+    menu_.hint(8, 0, 12, tr("Time to press \"assign\" in the game; then the signal comes"));
     menu_.button(8, 0, 12, signal, [this] {
         signal_ = 0;
         refresh();

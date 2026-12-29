@@ -46,6 +46,7 @@ std::set<std::string> all_texts() {
         settings.insert(settings.end(), each.begin(), each.end());
         for (const Setting& s : settings) {
             found.insert(s.name);
+            if (!s.hint.empty()) found.insert(s.hint);
             for (const auto& [name, value] : s.choices)
                 if (std::regex_search(name, std::regex("[a-z]"))) found.insert(name);
         }
