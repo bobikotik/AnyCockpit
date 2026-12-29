@@ -83,6 +83,7 @@ private:
     void add_miniature(std::vector<Item>& items, const Pose& menu, const Miniature& m, float glow);
     void measure_sample(const ControlType& type, const std::vector<ModelPiece>& model, const std::vector<ModelPiece>& head);
     void add_decoration(std::vector<Item>& items, const Cockpit& cockpit, int instance);  // or Cockpit::kMenu
+    void add_inscriptions(std::vector<Item>& items, const Cockpit& cockpit, int instance);
     void light_up(const Cockpit& cockpit, const IVrBackend& vr, float blend);
     static void stack(std::vector<ScenePanel>& panels, const std::vector<std::optional<Seen::Flat>>& flat, const Pose& head);
     struct Dressed {

@@ -222,6 +222,14 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
         const float wide = l.fit > 0 ? text_.width(l.text) * l.height : 0, height = wide > l.fit ? l.height * l.fit / wide : l.height;
         if (mesh > 0) items.push_back({world * translation(l.at), {height, 1, height}, (l.on_bright || (l.on_light ? hologram : dark_letters && !l.in_air)) ? Color{0.02f, 0.02f, 0.02f, 1} : Color{0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
     }
+}
+
+// Apart from the rest of the decoration: they go with the thing when it is taken away.
+void CockpitView::add_inscriptions(std::vector<Item>& items, const Cockpit& cockpit, int n) {
+    const Pose world = cockpit.world(cockpit.instances()[n]);
+    const bool hologram = covering(n).cover.style == Style::Hologram;
+    Decoration d;
+    cockpit.instances()[n].control->decorate(d);
     for (const Inscription& i : d.inscriptions) {
         const auto [it, fresh] = lettering_.try_emplace(i.text);
         if (fresh) it->second = set_into(i.text, i.radius * i.arc / kDegreesPerRadian, i.height, i.height * 0.75f, [this](const std::string& s) { return text_.width(s); });
@@ -455,6 +463,7 @@ std::optional<ScenePanel> CockpitView::control_picture(const Cockpit& cockpit, i
     if (visible) add_model(panel.items, cockpit, n, away ? Nodes::Base : Nodes::All);
     if (const auto screen = i.control->screen(); visible && screen) add_screen(panel.items, world, *screen, vr.head());  // before the letters that lie on it
     if (visible) add_decoration(panel.items, cockpit, n);
+    if (visible && !away) add_inscriptions(panel.items, cockpit, n);
     finish(panel, cockpit, n);
     if (!away) add_holders(panel, cockpit, n, vr);
     return panel;
@@ -468,7 +477,7 @@ std::optional<ScenePanel> CockpitView::away_picture(const Cockpit& cockpit, int 
     panel.id = kAwayPanel + n;
     panel.center = cockpit.world(i).apply(away->center);
     panel.radius = away->radius * std::max(i.whole, 1.0f);  // the hand stays as large as it is
-    if (shown_[n] > kInvisible) add_model(panel.items, cockpit, n, Nodes::Rest);
+    if (shown_[n] > kInvisible) add_model(panel.items, cockpit, n, Nodes::Rest), add_inscriptions(panel.items, cockpit, n);
     finish(panel, cockpit, n);
     add_holders(panel, cockpit, n, vr);
     return panel;
