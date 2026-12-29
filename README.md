@@ -59,7 +59,7 @@ Unpack a new version over the old one: your profiles and settings stay.
 
 ## Profiles for games
 
-Templates come with the program; change one and save it as your own profile, as many for a game as you like: joystick and throttle, also on a table, two joysticks, gamepad, helicopter, aircraft with a yoke, car, racing car, motorcycle, two starfighters, and a festive one. Ready ones for Ace Combat 8, Elite Dangerous, EVERSPACE 2, Project Wingman, Fate of the Galaxy 2 and X Rebirth VR are in the folder [`examples`](https://github.com/bobikotik/AnyCockpit/tree/main/examples), each with a description and, if the game needs it, its settings file.
+Templates come with the program; change one and save it as your own profile, as many for a game as you like: joystick and throttle, also on a table, two joysticks, gamepad, helicopter, aircraft with a yoke, car, racing car, motorcycle, two starfighters, and a festive one. Ready ones for Ace Combat 8, Automobilista 2, Elite Dangerous, EVERSPACE 2, Project Wingman, Fate of the Galaxy 2 and X Rebirth VR are in the folder [`examples`](https://github.com/bobikotik/AnyCockpit/tree/main/examples), each with a description and, if the game needs it, its settings file.
 
 For another game arrange and bind everything in the headset, or let an AI agent make the profile: in Claude Code opened in this folder it is `/new-profile Name of the game`. The [guide](templates/README.md) for it can be read by a person too.
 

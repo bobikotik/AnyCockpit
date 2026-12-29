@@ -392,7 +392,7 @@ Templates: `hotas` (joystick and throttle), `table` (the same on a table with an
 
 While a game is running, "Copy for …" saves the current set under that game, and "Keep for …" ties the open profile to it. From then on it loads by itself as soon as AnyCockpit sees that game, unless there are unsaved changes. AnyCockpit itself is only started by hand.
 
-Ready profiles for games are not in the archive but in the repository, in the folder [`examples`](../examples): Ace Combat 8, Elite Dangerous, EVERSPACE 2, Project Wingman, Fate of the Galaxy 2 and X Rebirth VR. For each there is a profile, a description of the controls and, if the game needs it, its settings file with the bindings already made. Put the `.json` that lies beside the description into `profiles` or a folder in it with the name of the game, and do with the settings file as the description says.
+Ready profiles for games are not in the archive but in the repository, in the folder [`examples`](../examples): Ace Combat 8, Automobilista 2, Elite Dangerous, EVERSPACE 2, Project Wingman, Fate of the Galaxy 2 and X Rebirth VR. For each there is a profile, a description of the controls and, if the game needs it, its settings file with the bindings already made. Put the `.json` that lies beside the description into `profiles` or a folder in it with the name of the game, and do with the settings file as the description says.
 
 A profile can also name its games itself: `"games": ["AceCombat8.exe"]`. Your choice on the tab "Profile" comes first.
 
