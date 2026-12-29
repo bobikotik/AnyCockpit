@@ -23,6 +23,8 @@ const std::array<NamedColor, 12> kCovers{{
 
 namespace {
 
+std::string percent(float v) { return number(std::round(v * 100)) + "%"; }
+
 float strongest(Vec3 c) { return std::max({c.x, c.y, c.z}); }
 bool colourless(Vec3 c) { return strongest(c) - std::min({c.x, c.y, c.z}) < 0.15f * strongest(c); }
 
@@ -61,13 +63,13 @@ void Editor::look_page() {
         menu_.button(5, from, from + 4, tr(wrists[i].first), [this, w = wrists[i].second] { change([&](Profile& p) { p.watch = w; }); }, profile_.watch == wrists[i].second);
     }
     menu_.hint(6, 0, 12, tr("Clicks and stops of the cockpit, felt in the hand; 0: off"));
-    add_stepper(menu_, 6, tr("Vibration"), number(profile_.haptics), adjust(&Profile::haptics, -0.1f, 2), adjust(&Profile::haptics, 0.1f, 2));
+    add_stepper(menu_, 6, tr("Vibration"), percent(profile_.haptics), adjust(&Profile::haptics, -0.1f, 2), adjust(&Profile::haptics, 0.1f, 2));
     int row = 7;
     if (std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [](const Binding& b) { return b.target.starts_with("xbox:"); })) {
         menu_.hint(row, 0, 12, tr("What the game sends to the gamepad, felt by the hand on a control"));
-        add_stepper(menu_, row++, tr("Vibration of the game"), number(profile_.game_vibration), adjust(&Profile::game_vibration, -0.1f, 1), adjust(&Profile::game_vibration, 0.1f, 1));
+        add_stepper(menu_, row++, tr("Vibration of the game"), percent(profile_.game_vibration), adjust(&Profile::game_vibration, -0.1f, 1), adjust(&Profile::game_vibration, 0.1f, 1));
     }
-    add_stepper(menu_, row, tr("Click sound"), number(profile_.sound), adjust(&Profile::sound, -0.1f, 1), adjust(&Profile::sound, 0.1f, 1));
+    add_stepper(menu_, row, tr("Click sound"), percent(profile_.sound), adjust(&Profile::sound, -0.1f, 1), adjust(&Profile::sound, 0.1f, 1));
 }
 
 void Editor::open_colors(Tint tint) {
@@ -277,7 +279,7 @@ void Editor::gloves_page() {
     menu_.hint(7, 0, 12, tr("Of a hand that holds nothing"));
     fade(7, tr("Transparency"), &Profile::glove_opacity, 1);
     menu_.hint(8, 0, 12, tr("Transparency of a hand that holds a control"));
-    fade(8, tr("On a handle"), &Profile::glove_opacity_held, profile_.cover.style == Style::Hologram ? 0.6f : 1.0f);
+    fade(8, tr("Holding a control"), &Profile::glove_opacity_held, profile_.cover.style == Style::Hologram ? 0.6f : 1.0f);
     if (plain) return menu_.text(6, 0, 12, tr("These have the colours of the controls"));
     menu_.button(6, 0, 6, tr("Main colour"), [this] { open_colors(Tint::Glove); }, profile_.glove_paint.main.has_value());
     menu_.button(6, 6, 12, tr("Second colour"), [this] { open_colors(Tint::GloveSecond); }, profile_.glove_paint.second.has_value());

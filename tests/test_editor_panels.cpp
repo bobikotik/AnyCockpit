@@ -150,7 +150,7 @@ TEST_CASE("a panel with cells: fill, move, take off, resize, copy, remove") {
     r.tap("Take off the panel");
     CHECK(placed(toggle).empty());
     select(button);
-    r.tap("Whole panel");
+    r.tap("Open the panel");
     const Vec3 stays = world_of(button).p;
     r.tap("Delete");
     CHECK(placed(button).empty());

@@ -73,7 +73,7 @@ void Editor::control_page() {
     menu_.button(3, 0, size ? 8.0f : 12.0f, tr("Look: {}", look_name(p)), [this] { go(Page::Dress); });
     if (size) menu_.button(3, 8, 12, tr("Size"), [this] { go(Page::Size); });
     if (!p.panel.empty()) {  // its place is given by the panel
-        menu_.button(4, 0, 6, tr("Whole panel"), [this, id = p.panel] {
+        menu_.button(4, 0, 6, tr("Open the panel"), [this, id = p.panel] {
             cockpit_.select(index_of(profile_, id));
         });
         menu_.hint(4, 6, 12, tr("It stands by itself then, a little above the panel"));
@@ -143,7 +143,7 @@ void Editor::undock_page() {
     for (const int n : joined_to(selected()->id)) {
         const Placement& c = profile_.controls[static_cast<size_t>(n)];
         const std::string label = c.params.value("label", "");
-        entries.push_back({label.empty() ? c.id : label, [this, n] { undock(n); go(Page::Control); }});
+        entries.push_back({label.empty() ? display_name(c) : label, [this, n] { undock(n); go(Page::Control); }});
     }
     add_list(menu_, entries, 1, 2, 7);
 }

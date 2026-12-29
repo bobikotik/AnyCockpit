@@ -102,7 +102,7 @@ TEST_CASE("what depended on a deleted control comes back with its successor, tak
 TEST_CASE("binding a button to another target") {
     Rig r;
     r.tap("Control");
-    r.tap("Joystick stick");
+    r.tap("Joystick");
     r.tap("Bindings");
     r.tap("Trigger: vJoy 1 button 1");
     r.tap("Joystick button");
@@ -287,7 +287,7 @@ TEST_CASE("what a button does can depend on a rotary switch") {
     r.tap("Button A/X: " + target_name(before));
     r.tap("Remove the binding");
     CHECK(bound("").empty());
-    r.tap("Always");
+    r.tap("Works: always");
     r.tap("A");
     CHECK(r.shows("When TO: A"));
     r.tap("Key");
@@ -330,7 +330,7 @@ TEST_CASE("what a button does can depend on a rotary switch") {
 TEST_CASE("the mode of the throttle") {
     Rig r("xbox");
     r.tap("Control");
-    r.tap("Throttle throttle");
+    r.tap("Throttle");
     r.tap("Properties");
     CHECK_FALSE(r.shows("Detent at, %"));
     r.tap("one-sided");

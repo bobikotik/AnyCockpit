@@ -44,7 +44,7 @@ TEST_CASE("a hand on a control: its own transparency, then that of the profile, 
     CHECK_THROWS(parse_profile(j, r.cockpit->types()));
 
     r.tap("Control");
-    r.tap("Joystick stick");
+    r.tap("Joystick");
     r.tap("Look: as all, 100%");
     CHECK(r.shows("Hand on it"));
     CHECK(r.shows("0%"));
@@ -131,7 +131,7 @@ TEST_CASE("a control has a look and a transparency of its own, the others follow
     const auto look = [&](const std::string& id) { return look_of(r.control(id), p); };
     const auto again = [&] { return parse_profile(nlohmann::json::parse(to_text(p), nullptr, true, true), r.cockpit->types()); };
     r.tap("Control");
-    r.tap("Joystick stick");
+    r.tap("Joystick");
     r.tap("Look: as all");
     CHECK_FALSE(r.shows("Main colour"));
     r.tap("Carbon");
@@ -173,7 +173,7 @@ TEST_CASE("the page with the colours of a control closes when its look is undone
     Rig r;
     r.editor->offer({}, materials());
     r.tap("Control");
-    r.tap("Joystick stick");
+    r.tap("Joystick");
     r.tap("Look: as all");
     r.tap("Olive");
     r.tap("Colour of the handles");

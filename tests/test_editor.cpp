@@ -35,7 +35,7 @@ TEST_CASE("moving a control with the grip, and taking it back") {
     CHECK(r.control("stick").pose.p.x == Approx(before.x + 0.1f).epsilon(0.01));
     CHECK(r.control("stick").pose.p.y == Approx(before.y + 0.02f).epsilon(0.01));
     CHECK(r.editor->unsaved());
-    CHECK(r.shows("Joystick stick"));  // its page has opened
+    CHECK(r.shows("Joystick"));  // its page has opened
     r.hands[1] = idle();
     r.tap("Undo");
     CHECK(r.control("stick").pose.p.x == Approx(before.x));
@@ -68,7 +68,7 @@ TEST_CASE("adding, copying and removing") {
 TEST_CASE("one throttle is put for the other and keeps its place, settings and bindings") {
     Rig r;
     r.tap("Control");
-    r.tap("Throttle throttle");
+    r.tap("Throttle");
     r.tap("Properties");
     r.tap("one-sided");
     const Placement before = r.control("throttle");
@@ -92,7 +92,7 @@ TEST_CASE("one throttle is put for the other and keeps its place, settings and b
 TEST_CASE("a joystick becomes one from the floor and the hand finds it in the same place") {
     Rig r;
     r.tap("Control");
-    r.tap("Joystick stick");
+    r.tap("Joystick");
     r.tap("Properties");
     const auto grip = [&] {
         for (const auto& i : r.cockpit->instances())
@@ -138,7 +138,7 @@ TEST_CASE("every control can be added from the menu, with its picture") {
 TEST_CASE("the size of a control and of a panel is changed in the menu") {
     Rig r;
     r.tap("Control");
-    r.tap("Joystick stick");
+    r.tap("Joystick");
     r.tap("Size");
     CHECK(r.shows("100%"));
     CHECK_FALSE(r.shows("Length of the travel"));
@@ -158,7 +158,7 @@ TEST_CASE("the size of a control and of a panel is changed in the menu") {
 TEST_CASE("the title says what the pointed part of a page is for") {
     Rig r;
     r.tap("Control");
-    r.tap("Throttle throttle");
+    r.tap("Throttle");
     r.tap("Sensitivity");
     const std::string hint = "Jumps over the dead zone that the game itself has";
     CHECK_FALSE(r.shows(hint));
@@ -179,7 +179,7 @@ TEST_CASE("the title says what the pointed part of a page is for") {
 TEST_CASE("a throttle can be longer and its base flat") {
     Rig r;
     r.tap("Control");
-    r.tap("Throttle throttle");
+    r.tap("Throttle");
     r.tap("Size");
     CHECK(r.shows("Length of the travel"));
     CHECK(r.shows("Height of the base"));
@@ -436,7 +436,7 @@ TEST_CASE("the menu: a long list of controls is scrolled") {
     Rig r;
     r.tap("Control");
     CHECK(r.shows("Choose a control"));
-    r.tap("Joystick stick");
+    r.tap("Joystick");
     CHECK(r.editor->menu().pad_of("Bindings") >= 0);
     const auto all = [&] { return "All controls: " + std::to_string(r.editor->profile().controls.size()); };
     r.tap("Cockpit");
@@ -445,13 +445,13 @@ TEST_CASE("the menu: a long list of controls is scrolled") {
     r.tap("Cockpit");
     r.tap("Add a control");
     r.pick("Panel");
-    const std::string panel = "Panel " + r.editor->profile().controls.back().id;
+    const std::string panel = "Panel";
     r.tap("Add to the panel");
     r.pick("Rotary switch, 2×2");
     for (int i = 0; i < 4; ++i) r.pick("Button");
     r.tap("Cockpit");
     r.tap(all());
-    CHECK(r.editor->menu().pad_of("Joystick stick") >= 0);
+    CHECK(r.editor->menu().pad_of("Joystick") >= 0);
     CHECK(r.editor->menu().pad_of("BTN 6") < 0);
 
     r.hands[1].state.stick_y = -1;  // down
@@ -464,7 +464,7 @@ TEST_CASE("the menu: a long list of controls is scrolled") {
     const int bottom = r.editor->menu().top();
     CHECK(bottom == 1);  // 4 lines, the panel, 3 lines: 8 for 7 rows
     CHECK(r.editor->menu().pad_of("BTN 6") >= 0);
-    CHECK(r.editor->menu().pad_of("Joystick stick") < 0);
+    CHECK(r.editor->menu().pad_of("Joystick") < 0);
 
     r.tap(panel);
     CHECK(r.editor->menu().pad_of("Copy with its buttons") >= 0);
@@ -479,7 +479,7 @@ TEST_CASE("the menu: a long list of controls is scrolled") {
     for (int i = 10; i > -10; --i) at(bar.half_z * 0.09f * static_cast<float>(i), -0.002f);
     CHECK(r.editor->menu().top() == 0);
     at(-bar.half_z * 0.9f, 0.03f);
-    CHECK(r.editor->menu().pad_of("Joystick stick") >= 0);
+    CHECK(r.editor->menu().pad_of("Joystick") >= 0);
 }
 
 TEST_CASE("a broken control is left out, the others work") {

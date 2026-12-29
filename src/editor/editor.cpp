@@ -136,8 +136,12 @@ const Placement* Editor::selected() const {
 }
 
 std::string Editor::display_name(const Placement& p) const {
-    const std::string label = p.params.value("label", "");
-    return tr(cockpit_.types().at(p.type).name) + " " + (label.empty() ? p.id : label);
+    const std::string name = tr(cockpit_.types().at(p.type).name), label = p.params.value("label", "");
+    if (!label.empty()) return name + " " + label;
+    int all = 0, number = 0;  // of those that are called the same
+    for (const Placement& o : profile_.controls)
+        if (o.params.value("label", "").empty() && cockpit_.types().at(o.type).name == cockpit_.types().at(p.type).name && (++all, o.id == p.id)) number = all;
+    return all > 1 ? name + " " + std::to_string(number) : name;
 }
 
 const Placement* Editor::owner_of(const std::string& channel) const {
@@ -162,7 +166,7 @@ std::string Editor::stand_name(const std::string& channel) const {
     const Placement* p = owner_of(channel);
     if (!p) return tr("{} (is gone)", channel);
     const std::string label = p->params.value("label", "");
-    return (label.empty() ? p->id : label) + ": " + called(channel);
+    return (label.empty() ? display_name(*p) : label) + ": " + called(channel);
 }
 
 std::string Editor::targets_of(const std::string& channel, const std::string* when) const {
@@ -173,14 +177,14 @@ std::string Editor::targets_of(const std::string& channel, const std::string* wh
         if (!when && !b.when.empty()) {
             const Placement* p = owner_of(b.when);
             const std::string label = p ? p->params.value("label", "") : "?";
-            const std::string name = tr("by {}", label.empty() ? p->id : label);
+            const std::string name = tr("by {}", label.empty() ? display_name(*p) : label);
             if (std::find(by.begin(), by.end(), name) == by.end()) by.push_back(name);
             continue;
         }
         s += (s.empty() ? "" : ", ") + target_name(b.target) + (b.part > 0 ? " (+)" : b.part < 0 ? " (-)" : "");
     }
     for (const std::string& name : by) s += (s.empty() ? "" : ", ") + name;
-    return s.empty() ? "-" : s;
+    return s.empty() ? tr("not bound") : s;
 }
 
 Channels Editor::channels() const {

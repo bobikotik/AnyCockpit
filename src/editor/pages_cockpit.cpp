@@ -18,8 +18,8 @@ void Editor::main_page() {
     const bool editing = cockpit_.editing();
     menu_.hint(2, 0, 12, tr("Take controls with the grip and put them where you want them"));
     menu_.button(2, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
-    menu_.hint(3, 0, 12, tr("What is moved goes in even steps; off: anywhere"));
-    menu_.button(3, 0, 12, tr("Snap to 5 mm, 5°"), [this] {
+    menu_.hint(3, 0, 12, tr("What is moved goes in steps of 5 mm and 5°; no: anywhere"));
+    menu_.button(3, 0, 12, snap_ ? tr("Snap to a grid: yes") : tr("Snap to a grid: no"), [this] {
         snap_ = !snap_;
         cockpit_.set_snap(snap_);
     }, snap_);
@@ -61,7 +61,7 @@ void Editor::controls_list() {
     for (size_t i = 0; i < profile_.controls.size(); ++i) {
         const Placement& p = profile_.controls[i];
         if (!carries(p)) continue;
-        lines.push_back({true, {entry(i, tr("Panel {}", label(p).empty() ? p.id : label(p)))}});
+        lines.push_back({true, {entry(i, display_name(p))}});
         add(p.id);
     }
     const int total = static_cast<int>(lines.size()), top = menu_.scrollbar(kFirstRow, kRows, total);

@@ -7,6 +7,7 @@
 
 #include "core/language.h"
 #include "editor/assign.h"
+#include "editor/changes.h"
 #include "editor/layout.h"
 
 namespace {
@@ -56,8 +57,8 @@ void Editor::open_channel(const std::string& channel) {
 void Editor::when_page() {
     header(tr("{}: depends on", called(channel_)), Page::Channel);
     const auto entry = [this](const std::string& when, const std::string& name) {
-        const std::string target = targets_of(channel_, &when);
-        return Entry{target == "-" ? name : name + ": " + target, [this, when] { go(Page::Channel); when_ = when; refresh(); }, when == when_};
+        const bool bound = std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& b) { return b.channel == channel_ && b.when == when; });
+        return Entry{bound ? name + ": " + targets_of(channel_, &when) : name, [this, when] { go(Page::Channel); when_ = when; refresh(); }, when == when_};
     };
     std::vector<Group> all{{tr("Nothing"), {entry("", tr("Always"))}}};
     std::vector<std::string> known{""};
@@ -73,7 +74,8 @@ void Editor::when_page() {
         if (names.empty()) continue;
         std::stable_sort(names.begin(), names.end(), [](const auto& x, const auto& y) { return channel_rank(x) < channel_rank(y); });
         const std::string label = i.params.value("label", "");
-        Group g{label.empty() ? i.id : label, {}};
+        const Placement* own = find_control(profile_, i.id);
+        Group g{label.empty() && own ? display_name(*own) : label, {}};
         for (const std::string& name : names) g.entries.push_back(entry(name, called(name))), known.push_back(name);
         const bool used = std::any_of(profile_.bindings.begin(), profile_.bindings.end(), [&](const Binding& x) { return x.channel == channel_ && x.when.starts_with(i.id + "."); });
         all.insert(used ? all.begin() + 1 : all.end(), g);  // what it depends on already is seen without scrolling
@@ -91,7 +93,7 @@ void Editor::channel_page() {
     header(called(channel_), Page::Bindings);
     menu_.text(2, 0, 6, tr("Now: {}", targets_of(channel_, &when_)));
     menu_.hint(2, 6, 12, tr("Always, or only while another control stands so"));
-    menu_.button(2, 6, 12, when_.empty() ? tr("Always") : tr("When {}", stand_name(when_)), [this] { go(Page::When); }, !when_.empty());
+    menu_.button(2, 6, 12, when_.empty() ? tr("Works: always") : tr("When {}", stand_name(when_)), [this] { go(Page::When); }, !when_.empty());
     menu_.button(3, 0, 6, tr("Joystick axis"), [this] { go(Page::Axis); });
     menu_.button(3, 6, 12, tr("Joystick button"), [this] {
         button_device_ = 1;
