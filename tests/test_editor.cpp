@@ -139,8 +139,9 @@ TEST_CASE("the size of a control and of a panel is changed in the menu") {
     Rig r;
     r.tap("Control");
     r.tap("Joystick stick");
-    r.tap("Look and size: as all");
+    r.tap("Size");
     CHECK(r.shows("100%"));
+    CHECK_FALSE(r.shows("Length of the travel"));
     r.tap("-");  // the first one on the page
     r.tap("-");
     CHECK(r.control("stick").params.at("size").get<float>() == Approx(0.8f));
@@ -152,6 +153,28 @@ TEST_CASE("the size of a control and of a panel is changed in the menu") {
     for (int i = 0; i < 9; ++i) r.tap("+");
     CHECK(r.shows("130%"));  // it has a handle
     CHECK(parse_profile(nlohmann::json::parse(to_text(r.editor->profile()), nullptr, true, true)).controls[0].params == r.editor->profile().controls[0].params);
+}
+
+TEST_CASE("a throttle can be longer and its base flat") {
+    Rig r;
+    r.tap("Control");
+    r.tap("Throttle throttle");
+    r.tap("Size");
+    CHECK(r.shows("Length of the travel"));
+    CHECK(r.shows("Height of the base"));
+    r.editor->adjust([](Profile& p) {
+        for (Placement& c : p.controls)
+            if (c.id == "throttle") c.params["base_height"] = 0.1, c.params["base_length"] = 1.5;
+    });
+    r.step();
+    CHECK(r.shows("10%"));
+    CHECK(r.shows("150%"));
+    r.editor->adjust([](Profile& p) {
+        for (Placement& c : p.controls)
+            if (c.id == "throttle") c.params["base_height"] = 0;
+    });
+    r.step();
+    CHECK(r.control("throttle").params["base_height"] != 1);
 }
 
 TEST_CASE("the menu is carried by its bar and stays where it is let go") {

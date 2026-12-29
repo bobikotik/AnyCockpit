@@ -52,7 +52,8 @@ public:
         std::optional<Board> board;  // if it is a panel or a window
         Vec3 foot;  // what touches the board, see core/board.h
         float size = 1;  // see controls/size.h
-        float whole = 1, base = 1;
+        float whole = 1;
+        Vec3 base{1, 1, 1};
         Vec3 shift;
         std::unique_ptr<IControl> control;
         Follow follow;  // of a real joystick; then no hand takes it and the game gets nothing from it

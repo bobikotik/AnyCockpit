@@ -342,7 +342,8 @@ void Editor::remove_control(int heir) {
             if (a.control.id == to)
                 for (const auto& [key, value] : a.control.params.items())
                     if (own.contains(key) && own[key] == value) own.erase(key);  // as it was given, not chosen
-        if (p.controls[n].params.contains("size")) own["size"] = p.controls[n].params["size"];
+        for (const char* key : {"size", "base_height", "base_length"})
+            if (p.controls[n].params.contains(key)) own[key] = p.controls[n].params[key];
         if (take_over(p, n, gone, own, cockpit_.types())) say(tr("Bound like the deleted one"));
     });
     go(Page::Controls);
@@ -462,7 +463,7 @@ void Editor::follow(int used) {
 Editor::Tab Editor::tab() const {
     if (page_ == Page::Confirm) return question_.back == Page::Profiles ? Tab::Profile : Tab::Control;
     if (page_ == Page::Name) return naming_profile_ ? Tab::Profile : Tab::Control;
-    if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || page_ == Page::Undock || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
+    if (page_ == Page::When || page_ == Page::Dress || page_ == Page::Size || page_ == Page::Window || page_ == Page::Marks || page_ == Page::Follow || page_ == Page::Undock || (page_ == Page::Colors && colors_from_ == Page::Dress)) return Tab::Control;
     if (page_ == Page::Add) return filling_.empty() ? Tab::Cockpit : Tab::Control;
     return page_ <= Page::Controls ? Tab::Cockpit : page_ <= Page::Xbox ? Tab::Control : page_ == Page::Profiles ? Tab::Profile : Tab::Look;
 }
@@ -470,7 +471,7 @@ Editor::Tab Editor::tab() const {
 void Editor::build() {
     if (((page_ > Page::Control && page_ <= Page::Xbox) || (page_ == Page::Name && !naming_profile_) || page_ == Page::When) && !selected()) go(Page::Control);
     if (page_ == Page::Colors && colors_from_ == Page::Dress && !(selected() && selected()->cover)) go(Page::Dress);  // another one was selected, or it is undone
-    if ((page_ == Page::Dress || page_ == Page::Marks) && !selected()) go(Page::Control);
+    if ((page_ == Page::Dress || page_ == Page::Size || page_ == Page::Marks) && !selected()) go(Page::Control);
     if (page_ == Page::Follow && !(selected() && !cockpit_.instances()[cockpit_.selected()].control->followers().empty())) go(Page::Control);
     if (page_ == Page::Undock && !(selected() && !joined_to(selected()->id).empty())) go(Page::Control);
     if (page_ == Page::Window && !(selected() && cockpit_.instances()[cockpit_.selected()].control->screen())) go(Page::Control);
@@ -507,6 +508,7 @@ void Editor::build() {
         case Page::Undock: undock_page(); break;
         case Page::Confirm: confirm_page(); break;
         case Page::Dress: dress_page(); break;
+        case Page::Size: size_page(); break;
         case Page::Marks: marks_page(); break;
         case Page::Window: window_page(); break;
     }

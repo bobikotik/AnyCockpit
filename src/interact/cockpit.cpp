@@ -42,12 +42,13 @@ void Cockpit::apply(const Profile& profile) {
         i.type = type->second;
         i.params = p.params;
         i.pose = p.pose;
+        Sized now;
         try {
             i.size = size_of(p, profile.controls);
+            now = sized(all_params(i.type, p.params), i.size);
         } catch (const std::exception& e) {
             throw std::runtime_error("'" + p.id + "': " + e.what());
         }
-        Sized now = sized(all_params(i.type, p.params), i.size);
         i.whole = now.whole, i.base = now.base, i.shift = now.shift;
         const auto same = std::find_if(instances_.begin(), instances_.end(), [&](const Instance& o) {
             return o.id == p.id && o.type.type == p.type && o.params == p.params && o.size == i.size;
@@ -87,7 +88,7 @@ void Cockpit::apply(const Profile& profile) {
     for (size_t n = 0; n < fresh.size(); ++n) {
         fresh[n].control->join(!profile.controls[n].board.empty() && hinged(profile.controls[n].mount) ? std::optional(profile.controls[n].mount.angle) : std::nullopt);
         if (const float r = fresh[n].control->radius(); r > 0) fresh[n].type.radius = r;
-        fresh[n].type.radius = fresh[n].type.radius * std::max(fresh[n].whole, fresh[n].whole == 1 ? fresh[n].base : 0.0f) + length(fresh[n].shift);
+        fresh[n].type.radius = fresh[n].type.radius * std::max(fresh[n].whole, fresh[n].whole == 1 ? fresh[n].base.x : 0.0f) + length(fresh[n].shift);
         const Placement& p = profile.controls[n];
         fresh[n].board = board_of(p, types_);
         fresh[n].foot = foot_of(p, p.mount, types_);

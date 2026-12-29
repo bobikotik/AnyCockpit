@@ -75,7 +75,7 @@ public:
     void show(int page, int section = 1);  // likewise; selects something to show
 
 private:
-    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock };
+    enum class Page { Main, Controls, Add, Control, Settings, Curves, Bindings, Channel, Axis, Button, Key, Xbox, Look, Colors, Gloves, Profiles, Materials, Name, When, Confirm, Dress, Window, Marks, Follow, Undock, Size };
     enum class Tab { Cockpit, Control, Look, Profile };
 
     void change(const std::function<void(Profile&)>& edit, bool undoable = true);
@@ -127,6 +127,7 @@ private:
     void put_into_hand();  // the control, so that it lies where the real one is
     void search();  // while the player moves the real one
     void dress_page();  // of the selected control
+    void size_page();
     // The hologram and the materials. `pick` changes the cover that is shown as `now`; nullptr: none of them is.
     std::vector<Entry> covers(const Cover* now, const std::function<void(const std::function<void(Cover&)>&)>& pick);
     std::string cover_name(const Cover& cover) const;

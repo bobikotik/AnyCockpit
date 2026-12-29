@@ -8,6 +8,7 @@
 namespace anycockpit {
 
 constexpr float kSmallest = 0.6f, kLargest = 2.0f, kLargestHeld = 1.3f;
+constexpr float kFlat = 0.1f, kHighest = 1.5f, kShortBase = 0.5f, kLongBase = 1.5f;  // "base_height" and "base_length", of the usual
 constexpr float kNarrowest = 0.2f, kWidest = 1.6f;  // metres, of a window
 
 float size_of(const nlohmann::json& params);  // 1 without the setting; throws
@@ -21,9 +22,12 @@ void resize(nlohmann::json& params, const nlohmann::json& type, float size);  //
 struct Sized {
     nlohmann::json params;  // for make_control()
     float whole = 1;  // of everything
-    float base = 1;   // of the parts that do not move, when the handle stays as it is
+    Vec3 base{1, 1, 1};  // of the parts that do not move, when the handle stays as it is
     Vec3 shift;       // of the handle, so that it still stands on the base
 };
+// The base under a handle can also be lower, down to flat, and that of a throttle longer: then its way is too.
+bool has_height(const nlohmann::json& type);
+bool has_length(const nlohmann::json& type);
 Sized sized(nlohmann::json params, float size);  // `params`: of the type, with those of the player over them
 
 }  // namespace anycockpit

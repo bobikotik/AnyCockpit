@@ -45,7 +45,7 @@ TEST_CASE("a hand on a control: its own transparency, then that of the profile, 
 
     r.tap("Control");
     r.tap("Joystick stick");
-    r.tap("Look and size: as all, 100%");
+    r.tap("Look: as all, 100%");
     CHECK(r.shows("Hand on it"));
     CHECK(r.shows("0%"));
     r.editor->adjust([n](Profile& p) { p.controls[n].hand.reset(), p.glove_opacity_held.reset(), p.controls[n].opacity.reset(); });
@@ -132,7 +132,7 @@ TEST_CASE("a control has a look and a transparency of its own, the others follow
     const auto again = [&] { return parse_profile(nlohmann::json::parse(to_text(p), nullptr, true, true), r.cockpit->types()); };
     r.tap("Control");
     r.tap("Joystick stick");
-    r.tap("Look and size: as all");
+    r.tap("Look: as all");
     CHECK_FALSE(r.shows("Main colour"));
     r.tap("Carbon");
     CHECK(look("stick").cover.style == Style::Metal);
@@ -157,8 +157,8 @@ TEST_CASE("a control has a look and a transparency of its own, the others follow
     read = again();
     CHECK(*read.controls[n].opacity == Approx(0.3f));
     r.tap("← Back");
-    CHECK(r.shows("Look and size: Carbon, 70%"));
-    r.tap("Look and size: Carbon, 70%");
+    CHECK(r.shows("Look: Carbon, 70%"));
+    r.tap("Look: Carbon, 70%");
     r.tap("As all");
     CHECK_FALSE(r.control("stick").cover);
     CHECK(r.control("stick").opacity);
@@ -174,7 +174,7 @@ TEST_CASE("the page with the colours of a control closes when its look is undone
     r.editor->offer({}, materials());
     r.tap("Control");
     r.tap("Joystick stick");
-    r.tap("Look and size: as all");
+    r.tap("Look: as all");
     r.tap("Olive");
     r.tap("Colour of the handles");
     r.tap("Undo");

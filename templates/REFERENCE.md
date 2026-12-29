@@ -4,7 +4,7 @@ Made by `AnyCockpit-cli.exe --describe templates\REFERENCE.md`, do not edit by h
 
 The name of a channel is the `id` of the control, a dot and the name from the table: for a joystick with `"id": "stick"` roll is `stick.x`.
 An axis runs from -1 to 1 and rests at 0, a slider from 0 to 1, a button is 0 or 1.
-Every control has `size` in `params`: 0.6 to 2, normally 1; what has a handle for the hand is best at 1.3 at most. A joystick, throttle or collective keeps its handle, only the base and the way of a throttle change. What stands on a panel has the size of the panel.
+Every control has `size` in `params`: 0.6 to 2, normally 1; what has a handle for the hand is best at 1.3 at most. A joystick, throttle or collective keeps its handle, only the base and the way of a throttle change. Its base has `base_height` too, 0.1 (flat) to 1.5, and that of a throttle or a mode lever `base_length`, 0.5 to 1.5, which is also the length of the travel; normally 1. What stands on a panel has the size of the panel.
 
 ## `button_round` — Button
 

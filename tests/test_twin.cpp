@@ -37,7 +37,7 @@ struct Twin {
         REQUIRE(c->held_by(1) == 0);
     }
     void push(float share) {  // of the travel
-        for (int i = 0; i < 40; ++i) hands[1].state.palm.p.z -= 0.16f * c->instances()[0].base * share / 40, step();
+        for (int i = 0; i < 40; ++i) hands[1].state.palm.p.z -= 0.16f * c->instances()[0].base.z * share / 40, step();
     }
     void let_go() { hands[1].grip = 0, step(); }
     void choose(int pad) {

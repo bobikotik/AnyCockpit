@@ -29,7 +29,7 @@ constexpr float kFacing = 0.2f;  // cosine between the way a button faces and th
 constexpr float kSmall = 0.050f, kSmallGap = 0.040f, kHeldGap = 0.16f;
 
 // Read by many behaviours, but neither in control.json nor on a page of the menu.
-const std::set<std::string> kMoreParams{"label", "response", "size", "follows"};
+const std::set<std::string> kMoreParams{"label", "response", "size", "base_height", "base_length", "follows"};
 
 template <typename T> bool has(const std::vector<T>& all, const T& one) { return std::find(all.begin(), all.end(), one) != all.end(); }
 
@@ -226,7 +226,7 @@ std::string describe(const std::map<std::string, ControlType>& types) {
          "Made by `AnyCockpit-cli.exe --describe templates\\REFERENCE.md`, do not edit by hand.\n\n"
          "The name of a channel is the `id` of the control, a dot and the name from the table: for a joystick with `\"id\": \"stick\"` roll is `stick.x`.\n"
          "An axis runs from -1 to 1 and rests at 0, a slider from 0 to 1, a button is 0 or 1.\n"
-         "Every control has `size` in `params`: 0.6 to 2, normally 1; what has a handle for the hand is best at 1.3 at most. A joystick, throttle or collective keeps its handle, only the base and the way of a throttle change. "
+         "Every control has `size` in `params`: 0.6 to 2, normally 1; what has a handle for the hand is best at 1.3 at most. A joystick, throttle or collective keeps its handle, only the base and the way of a throttle change. Its base has `base_height` too, 0.1 (flat) to 1.5, and that of a throttle or a mode lever `base_length`, 0.5 to 1.5, which is also the length of the travel; normally 1. "
          "What stands on a panel has the size of the panel.\n";
     for (const auto& [id, type] : types) {
         const Behavior& b = behavior(type.behavior);

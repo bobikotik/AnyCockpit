@@ -199,21 +199,7 @@ void Editor::dress_page() {
         menu_.button(6, 6, 12, tr("Colour of the handles"), [this] { open_colors(Tint::Grips); }, p.cover->paint.second.has_value());
     }
     constexpr float kStepper = 8.6f;
-    int row = 7;
-    if (p.panel.empty()) {  // or the size is that of the panel
-        const SizeRange range = size_range({}, cockpit_.instances()[n].type.params.contains("width") ? nlohmann::json::object() : cockpit_.instances()[n].type.params);
-        const auto resize = [this, n, range](float by) {
-            return [this, n, by, range] {
-                change([&](Profile& q) {
-                    nlohmann::json& params = q.controls[n].params;
-                    const float size = std::round(std::clamp(params.value("size", 1.0f) + by, range.low, range.high) * 10) / 10;
-                    if (size == 1) params.erase("size");
-                    else params["size"] = std::round(size * 10.0) / 10.0;
-                });
-            };
-        };
-        add_stepper(menu_, row++, tr("Size"), number(std::round(p.params.value("size", 1.0f) * 100)) + "%", resize(-0.1f), resize(0.1f), kStepper);
-    }
+    const int row = 7;
     const auto fade = [this, n, now = look.opacity](float by) {
         return [=, this] { change([&](Profile& q) { q.controls[n].opacity = 1 - std::clamp(std::round((1 - now + by) * 10) / 10, 0.0f, 1.0f); }); };
     };
@@ -225,6 +211,36 @@ void Editor::dress_page() {
     };
     add_stepper(menu_, row + 1, tr("Hand on it"), look.hand ? number(std::round((1 - *look.hand) * 100)) + "%" : tr("auto"), hand(-0.1f), hand(0.1f), kStepper);
     menu_.button(row + 1, kStepper, 12, tr("As all"), [this, n] { change([n](Profile& q) { q.controls[n].hand.reset(); }); }, !p.hand);
+}
+
+void Editor::size_page() {
+    const Placement p = *selected();
+    const int n = cockpit_.selected();
+    const nlohmann::json& type = cockpit_.types().at(p.type).params;
+    header(tr("{}: size", display_name(p)), Page::Control);
+    int row = kFirstRow;
+    const auto line = [&](const std::string& name, const char* key, float low, float high) {
+        const float now = p.params.value(key, 1.0f);
+        const auto by = [&](float more) {
+            const float to = std::round(std::clamp(now + more, low, high) * 10) / 10;
+            return [this, n, key, to] {
+                change([&](Profile& q) {
+                    if (to == 1) q.controls[n].params.erase(key);
+                    else q.controls[n].params[key] = std::round(to * 10.0) / 10.0;
+                });
+            };
+        };
+        add_stepper(menu_, row++, name, number(std::round(now * 100)) + "%", by(-0.1f), by(0.1f));
+    };
+    if (p.panel.empty()) {
+        const SizeRange range = size_range({}, type.contains("width") ? nlohmann::json::object() : type);
+        line(tr("Size"), "size", range.low, range.high);
+    }
+    if (has_length(type) && p.panel.empty()) line(tr("Length of the travel"), "base_length", kShortBase, kLongBase);
+    if (has_height(type)) {
+        line(tr("Height of the base"), "base_height", kFlat, kHighest);
+        menu_.text(row + 1, 0, 12, tr("The handle stays as large as your controller"));
+    }
 }
 
 void Editor::gloves_page() {

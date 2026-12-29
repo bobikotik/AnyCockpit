@@ -66,6 +66,11 @@ inline Pose scaled(float s) {
     r.m[0][0] = r.m[1][1] = r.m[2][2] = s;
     return r;
 }
+inline Pose stretched(Vec3 by) {  // not alike in every direction: only to draw with, inverse() is wrong
+    Pose r;
+    r.m[0][0] = by.x, r.m[1][1] = by.y, r.m[2][2] = by.z;
+    return r;
+}
 
 // The same place and direction without the size.
 inline Pose rigid(Pose a) {

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <set>
 
+#include "controls/size.h"
 #include "core/board.h"
 #include "core/grid.h"
 #include "core/language.h"
@@ -63,7 +64,9 @@ void Editor::control_page() {
     });
     const bool editing = cockpit_.editing();
     menu_.button(8, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
-    menu_.button(3, 0, 12, p.panel.empty() ? tr("Look and size: {}", look_name(p)) : tr("Look: {}", look_name(p)), [this] { go(Page::Dress); });
+    const bool size = p.panel.empty() || has_height(cockpit_.types().at(p.type).params);  // on a panel the size is that of the panel
+    menu_.button(3, 0, size ? 8.0f : 12.0f, tr("Look: {}", look_name(p)), [this] { go(Page::Dress); });
+    if (size) menu_.button(3, 8, 12, tr("Size"), [this] { go(Page::Size); });
     if (!p.panel.empty()) {  // its place is given by the panel
         menu_.button(4, 0, 6, tr("Whole panel"), [this, id = p.panel] {
             cockpit_.select(index_of(profile_, id));

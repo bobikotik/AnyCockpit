@@ -957,6 +957,34 @@ TEST_CASE("size: a held control keeps its handle, and the hand its size") {
     CHECK(c.channels().at("t.value").value == Approx(0.5f).epsilon(0.02));
 }
 
+TEST_CASE("the base of a throttle: longer with a longer way, lower with the handle on it") {
+    const auto types = load_control_types(kRoot / "assets/controls");
+    const auto grip = [&](const std::string& type, const nlohmann::json& params) {
+        Profile p;
+        p.controls = {{"t", type, {}, params}};
+        Cockpit c(p, types);
+        return find(c, "t").control->grip().center;
+    };
+    for (const std::string type : {"throttle_basic", "throttle_flat", "throttle_twin", "mode_lever", "stick_basic", "stick_center", "collective_basic"}) {
+        CAPTURE(type);
+        const float lower = grip(type, nlohmann::json::object()).y - grip(type, {{"base_height", 0.1}}).y;
+        CHECK(lower > 0.02f);
+        CHECK(lower < 0.09f);
+        CHECK_THROWS(grip(type, {{"base_height", 0}}));
+    }
+    Profile p;
+    p.controls = {{"t", "throttle_basic", {}, {{"base_length", 1.5}, {"base_height", 0.1}, {"mode", "one-sided"}, {"middle_zone", 0}}}};
+    Cockpit c(p, types);
+    std::array<HandFrame, 2> hands{};
+    hands[1] = at_grip(c, "t", 0);
+    c.update(hands, kDt);
+    hands[1] = at_grip(c, "t", 1);
+    c.update(hands, kDt);
+    hands[1].state.palm.p.z -= 0.16f * 1.5f * 0.5f;
+    c.update(hands, kDt);
+    CHECK(c.channels().at("t.value").value == Approx(0.5f).epsilon(0.02));
+}
+
 TEST_CASE("half of a channel") {
     Channels ch;
     const auto run = [&](float throttle, float twist) {

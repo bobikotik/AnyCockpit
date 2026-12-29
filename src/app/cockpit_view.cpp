@@ -45,8 +45,8 @@ bool is_base(const std::string& node) { return node.starts_with("base"); }
 // A node of the model. What stands on the base changes with it, a handle only moves; see controls/size.h.
 Pose CockpitView::place(const Cockpit::Instance& i, const Pose& world, const std::string& node) {
     const Pose at = world * i.control->part(node);
-    if (i.whole != 1 || i.base == 1) return at;
-    return at * (is_base(node) ? scaled(i.base) : translation(i.shift));
+    if (i.whole != 1) return at;
+    return at * (is_base(node) ? stretched(i.base) : translation(i.shift));
 }
 
 void CockpitView::style(std::vector<Item>& items, size_t from, const Cover& as) {

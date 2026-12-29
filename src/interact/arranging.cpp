@@ -141,7 +141,7 @@ void Cockpit::end_stretch() {
 void Cockpit::set_size(int n, float size) {
     const auto put = [size](Instance& i) {
         const float by = size / i.size;
-        i.size = i.whole = i.base = size;
+        i.size = i.whole = size, i.base = {size, size, size};
         i.type.radius *= by;
         if (i.board) i.board->half_x *= by, i.board->half_z *= by;
     };

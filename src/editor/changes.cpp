@@ -159,7 +159,7 @@ bool take_over(Profile& profile, size_t which, const Removed& from, const nlohma
     const std::string old = from.control.id + ".", prefix = c.id + ".";
     const auto starts = [](const std::string& s, const std::string& with) { return s.starts_with(with); };
     nlohmann::json params = from.control.params;
-    params.erase("size");  // this belongs to the place, not to the bindings
+    for (const char* key : {"size", "base_height", "base_length"}) params.erase(key);  // this belongs to the place, not to the bindings
     params.merge_patch(own);
 
     std::vector<Binding> rest = profile.bindings, taken;
