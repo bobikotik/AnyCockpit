@@ -13,8 +13,8 @@ std::string name_of(const std::filesystem::path& file) {
     return {s.begin(), s.end()};
 }
 
-const std::vector<std::pair<std::string, std::string>>& template_kinds() {
-    static const std::vector<std::pair<std::string, std::string>> all{{"aircraft", "Aircraft"}, {"space", "Spaceships"}, {"car", "Cars, motorcycles"}, {"gamepad", "Xbox gamepad"}, {"", "Other"}};
+const std::vector<TemplateKind>& template_kinds() {
+    static const std::vector<TemplateKind> all{{"aircraft", "Aircraft", "yoke_basic"}, {"space", "Spaceships", "stick_center"}, {"car", "Cars, motorcycles", "wheel_basic"}, {"gamepad", "Xbox gamepad", "stick_basic"}, {"", "Other", "button_round"}};
     return all;
 }
 
@@ -25,13 +25,14 @@ std::vector<Template> load_templates(const std::filesystem::path& folder) {
         Template t{kTemplate + name, name, "", ""};
         try {
             const auto j = read_json(folder / utf8_path(name + ".json"));
-            t.name = j.value("name", name), t.kind = j.value("kind", ""), t.about = j.value("about", "");
+            t.name = j.value("name", name), t.kind = j.value("kind", ""), t.about = j.value("about", ""), t.order = j.value("order", t.order);
         } catch (const std::exception&) {  // reported when it is loaded
         }
         const auto& kinds = template_kinds();
-        if (std::none_of(kinds.begin(), kinds.end(), [&](const auto& k) { return k.first == t.kind; })) t.kind.clear();
+        if (std::none_of(kinds.begin(), kinds.end(), [&](const auto& k) { return k.id == t.kind; })) t.kind.clear();
         all.push_back(std::move(t));
     }
+    std::stable_sort(all.begin(), all.end(), [](const Template& a, const Template& b) { return a.order < b.order; });
     return all;
 }
 

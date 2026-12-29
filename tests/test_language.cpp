@@ -52,7 +52,7 @@ std::set<std::string> all_texts() {
         }
     }
     for (const auto& [section, name] : sections()) found.insert(name);
-    for (const auto& [kind, name] : template_kinds()) found.insert(name);
+    for (const TemplateKind& k : template_kinds()) found.insert(k.name);
     for (const Template& t : load_templates(kRoot / "templates")) {
         CHECK_FALSE(t.kind.empty());
         CHECK_FALSE(t.about.empty());

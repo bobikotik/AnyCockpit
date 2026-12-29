@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Yoke",
   "kind": "aircraft",
-  "about": "yoke, throttle, flaps and trim",
+  "about": "yoke, throttle, flaps",
   "haptics": 1.0,  // strength of the vibration: 0 off .. 2
   "sound": 0.3,  // volume of the clicks: 0 off .. 1
   "hide_both_controllers": true,  // from the game while a control is held; false: only the hand that holds it

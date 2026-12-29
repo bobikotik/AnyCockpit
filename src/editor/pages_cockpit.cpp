@@ -14,7 +14,7 @@
 namespace anycockpit {
 
 void Editor::main_page() {
-    header("AnyCockpit: " + profile_.name + (unsaved_ ? " *" : ""));
+    header(is_template(file_name()) ? shown_name() + " *" : "AnyCockpit: " + profile_.name + (unsaved_ ? " *" : ""));
     const bool editing = cockpit_.editing();
     menu_.hint(2, 0, 12, tr("Take controls with the grip and put them where you want them"));
     menu_.button(2, 0, 12, editing ? tr("Arranging is on: the grip moves controls") : tr("Arrange controls"), [this, editing] { cockpit_.set_editing(!editing); }, editing);
@@ -29,6 +29,10 @@ void Editor::main_page() {
     }
     menu_.button(5, 0, 12, tr("Add a control"), [this] { go(Page::Add); });
     menu_.button(6, 0, 12, tr("All controls: {}", std::to_string(profile_.controls.size())), [this] { go(Page::Controls); });
+    if (!editing) {
+        menu_.hint(7, 0, 12, tr("Choose a ready cockpit, change it and save it as yours"));
+        menu_.button(7, 0, 12, tr("New profile"), [this] { go(Page::Templates); });
+    }
     menu_.hint(8, 0, 12, tr("Sit as you play and look ahead, then press"));
     menu_.button(8, 0, 12, tr("Put the cockpit in front of me"), [this] { recentre_ = true; });
 }

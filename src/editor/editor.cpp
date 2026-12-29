@@ -121,7 +121,7 @@ std::string Editor::file_name() const { return library_.id_of(file_); }
 
 std::string Editor::shown_name() const {
     const std::string id = file_name(), game = game_of(id);
-    if (is_template(id)) return tr("Template: {}", profile_.name);
+    if (is_template(id)) return tr("New: {}", profile_.name);
     return game.empty() ? id : game + " / " + title_of(id);
 }
 
@@ -543,8 +543,9 @@ void Editor::build() {
         change([&](Profile& p) { p = last; }, false);
     }));
     if (is_template(file_name())) {
-        menu_.hint(kLastRow, 7.6f, 10.7f, tr("The template stays as it is, you get a profile of your own"));
-        menu_.button(kLastRow, 7.6f, 10.7f, tr("Save as mine"), [this] { save(file_); });
+        menu_.hint(kLastRow, 7.6f, 10.7f, tr("It becomes a profile of yours; the template stays as it is"));
+        // Without a running game the player says what it is for.
+        menu_.button(kLastRow, 7.6f, 10.7f, tr("Save"), [this] { with_own([this] { if (game_.empty()) go(Page::Games), status_left_ = 0; }); });
     } else menu_.button(kLastRow, 7.6f, 10.7f, unsaved_ ? tr("Save") : tr("Saved"), unsaved_ ? Menu::Action([this] { save(file_); }) : nullptr);
 }
 

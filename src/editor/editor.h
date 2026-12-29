@@ -120,6 +120,7 @@ private:
     void add_page();
     void profiles_page();
     void templates_page();
+    void with_own(std::function<void()> then);
     void games_page();  // which one the profile is for
     void take_new(const std::string& file_name, Profile profile);  // for the running game, if there is one
     std::string place_for_new() const;  // the game

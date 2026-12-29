@@ -2,7 +2,7 @@
   "version": 1,
   "name": "TABLE",
   "kind": "aircraft",
-  "about": "joystick and throttle on a desk",
+  "about": "a HOTAS on a desk",
   "controls": [
     {"id": "table", "type": "grid_panel", "position": [0, -0.53, -0.4], "rotation": [0, 0, 0], "params": {"layout": "free", "width_cm": 95, "depth_cm": 40}, "opacity": 0.5},
     {"id": "front", "type": "grid_panel", "panel": "table", "edge": "far", "angle": 45, "params": {"columns": 8, "rows": 2, "label": "SYSTEMS"}, "position": [0, 0, 0], "rotation": [0, 0, 0]},

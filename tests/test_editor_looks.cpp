@@ -59,8 +59,8 @@ TEST_CASE("a new profile looks like the one before it") {
     r.step();
     r.tap("Save");
     r.tap("Profile");
-    r.tap("New...");
-    r.tap("New, empty");
+    r.tap("New profile");
+    r.tap("Empty");
     const Profile& p = r.editor->profile();
     CHECK(p.controls.empty());
     CHECK((p.cover.style == Style::Metal && p.cover.material == "carbon" && p.gloves == "tactical" && p.watch == Wrist::Left));

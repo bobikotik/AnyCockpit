@@ -194,8 +194,8 @@ TEST_CASE("profiles: changes are saved or dropped on leaving, and nothing is ask
 
     change();
     r.tap("Profile");
-    r.tap("New...");
-    r.tap("New, empty");
+    r.tap("New profile");
+    r.tap("Empty");
     r.tap("Save");
     CHECK(controls() == r.start.controls.size() + 1);
     CHECK(r.editor->profile().controls.empty());
@@ -247,13 +247,13 @@ TEST_CASE("a profile for every game") {
 TEST_CASE("a profile is put under a game in the menu") {
     Rig r;
     r.tap("Profile");
-    r.tap("Game: none");
+    r.tap("Game...");
     r.tap("Another game...");
     for (const char* key : {"A", "B"}) r.tap(key);
     r.tap("Move there");
     CHECK(r.editor->file_name() == "AB/hotas");
     CHECK(r.shows("AB (1)"));
-    r.tap("Game: AB");
+    r.tap("Game...");
     r.tap("Rename this game");
     r.tap("C");
     r.tap("Rename");
@@ -297,8 +297,8 @@ TEST_CASE("a profile names its game, the player may decide otherwise") {
 TEST_CASE("an empty profile grows into a HOSAS") {
     Rig r;
     r.tap("Profile");
-    r.tap("New...");
-    r.tap("New, empty");
+    r.tap("New profile");
+    r.tap("Empty");
     CHECK(r.cockpit->instances().empty());
     for (int i = 0; i < 2; ++i) {
         r.pick("Joystick, on the desk");
@@ -431,7 +431,7 @@ TEST_CASE("a template is only read") {
     Cockpit cockpit(start, s.types);
     Editor e(cockpit, start, file, {}, s.root / "user.json", s.folder);
     CHECK(e.file_name() == "template:hotas");
-    CHECK(e.shown_name() == "Template: HOTAS");
+    CHECK(e.shown_name() == "New: HOTAS");
     e.adjust([](Profile& p) { p.sound += 0.2f; });
     e.set_game("Alpha.exe", false);
     e.save();
@@ -442,9 +442,25 @@ TEST_CASE("a template is only read") {
     CHECK(e.profile().games == std::vector<std::string>{"Alpha.exe"});
     CHECK(std::filesystem::last_write_time(file) == written);
     CHECK(Memory::load(s.root / "user.json").profile == "Alpha/hotas");
-    e.open("template:xbox");
     e.set_game("", true);
-    e.save();
+    e.pin(translation({0, 2, -0.4f}));
+    std::array<HandFrame, 2> none{idle(), idle()};
+    const auto tap = [&](const std::string& text) {
+        CAPTURE(text);
+        for (int i = 0; i < 3; ++i) cockpit.update(none, kDt), e.update({}, true, {}, kDt);
+        REQUIRE(e.menu().pad_of(text) >= 0);
+        const_cast<Menu&>(e.menu()).press(e.menu().pad_of(text));
+        e.update({}, true, {}, kDt);
+    };
+    tap("Cockpit");
+    tap("New profile");
+    tap("Xbox gamepad");
+    const std::string tile = "Xbox, HOTAS as a gamepad";
+    tap(tile);
+    CHECK(e.file_name() == "template:xbox");
+    CHECK(profile_names(s.folder).size() == 5);  // nothing is written before it is saved
+    tap("Save");
+    CHECK(e.menu().has("Which game is xbox for?"));
     CHECK(e.file_name() == "xbox");  // no game: with the others
     e.save();
     CHECK(e.file_name() == "xbox");  // now it is the player's own

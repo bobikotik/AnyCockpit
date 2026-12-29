@@ -2,7 +2,7 @@
   "version": 1,
   "name": "SW-XW",
   "kind": "space",
-  "about": "floor joystick, throttle, wings and shields",
+  "about": "joystick, wings, shields",
   "haptics": 1.0,  // strength of the vibration: 0 off .. 2
   "sound": 0.3,  // volume of the clicks: 0 off .. 1
   "style": "metal",

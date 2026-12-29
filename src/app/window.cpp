@@ -171,20 +171,22 @@ private:
         std::vector<Ui::Option> options;
         const bool ready = is_template(now_.file);
         for (const std::string& p : now_.profiles) options.push_back({game_of(p).empty() ? p : game_of(p) + "  /  " + title_of(p), [this, p] { choose_profile(p); }, p == now_.file});
-        for (const auto& [id, name] : now_.templates) options.push_back({tr("Template: {}", name), [this, id = id] { choose_profile(id); }, id == now_.file});
-        const std::string keep = ready ? tr("Save as mine") : tr("Save");
-        const float w = ui.button_width(keep);
+        const float w = ui.button_width(tr("Save"));
         ui.choice("profile", {x + 16, y, kColumn - 32 - w - 10, 32}, now_.shown_file, std::move(options));
-        ui.button("save", {x + kColumn - 16 - w, y, w, 32}, keep, now_.unsaved || ready ? Ui::Action([this] { save(); }) : nullptr, true);
+        ui.button("save", {x + kColumn - 16 - w, y, w, 32}, tr("Save"), now_.unsaved || ready ? Ui::Action([this] { save(); }) : nullptr, true);
+        std::vector<Ui::Option> fresh;
+        for (const auto& [id, name] : now_.templates) fresh.push_back({name, [this, id = id] { choose_profile(id); }, id == now_.file});
+        ui.choice("new", {x + 16, y + 38, kColumn - 32, 32}, tr("New profile: what to start with"), std::move(fresh));
         const std::string game = short_name(now_.game);
-        ui.toggle("for_game", {x + 16, y + 44, kColumn - 32, 32}, game.empty() ? tr("Load it for the game (none is running)") : tr("Load it for {}", game), now_.kept_for_game,
+        ui.toggle("for_game", {x + 16, y + 78, kColumn - 32, 32}, game.empty() ? tr("Load it for the game (none is running)") : tr("Load it for {}", game), now_.kept_for_game,
                   game.empty() ? nullptr : Ui::Action([this] {
                       now_.kept_for_game = !now_.kept_for_game;
                       send([on = now_.kept_for_game](Engine& e) { e.editor().keep_for_game(on); });
                   }));
-        ui.text({x + 16, y + 82, kColumn - 32, 22}, !now_.message.empty() ? now_.message : now_.unsaved ? tr("There are unsaved changes") : "", Font::Body,
-                now_.unsaved ? Ui::kWarn : Ui::kDim);
-        ui.text({x + 16, y + 112, kColumn - 32, 40}, tr("Controls are added, moved and bound in the headset: turn your left palm to your face and press MENU."), Font::Small, Ui::kDim, Align::Left, true);
+        const std::string note = !now_.message.empty() ? now_.message : ready ? tr("It becomes a profile of yours; the template stays as it is") : now_.unsaved ? tr("There are unsaved changes") : "";
+        const Ui::Rect below{x + 16, y + 116, kColumn - 32, 40};
+        if (!note.empty()) ui.text(below, note, Font::Small, now_.unsaved ? Ui::kWarn : Ui::kDim, Align::Left, true);
+        else ui.text(below, tr("Controls are added, moved and bound in the headset: turn your left palm to your face and press MENU."), Font::Small, Ui::kDim, Align::Left, true);
     }
 
     void slider(Ui& ui, const char* id, float x, float y, const std::string& name, float value, float high, void (*set)(Profile&, float)) {

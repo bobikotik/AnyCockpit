@@ -18,8 +18,10 @@ std::string name_of(const std::filesystem::path& file);  // without .json, UTF-8
 
 struct Template {
     std::string id, name, kind, about;  // `kind`: see template_kinds(); `about` in English
+    int order = 100;  // the lowest first
 };
-const std::vector<std::pair<std::string, std::string>>& template_kinds();  // and their English names, in the order of the menu
+struct TemplateKind { std::string id, name, sign; };  // `name` in English; `sign`: the control that stands for it
+const std::vector<TemplateKind>& template_kinds();  // in the order of the menu
 std::vector<Template> load_templates(const std::filesystem::path& folder);
 constexpr const char* kTemplate = "template:";
 inline bool is_template(const std::string& id) { return id.starts_with(kTemplate); }

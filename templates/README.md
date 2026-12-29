@@ -4,7 +4,7 @@ Everything needed to make a profile without a headset and without reading the co
 
 | File | What it is |
 |---|---|
-| `*.json` | templates: general cockpits, ready to use. `kind` (`aircraft`, `space`, `car`, `gamepad`) and `about` say where one stands in the menu. A profile is which controls there are, where, and what they are bound to |
+| `*.json` | templates: general cockpits, ready to use. `kind` (`aircraft`, `space`, `car`, `gamepad`) and `about` say where one stands in the menu, `order` which comes first. A profile is which controls there are, where, and what they are bound to |
 | `blank/xbox.json`, `blank/vjoy.json`, `blank/NOTES.md` | what to start from |
 | `../profiles/` | the player's own profiles, those for a game in a folder with its name. The templates are not copied there |
 | `../examples/GAME/` | ready profiles for games, only in the repository: the profile, `README.md` with controls, setup, sources and what has not been checked, and in `game/` the settings file of the game |

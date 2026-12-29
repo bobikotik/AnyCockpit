@@ -35,6 +35,7 @@ public:
     Wrist watch = Wrist::None;
     Screens* screens = nullptr;
     std::string time, flown;  // shown on it
+    void offer(std::map<std::string, std::unique_ptr<Cockpit>> templates);  // for the miniatures, by the names these ask for
     void wear(const std::string& glove, const Paint& paint = {});  // an unknown one: the default
     void cover_with(const Cover& all, std::vector<Look> each);  // the menu and the hands, and every control of the profile
     std::vector<ScenePanel> build(const Cockpit& cockpit, const IVrBackend& vr);
@@ -44,6 +45,7 @@ private:
         std::string node;
         int mesh = 0;
         Color color;
+        Vec3 low, high;  // its corners
     };
     // One for every look that is in use.
     struct Covering {
@@ -115,6 +117,9 @@ private:
         Vec3 low, high;  // what it takes, seen as a miniature is
     };
     std::map<std::string, Sample> samples_;
+    struct Scene { std::unique_ptr<Cockpit> cockpit; Vec3 low, high; };
+    std::map<std::string, Scene> scenes_;
+    void add_scene(std::vector<Item>& items, const Pose& menu, const Miniature& m, const Scene& scene, float glow);
     HandModel hands_[2];
     std::vector<Glove> gloves_;
     std::vector<Material> materials_;

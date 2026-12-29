@@ -25,6 +25,13 @@ Item::Backlit backlit(Vec3 c) {
 // How a miniature is turned in the menu, which lies flat: from the front, somewhat from the right and above.
 const Pose kMiniatureView = rotation({1, 0, 0}, -45) * rotation({0, 1, 0}, -25);
 
+const Pose kSceneView = rotation({1, 0, 0}, -50);  // a whole cockpit: as its pilot sees it, but from farther above
+
+void extend(Vec3& low, Vec3& high, Vec3 v) {
+    low = {std::min(low.x, v.x), std::min(low.y, v.y), std::min(low.z, v.z)};
+    high = {std::max(high.x, v.x), std::max(high.y, v.y), std::max(high.z, v.z)};
+}
+
 constexpr float kMiniatureDeep = 0.035f;  // metres at most, or it would hide its name from someone who looks from the side
 
 bool drawn(const IControl& control, const std::string& node, int side) {
@@ -62,7 +69,9 @@ CockpitView::CockpitView(Renderer& renderer, const std::map<std::string, Control
         for (const ModelPiece& p : model) {
             const int mesh = renderer.add_mesh(p.vertices, p.indices);
             if (mesh < 0) throw std::runtime_error("no GPU memory for the model of '" + name + "'");
-            pieces.push_back({p.node, mesh, p.color});
+            Vec3 low = p.vertices.empty() ? Vec3{} : p.vertices.front().position, high = low;
+            for (const Vertex& v : p.vertices) extend(low, high, v.position);
+            pieces.push_back({p.node, mesh, p.color, low, high});
         }
     };
     std::vector<ModelPiece> usual_head;
@@ -290,10 +299,7 @@ void CockpitView::add_model(std::vector<Item>& items, const Cockpit& cockpit, in
 
 void CockpitView::measure_sample(const ControlType& type, const std::vector<ModelPiece>& model, const std::vector<ModelPiece>& head) {
     Sample s{make_control(type.behavior, type.params), {1, 1, 1}, {-1, -1, -1}};
-    const auto take = [&](Vec3 v) {
-        s.low = {std::min(s.low.x, v.x), std::min(s.low.y, v.y), std::min(s.low.z, v.z)};
-        s.high = {std::max(s.high.x, v.x), std::max(s.high.y, v.y), std::max(s.high.z, v.z)};
-    };
+    const auto take = [&](Vec3 v) { extend(s.low, s.high, v); };
     for (const ModelPiece& p : model) {
         if (!drawn(*s.control, p.node, 1)) continue;
         const Pose at = kMiniatureView * s.control->part(p.node);
@@ -313,8 +319,44 @@ void CockpitView::measure_sample(const ControlType& type, const std::vector<Mode
     if (s.low.x < s.high.x) samples_[type.type] = std::move(s);
 }
 
+void CockpitView::offer(std::map<std::string, std::unique_ptr<Cockpit>> templates) {
+    for (auto& [name, cockpit] : templates) {
+        Scene s{std::move(cockpit), {100, 100, 100}, {-100, -100, -100}};
+        for (const auto& i : s.cockpit->instances()) {
+            const Pose world = kSceneView * s.cockpit->world(i);
+            for (const Piece& p : models_.at(i.type.type)) {
+                if (!drawn(*i.control, p.node, i.side())) continue;
+                const Pose at = place(i, world, p.node);
+                for (int corner = 0; corner < 8; ++corner) extend(s.low, s.high, at.apply({corner & 1 ? p.high.x : p.low.x, corner & 2 ? p.high.y : p.low.y, corner & 4 ? p.high.z : p.low.z}));
+            }
+            Decoration d;
+            i.control->decorate(d);
+            for (const Block& b : d.blocks)  // most of a panel
+                for (const float x : {-1.0f, 1.0f})
+                    for (const float z : {-1.0f, 1.0f}) extend(s.low, s.high, world.apply(b.center + Vec3{x * b.half.x, b.half.y, z * b.half.z}));
+        }
+        if (s.low.x < s.high.x) scenes_.insert_or_assign(name, std::move(s));
+    }
+}
+
+void CockpitView::add_scene(std::vector<Item>& items, const Pose& menu, const Miniature& m, const Scene& s, float glow) {
+    const Vec3 size = s.high - s.low, middle = (s.high + s.low) * 0.5f;
+    const float by = std::min({2 * m.half_x / size.x, 2 * m.half_z / size.z, kMiniatureDeep / size.y});
+    const Pose view = menu * translation(m.at) * scaled(by) * translation({-middle.x, -s.low.y, -middle.z}) * kSceneView;
+    const Covering& made = coverings_.front();
+    for (const auto& i : s.cockpit->instances()) {
+        const Pose world = view * s.cockpit->world(i);
+        add_pieces(items, i.type.type, *i.control, made, glow, i.side(), [&](const std::string& node) { return place(i, world, node); });
+        add_head(items, i.type.type, *i.control, made, glow, i.side(), [&](const Pose& at) { return world * at; });
+        Decoration d;
+        i.control->decorate(d);
+        for (const Block& b : d.blocks) add_block(items, world, b, cap_of(i.type.type), glow, made, true);
+    }
+}
+
 // It stands on its place and comes out of the menu towards the eyes.
 void CockpitView::add_miniature(std::vector<Item>& items, const Pose& menu, const Miniature& m, float glow) {
+    if (const auto scene = scenes_.find(m.type); scene != scenes_.end()) return add_scene(items, menu, m, scene->second, glow);
     const auto found = samples_.find(m.type);
     if (found == samples_.end()) return;
     const Sample& s = found->second;

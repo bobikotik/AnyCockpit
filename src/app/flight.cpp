@@ -40,6 +40,15 @@ Flight::Flight(const EngineOptions& options, Cockpit& cockpit, Editor& editor, c
     : options_(options), cockpit_(cockpit), editor_(editor), vr_(vr), renderer_(renderer), steamvr_(steamvr), screens_(renderer), view_(renderer, cockpit.types(), hand_models(), looks.gloves, looks.materials, looks.heads),
       pilot_(cockpit, editor, options.menu, options.menu_section), sound_(editor.profile().sound), stats_(kReportEvery), shown_file_(editor.file()) {
     view_.screens = &screens_;
+    std::map<std::string, std::unique_ptr<Cockpit>> templates;
+    for (const Template& t : editor.library().templates()) {
+        try {
+            templates[t.id] = std::make_unique<Cockpit>(parse_profile(read_json(editor.library().file(t.id)), cockpit.types()), cockpit.types());
+        } catch (const std::exception& e) {
+            logf("No picture of %s: %s", t.id.c_str(), e.what());
+        }
+    }
+    view_.offer(std::move(templates));
     for (int i = 0; i < 2; ++i) vr.set_rest_hand(i, view_.rest_hand(i));
     std::map<std::string, Pose> palms;
     for (const Head& h : looks.heads)

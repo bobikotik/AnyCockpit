@@ -73,48 +73,39 @@ void Editor::profiles_page() {
                      [this, here] { keep_for_game(here ? "" : file_name()); }, here);
     }
     const bool mine = !is_template(now);
-    menu_.hint(7, 0, 4, tr("A ready cockpit by kind, or an empty one, to make your own of"));
-    menu_.button(7, 0, 4, tr("New..."), [this] { go(Page::Templates); });
+    menu_.hint(7, 0, 6, tr("Choose a ready cockpit, change it and save it as yours"));
+    menu_.button(7, 0, 6, tr("New profile"), [this] { go(Page::Templates); });
     // A copy made while a game is running is meant for that game.
-    menu_.button(7, 4, 8, game_.empty() ? tr("Save a copy") : tr("Copy for {}", short_name(game_)), [this] { take_new(title_of(file_name()), profile_); });
-    menu_.hint(7, 8, 12, tr("The game under which it stands in the list"));
-    menu_.button(7, 8, 12, tr("Game: {}", !mine || game_of(now).empty() ? tr("none") : game_of(now)), mine ? Menu::Action([this] { go(Page::Games); }) : nullptr);
-    menu_.button(8, 0, 4, unsaved_ ? tr("Back to the saved one") : tr("No changes"), unsaved_ ? Menu::Action([this] { load(file_); }) : nullptr);
-    menu_.button(8, 4, 8, tr("Rename"), mine ? Menu::Action([this] {
-        go(Page::Name);
-        naming_profile_ = true;
-        draft_ = title_of(file_name());
-        letters_of(draft_);
-    }) : nullptr);
-    menu_.button(8, 8, 12, tr("Delete"), !mine || (library_.names().size() < 2 && library_.templates().empty()) ? nullptr : Menu::Action([this] {
+    menu_.button(7, 6, 12, game_.empty() ? tr("Save a copy") : tr("Copy for {}", short_name(game_)), mine ? Menu::Action([this] { take_new(title_of(file_name()), profile_); }) : nullptr);
+    menu_.button(8, 0, 3, tr("Drop changes"), unsaved_ ? Menu::Action([this] { load(file_); }) : nullptr);
+    menu_.hint(8, 3, 6, tr("The game under which it stands in the list"));
+    menu_.button(8, 3, 6, tr("Game..."), [this] { with_own([this] { go(Page::Games); }); });
+    menu_.button(8, 6, 9, tr("Rename"), [this] {
+        with_own([this] {
+            go(Page::Name);
+            naming_profile_ = true;
+            draft_ = title_of(file_name());
+            letters_of(draft_);
+        });
+    });
+    menu_.button(8, 9, 12, tr("Delete"), !mine || (library_.names().size() < 2 && library_.templates().empty()) ? nullptr : Menu::Action([this] {
         ask(tr("Delete {}?", tr("Profile: {}", shown_name())), {tr("The file moves to profiles/deleted")}, tr("Delete"), [this] { remove_profile(); }, Page::Profiles);
     }));
 }
 
-// The kinds at the left, those of the chosen one at the right.
+// Like "Add a control": the kinds at the left, each template of the chosen one has a tile with its picture.
 void Editor::templates_page() {
-    header(tr("What to start with"), Page::Profiles);
+    header(tr("New profile: what to start with"), Page::Profiles);
     const std::vector<Template>& all = library_.templates();
     const auto any = [&](const std::string& kind) { return std::any_of(all.begin(), all.end(), [&](const Template& t) { return t.kind == kind; }); };
     constexpr float kNames = 3.9f;
     int row = kFirstRow;
-    for (const auto& [kind, name] : template_kinds()) {
-        if (!any(kind)) continue;
-        if (!any(kind_)) kind_ = kind;
-        menu_.button(row++, 0, kNames, tr(name), [this, kind = kind] { kind_ = kind, menu_.scroll_to(0); }, kind == kind_);
+    for (const TemplateKind& kind : template_kinds()) {
+        if (!any(kind.id)) continue;
+        if (!any(kind_)) kind_ = kind.id;
+        menu_.button_with(row++, 0, kNames, kind.sign, tr(kind.name), [this, id = kind.id] { kind_ = id, menu_.scroll_to(0); }, kind.id == kind_);
     }
-    std::vector<const Template*> shown;
-    for (const Template& t : all)
-        if (t.kind == kind_) shown.push_back(&t);
-    constexpr int kShown = kRows - 1;
-    const int total = static_cast<int>(shown.size()), top = menu_.scrollbar(kFirstRow, kShown, total);
-    for (int k = 0; k < std::min(kShown, total - top); ++k) {
-        const Template& t = *shown[static_cast<size_t>(top + k)];
-        const float to = total > kShown ? Menu::kBar : 12.0f;
-        if (!t.about.empty()) menu_.hint(kFirstRow + k, kNames, to, tr(t.about));
-        menu_.button(kFirstRow + k, kNames, to, t.about.empty() ? t.name : t.name + ": " + tr(t.about), [this, id = t.id] { leave([this, id] { open(id); }); }, t.id == file_name());
-    }
-    menu_.button(kFirstRow + kShown, 0, 12, tr("New, empty"), [this] {
+    menu_.button(kFirstRow + kRows - 1, 0, kNames, tr("Empty"), [this] {
         leave([this] {
             Profile empty;
             static_cast<Taste&>(empty) = profile_;
@@ -123,6 +114,25 @@ void Editor::templates_page() {
             if (file_ != before) go(Page::Add);
         });
     });
+    std::vector<const Template*> shown;
+    for (const Template& t : all)
+        if (t.kind == kind_) shown.push_back(&t);
+    constexpr int kColumns = 2, kLines = 2;
+    constexpr float kHigh = static_cast<float>(kRows) / kLines;
+    const int lines = (static_cast<int>(shown.size()) + kColumns - 1) / kColumns, top = menu_.scrollbar(kFirstRow, kLines, lines, kHigh);
+    const float width = ((lines > kLines ? Menu::kBar : 12.0f) - kNames) / kColumns;
+    for (int k = 0; k < kColumns * kLines && top * kColumns + k < static_cast<int>(shown.size()); ++k) {
+        const Template& t = *shown[static_cast<size_t>(top * kColumns + k)];
+        const float x = kNames + width * static_cast<float>(k % kColumns);
+        menu_.tile(kFirstRow + kHigh * static_cast<float>(k / kColumns), kHigh, x, x + width, {t.id, t.name, t.about.empty() ? "" : tr(t.about)},
+                   [this, id = t.id] { leave([this, id] { open(id); }); });
+    }
+}
+
+// Something is to be done with the file of the profile: a template gets one first.
+void Editor::with_own(std::function<void()> then) {
+    if (is_template(file_name())) save(file_);
+    if (!is_template(file_name())) then();
 }
 
 std::string Editor::place_for_new() const { return game_.empty() ? game_of(file_name()) : library_.folder_for(game_); }
