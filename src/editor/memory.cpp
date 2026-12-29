@@ -33,6 +33,9 @@ std::vector<std::string> leave_templates(const std::filesystem::path& root, Memo
             if (to_text(parse_profile(read_json(copy))) != to_text(parse_profile(read_json(ready)))) continue;  // the player has changed it, or it is of an older version
             std::filesystem::create_directories(bin);
             std::filesystem::rename(copy, bin / copy.filename());
+            const auto backup = utf8_path(name + ".json.bak");
+            std::error_code none;
+            if (!std::filesystem::exists(bin / backup, none)) std::filesystem::rename(mine / backup, bin / backup, none);
         } catch (const std::exception&) {  // then it stays
             continue;
         }

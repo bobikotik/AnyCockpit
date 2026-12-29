@@ -326,6 +326,7 @@ TEST_CASE("a new player starts with the first template, copies of older versions
     // What a version that copied them has left.
     const auto mine = root / "profiles";
     for (const std::string name : {"hotas", "xbox", "car"}) std::filesystem::copy_file(root / "templates" / (name + ".json"), mine / (name + ".json"));
+    write_file(mine / "hotas.json.bak", "{}");
     Profile own = parse_profile(read_json(mine / "xbox.json"));
     own.controls.pop_back();
     write_file(mine / "xbox.json", to_text(own));
@@ -337,6 +338,8 @@ TEST_CASE("a new player starts with the first template, copies of older versions
     CHECK(leave_templates(root, memory) == std::vector<std::string>{"hotas"});
     CHECK(profile_names(mine) == std::vector<std::string>{"car", "xbox"});
     CHECK(std::filesystem::exists(mine / "deleted/hotas.json"));
+    CHECK(std::filesystem::exists(mine / "deleted/hotas.json.bak"));
+    CHECK_FALSE(std::filesystem::exists(mine / "hotas.json.bak"));
     CHECK(memory.profile == "template:hotas");
     CHECK(memory.games.at("A.exe") == "template:hotas");
     CHECK(memory.games.at("B.exe") == "xbox");
