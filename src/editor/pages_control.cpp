@@ -55,7 +55,7 @@ void Editor::control_page() {
     menu_.hint(2, third, 2 * third, tr("How it moves and what model it is"));
     menu_.button(2, third, 2 * third, tr("Properties"), behavior(cockpit_.types().at(p.type).behavior).settings.empty() ? nullptr : Menu::Action([this] { go(Page::Settings); }));
     menu_.button(7, 0, panel ? 5.0f : 4.0f, board ? tr("Copy with all on it") : panel ? tr("Copy with its buttons") : tr("Copy"), [this] { copy_control(); });
-    menu_.button(7, panel ? 5.0f : 4.0f, 8, tr("Rename"), [this, p] {
+    menu_.button(7, panel ? 5.0f : 4.0f, 8, cockpit_.types().at(p.type).params.contains("inscription") ? tr("Inscription") : tr("Rename"), [this, p] {
         go(Page::Name);
         letters_of(typed_name());
     });
@@ -363,18 +363,17 @@ void Editor::name_page() {
     const int marks = b.marks ? b.marks(params) : 0;
     named_ = std::min(named_, marks);
     const std::string now = typed_name();
-    menu_.text(2, 1.5f, 10.5f, (named_ > 0 ? tr("Mark {}", std::to_string(named_)) : tr("Name")) + ": " + now + "_");
+    menu_.text(2, 1.5f, 10.5f, (named_ > 0 ? tr("Mark {}", std::to_string(named_)) : type.params.contains("inscription") ? tr("Inscription") : tr("Name")) + ": " + now + "_");
     if (marks > 0) {
         const auto to = [this, marks](int by) { return [this, marks, by] { named_ = (named_ + by + marks + 1) % (marks + 1), typing_ = false; }; };
         menu_.button(2, 0, 1.5f, "←", to(-1));
         menu_.button(2, 10.5f, 12, "→", to(1));
     }
-    letters(now, [this](const std::string& text) { type_name(text); });
+    letters(now, [this](const std::string& text) { type_name(text); }, longest_name(b, named_));
     if (named_ == 0 && !type.params.contains("label")) menu_.text(8, 0, 8, tr("Seen only in the menu"));
 }
 
-void Editor::letters(const std::string& now, const std::function<void(const std::string&)>& type) {
-    constexpr size_t kLongest = 16;
+void Editor::letters(const std::string& now, const std::function<void(const std::string&)>& type, size_t longest) {
     const std::vector<std::string> typed = characters(now);
     std::vector<Language> alphabets;
     for (const Language& l : languages())
@@ -385,7 +384,7 @@ void Editor::letters(const std::string& now, const std::function<void(const std:
     std::vector<std::string> rows{"1234567890-/"};
     if (shown == 0) rows.insert(rows.end(), {"QWERTYUIOP", "ASDFGHJKL+", "ZXCVBNM.!?"});
     else rows.insert(rows.end(), alphabets[shown].letters.begin(), alphabets[shown].letters.end());
-    const bool room = typed.size() < kLongest;
+    const bool room = typed.size() < longest;
     for (size_t row = 0; row < std::min<size_t>(rows.size(), 4); ++row) {
         const std::vector<std::string> keys = characters(rows[row]);
         const float from = std::max(0.0f, (12 - static_cast<float>(keys.size())) / 2);

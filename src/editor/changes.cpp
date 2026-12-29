@@ -41,7 +41,7 @@ bool add_control(Profile& profile, const std::string& type, const std::string& p
         return std::any_of(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return length(o.pose.p - c.pose.p) < 0.06f; });
     };
     for (int i = 1; i <= 8 && occupied(); ++i) c.pose.p.x = 0.07f * static_cast<float>((i + 1) / 2) * (i % 2 ? 1.0f : -1.0f);
-    if (t.params.contains("label")) {
+    if (t.params.contains("label") && !b.label.empty()) {
         const auto same = std::count_if(profile.controls.begin(), profile.controls.end(), [&](const Placement& o) { return o.type == type; });
         c.params["label"] = b.label + " " + std::to_string(same + 1);
     }

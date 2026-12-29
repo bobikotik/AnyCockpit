@@ -78,6 +78,10 @@ public:
         rod_.at = vec3(rod.at("at")), rod_.radius = rod.at("radius").get<float>();
         any_side_ = rod.value("any_side", false);
         if (p.contains("liquid")) liquid_ = vec3(p["liquid"]);
+        if (p.contains("inscription")) {
+            const auto& room = p["inscription"];
+            written_ = {p.value("label", ""), translation(vec3(room.at("at"))), room.at("radius").get<float>(), room.at("arc_deg").get<float>(), room.at("height").get<float>(), dot(color_, {0.21f, 0.72f, 0.07f}) > 0.25f};
+        }
     }
 
     // Beside the thing, on the side of the hand: it has its handle there.
@@ -123,6 +127,11 @@ public:
         const float l = length(axis);
         return l < 1e-4f ? at_ : at_ * about(liquid_, rotation(unit(axis), std::min(std::atan2(l, up.y) * kDegreesPerRadian, kSpills)));
     }
+    void decorate(Decoration& d) const override {
+        if (written_.text.empty()) return;
+        d.inscriptions.push_back(written_);
+        d.inscriptions.back().at = at_ * written_.at;
+    }
     std::optional<Vec3> tint(const std::string& node) const override { return node.starts_with(node_) ? std::optional(color_) : std::nullopt; }
     Pose hand_anchor(int hand) const override { return at_ * rotation(kUp, side_) * translation(beside(hand)); }
 
@@ -137,6 +146,7 @@ private:
     std::string node_;
     GripPoint grip_;  // for the right hand
     Vec3 color_, liquid_;
+    Inscription written_;
     Rod rod_;                    // what the fingers go round, for the right hand
     bool any_side_ = false;      // it can be taken from all around, otherwise by its handle
     int taken_by_ = 1;
@@ -155,7 +165,7 @@ Behavior swinging_behavior() {
 }
 
 Behavior loose_behavior() {
-    return {.name = "loose", .make = make<Loose>, .section = Section::Trinkets, .place = translation({0.5f, -0.5f, -0.35f}),
+    return {.name = "loose", .make = make<Loose>, .section = Section::Trinkets, .place = translation({0.5f, -0.5f, -0.35f}) * rotation(kUp, -55), .label = "", .inscribed = true,
             .settings = {color_setting()},
             .reference = "\nIt has no channels: take it with the grip, let go and it returns to its holder.\n"};
 }

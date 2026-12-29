@@ -40,6 +40,8 @@ Removed remove_control(Profile& profile, int which);  // with its bindings and t
 // Changes nothing and returns false if there is nothing to take over.
 bool take_over(Profile& profile, size_t which, const Removed& from, const nlohmann::json& own, const ControlTypes& types);
 int dependents(const Profile& profile, const std::string& id);  // bindings of other controls that depend on this one
+constexpr size_t kLongestName = 16, kLongestInscription = 24;  // letters
+inline size_t longest_name(const Behavior& behavior, int mark) { return mark == 0 && behavior.inscribed ? kLongestInscription : kLongestName; }
 void put_name(Placement& control, int mark, const std::string& text);  // mark 0: the control itself, or one of its marks, from 1; "": none
 // With what has to follow from it in the rest of the profile.
 void put_setting(Profile& profile, int which, const std::string& key, const nlohmann::json& value, const ControlTypes& types);

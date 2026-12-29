@@ -77,6 +77,12 @@ struct Block {
     float tilt = 0;  // degrees about X, + raises the far end
     float turn = 0;  // about Y, after that
 };
+struct Inscription {  // round a vessel: the letters go along its wall, as large as there is room for them
+    std::string text;
+    Pose at;           // the middle of the vessel at this height, Y along its axis; the text is in front, +Z
+    float radius = 0, arc = 0, height = 0;  // metres and degrees that it may take
+    bool on_bright = false;  // dark letters on a hologram; a solid wall is darker, there they are always bright
+};
 struct Miniature {  // a control as it looks at rest, made as small as this place; for the menu
     std::string type;  // ControlType, or a profile: then its cockpit is shown
     Vec3 at;           // the middle of the place; it stands on that
@@ -87,6 +93,7 @@ struct Decoration {
     std::vector<Block> blocks;
     std::vector<Label> labels;
     std::vector<Miniature> miniatures = {};
+    std::vector<Inscription> inscriptions = {};
 };
 
 // Where a control shows a window of the desktop; it lies like a pad.
@@ -276,6 +283,7 @@ struct Behavior {
     Section section = Section::Panels;
     Pose place = with_angles({0, -0.3f, -0.45f}, {0, 40, 0});  // of a new one, relative to the head, unless control.json has its own
     std::string label = "BTN";  // on a new one, with a number, if the model has a label
+    bool inscribed = false;  // the label is not what it does, but what is written on it: it may be longer
     std::vector<ChannelInfo> channels = {};  // its own, in the order of lists, important axes first; those of HeldButtons are known. One name means the same in all of them
     std::vector<Setting> settings = {};
     std::vector<Setting> mark_settings = {};  // the same for each of its `marks`: in "params" a list with an entry for each

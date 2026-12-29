@@ -15,29 +15,6 @@ namespace anycockpit {
 
 namespace {
 
-bool save_png(const std::string& path, UINT width, UINT height, std::vector<uint8_t>& bgra) {
-    using Microsoft::WRL::ComPtr;
-    const bool started = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-    const bool ok = [&] {
-        for (size_t i = 3; i < bgra.size(); i += 4) bgra[i] = 255;
-        ComPtr<IWICImagingFactory> factory;
-        ComPtr<IWICStream> stream;
-        ComPtr<IWICBitmapEncoder> encoder;
-        ComPtr<IWICBitmapFrameEncode> frame;
-        WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
-        return SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) &&
-               SUCCEEDED(factory->CreateStream(&stream)) &&
-               SUCCEEDED(stream->InitializeFromFilename(std::filesystem::path(path).c_str(), GENERIC_WRITE)) &&
-               SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
-               SUCCEEDED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) && SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr)) &&
-               SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(width, height)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
-               SUCCEEDED(frame->WritePixels(height, width * 4, static_cast<UINT>(bgra.size()), bgra.data())) && SUCCEEDED(frame->Commit()) &&
-               SUCCEEDED(encoder->Commit());
-    }();
-    if (started) CoUninitialize();
-    return ok;
-}
-
 bool save_bmp(const std::string& path, UINT width, UINT height, const std::vector<uint8_t>& bgra) {
     BITMAPFILEHEADER fh{0x4D42, 0, 0, 0, sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER)};
     BITMAPINFOHEADER ih{sizeof ih, static_cast<LONG>(width), -static_cast<LONG>(height), 1, 32, BI_RGB, 0, 0, 0, 0, 0};
@@ -51,6 +28,29 @@ bool save_bmp(const std::string& path, UINT width, UINT height, const std::vecto
 }
 
 }  // namespace
+
+bool save_png(const std::filesystem::path& path, unsigned width, unsigned height, std::vector<uint8_t>& bgra) {
+    using Microsoft::WRL::ComPtr;
+    const bool started = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    const bool ok = [&] {
+        for (size_t i = 3; i < bgra.size(); i += 4) bgra[i] = 255;
+        ComPtr<IWICImagingFactory> factory;
+        ComPtr<IWICStream> stream;
+        ComPtr<IWICBitmapEncoder> encoder;
+        ComPtr<IWICBitmapFrameEncode> frame;
+        WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
+        return SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) &&
+               SUCCEEDED(factory->CreateStream(&stream)) &&
+               SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+               SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
+               SUCCEEDED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)) && SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr)) &&
+               SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(width, height)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
+               SUCCEEDED(frame->WritePixels(height, width * 4, static_cast<UINT>(bgra.size()), bgra.data())) && SUCCEEDED(frame->Commit()) &&
+               SUCCEEDED(encoder->Commit());
+    }();
+    if (started) CoUninitialize();
+    return ok;
+}
 
 bool save_picture(ID3D11Device* device, ID3D11Texture2D* source, const std::string& path, unsigned max_width) {
     using Microsoft::WRL::ComPtr;

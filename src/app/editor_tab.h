@@ -2,6 +2,7 @@
 // awkward to do in the headset; where things stand exactly is arranged there.
 #pragma once
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -19,6 +20,9 @@ public:
     EditorTab(std::function<void(Engine::Command)> send, const std::vector<Material>& materials) : send_(std::move(send)), materials_(materials) {}
 
     void draw(Ui& ui, Ui::Rect where, const Status& now);
+    // The whole cockpit with all bindings, to be printed or kept at hand. False: it could not be saved.
+    bool save_picture(Ui& ui, const std::filesystem::path& file, const std::string& title);
+    bool has_picture() const { return sheet_ && !sheet_->controls.empty(); }
 
 private:
     using Control = Sheet::Control;

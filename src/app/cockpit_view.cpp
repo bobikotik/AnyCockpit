@@ -222,6 +222,16 @@ void CockpitView::add_decoration(std::vector<Item>& items, const Cockpit& cockpi
         const float wide = l.fit > 0 ? text_.width(l.text) * l.height : 0, height = wide > l.fit ? l.height * l.fit / wide : l.height;
         if (mesh > 0) items.push_back({world * translation(l.at), {height, 1, height}, (l.on_bright || (l.on_light ? hologram : dark_letters && !l.in_air)) ? Color{0.02f, 0.02f, 0.02f, 1} : Color{0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
     }
+    for (const Inscription& i : d.inscriptions) {
+        const auto [it, fresh] = lettering_.try_emplace(i.text);
+        if (fresh) it->second = set_into(i.text, i.radius * i.arc / kDegreesPerRadian, i.height, i.height * 0.75f, [this](const std::string& s) { return text_.width(s); });
+        const auto& [lines, high] = it->second;
+        const Color ink = i.on_bright && hologram ? Color{0.02f, 0.02f, 0.02f, 1} : Color{0.75f, 0.78f, 0.8f, 1};
+        for (size_t k = 0; k < lines.size(); ++k) {
+            const float up = high * (static_cast<float>(lines.size() - 1) / 2 - static_cast<float>(k));
+            if (const int mesh = text_.bent(lines[k], std::round(i.radius / high * 100) / 100); mesh > 0) items.push_back({world * i.at * translation({0, up, 0}), {high, high, high}, ink, mesh, 0, true});
+        }
+    }
 }
 
 void CockpitView::add_screen(std::vector<Item>& items, const Pose& world, const Screen& s, const Pose& head) {

@@ -2,6 +2,10 @@
   "name": "Русский",
   "letters": ["ЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭЁ", "ЯЧСМИТЬБЮ"],
   "texts": {
+    "Several bindings in one place": "Несколько назначений на одном месте",
+    "Inscription": "Надпись",
+    "Save as a picture...": "Сохранить картинкой...",
+    "The picture could not be saved": "Картинку не удалось сохранить",
     "Drag it onto the drawing: into a cell of a panel, to an edge or beside everything. A click puts it at its usual place.": "Перетащите на схему: в ячейку панели, к её краю или на свободное место. Щелчок ставит на обычное место.",
     "Put it on a panel; what stands alone is moved in the headset": "Можно на панель; отдельно стоящее двигают в шлеме",
     "There is no place for it here": "Здесь ему нет места",

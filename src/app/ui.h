@@ -8,6 +8,7 @@
 #include <dwrite.h>
 #include <wrl/client.h>
 
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <optional>
@@ -76,6 +77,9 @@ public:
     // Keys that no widget wants: Delete, Ctrl+Z.
     std::function<bool(WPARAM key, bool ctrl)> shortcut;
 
+    // What `draw` draws as a picture of this size at 96 dpi, PNG. Not from `content`.
+    bool picture(const std::filesystem::path& file, int width, int height, const std::function<void()>& draw);
+
     // A question or a text over everything else, until one of the buttons is pressed. Esc closes it and does nothing.
     void ask(const std::string& title, const std::string& s, std::vector<Option> buttons);
 
@@ -125,7 +129,7 @@ private:
     HWND window_;
     Microsoft::WRL::ComPtr<ID2D1Factory> factory_;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_;
-    Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> target_;
+    Microsoft::WRL::ComPtr<ID2D1RenderTarget> target_;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_;
     std::map<Font, Microsoft::WRL::ComPtr<IDWriteTextFormat>> fonts_;
 

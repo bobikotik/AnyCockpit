@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <dwmapi.h>
+#include <commdlg.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -121,7 +122,25 @@ private:
         };
         button("save", tr("Save"), can_save() ? Ui::Action([this] { save(); }) : nullptr, true);
         button("undo", tr("Undo"), now_.can_undo ? Ui::Action([this] { send([](Engine& e) { e.editor().undo(); }); }) : nullptr);
+        button("picture", tr("Save as a picture..."), editor_.has_picture() ? Ui::Action([this] { save_picture(); }) : nullptr);
         ui.text({kPad, y, x - kPad, 32}, tr("Profile: {}", now_.shown_file) + (note().empty() ? "" : "   ·   " + note()), Font::Body, now_.unsaved ? Ui::kWarn : Ui::kDim);
+    }
+
+    void save_picture() {
+        std::wstring name = wide(now_.shown_file);
+        for (wchar_t& c : name)
+            if (std::wstring(L"\\/:*?\"<>|").find(c) != std::wstring::npos) c = L'-';
+        name.resize(1024);
+        OPENFILENAMEW ask{sizeof ask};
+        ask.hwndOwner = window_;
+        ask.lpstrFilter = L"PNG\0*.png\0";
+        ask.lpstrFile = name.data(), ask.nMaxFile = static_cast<DWORD>(name.size());
+        ask.lpstrDefExt = L"png";
+        ask.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
+        if (!GetSaveFileNameW(&ask)) return;
+        const std::wstring file = name.c_str();
+        if (editor_.save_picture(*ui_, file, now_.shown_file)) open(file);
+        else ui_->ask(tr("The picture could not be saved"), narrow(file), {{"OK", [] {}, true}});
     }
 
     // Each tab has its own size of the window: the editor needs more room, as far as there is any on this screen.

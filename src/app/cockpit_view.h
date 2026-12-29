@@ -16,6 +16,7 @@
 #include "platform/screens.h"
 #include "render/glove.h"
 #include "render/model.h"
+#include "core/lettering.h"
 #include "render/text.h"
 #include "render/wristwatch.h"
 #include "vr/backend.h"
@@ -107,6 +108,7 @@ private:
 
     Renderer& renderer_;
     TextRenderer text_;
+    std::map<std::string, Lettering> lettering_;  // of the inscriptions; there is room for them on one thing only
     std::map<std::string, std::vector<Piece>> models_;  // by control type, and those of the heads by head_model()
     std::vector<Head> heads_;
     size_t head_of_[2] = {};         // which of them each hand has

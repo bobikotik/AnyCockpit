@@ -131,7 +131,7 @@ private:
     void curves_page();
     void name_page();
     // The page with the letters. `text` is what has been typed, `type` takes what it becomes.
-    void letters(const std::string& text, const std::function<void(const std::string&)>& type);
+    void letters(const std::string& text, const std::function<void(const std::string&)>& type, size_t longest = kLongestName);
     void letters_of(const std::string& text);  // shows those it is written with
     void when_page();
     void confirm_page();

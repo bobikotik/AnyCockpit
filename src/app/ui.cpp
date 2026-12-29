@@ -1,5 +1,9 @@
 #include "app/ui.h"
 
+#include <wincodec.h>
+
+#include "render/capture.h"
+
 #include <windowsx.h>
 
 #include <algorithm>
@@ -391,7 +395,8 @@ void Ui::paint() {
         GetClientRect(window_, &r);
         const float dpi = static_cast<float>(GetDpiForWindow(window_));
         const auto how = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(), dpi, dpi);
-        if (FAILED(factory_->CreateHwndRenderTarget(how, D2D1::HwndRenderTargetProperties(window_, D2D1::SizeU(r.right, r.bottom)), target_.ReleaseAndGetAddressOf())) ||
+        ComPtr<ID2D1HwndRenderTarget> made;
+        if (FAILED(factory_->CreateHwndRenderTarget(how, D2D1::HwndRenderTargetProperties(window_, D2D1::SizeU(r.right, r.bottom)), &made)) || FAILED(made.As(&target_)) ||
             FAILED(target_->CreateSolidColorBrush(color_of(kText), brush_.ReleaseAndGetAddressOf()))) {
             target_.Reset();
             return;
@@ -411,6 +416,35 @@ void Ui::paint() {
         target_.Reset();
         changed();
     }
+}
+
+bool Ui::picture(const std::filesystem::path& file, int width, int height, const std::function<void()>& draw) {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const bool ok = [&] {
+        ComPtr<IWICImagingFactory> wic;
+        ComPtr<IWICBitmap> bitmap;
+        ComPtr<ID2D1RenderTarget> target;
+        ComPtr<ID2D1SolidColorBrush> brush;
+        const UINT w = static_cast<UINT>(width), h = static_cast<UINT>(height);
+        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) || FAILED(wic->CreateBitmap(w, h, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bitmap)) ||
+            FAILED(factory_->CreateWicBitmapRenderTarget(bitmap.Get(), D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96), &target)) ||
+            FAILED(target->CreateSolidColorBrush(color_of(kText), &brush)))
+            return false;
+        target_.Swap(target), brush_.Swap(brush);
+        const auto items = items_;
+        const auto areas = areas_;
+        const std::string hovered = std::exchange(hovered_, "");
+        target_->BeginDraw();
+        target_->Clear(color_of(kBack));
+        draw();
+        const bool drawn = SUCCEEDED(target_->EndDraw());
+        target_.Swap(target), brush_.Swap(brush);
+        items_ = items, areas_ = areas, hovered_ = hovered;
+        std::vector<uint8_t> pixels(static_cast<size_t>(w) * h * 4);
+        return drawn && SUCCEEDED(bitmap->CopyPixels(nullptr, w * 4, static_cast<UINT>(pixels.size()), pixels.data())) && save_png(file, w, h, pixels);
+    }();
+    if (SUCCEEDED(com)) CoUninitialize();
+    return ok;
 }
 
 // ---- input

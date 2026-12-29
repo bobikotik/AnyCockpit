@@ -21,7 +21,6 @@ using Rect = Ui::Rect;
 
 constexpr float kProperties = 380, kGap = 14, kLine = 34, kField = 28, kName = 148;
 constexpr float kReadable = 0.5f;  // zoom: below it only names are shown, in large letters
-constexpr size_t kLongestName = 16;  // as in the menu
 constexpr Vec3 kGround{0.070f, 0.084f, 0.106f}, kPanel{0.100f, 0.122f, 0.152f}, kThing{0.140f, 0.170f, 0.210f}, kEdge{0.215f, 0.255f, 0.310f};
 
 // "vjoy:1:button:5" -> "vJoy 1: 5", "key:Ctrl+G" -> "Ctrl+G": there is little room on a button.
@@ -202,6 +201,64 @@ void EditorTab::draw_cockpit(Ui& ui, Rect r, const Sheet& sheet) {
     if (sheet.controls.empty()) ui.text(r, tr("Drag the first control here"), Font::Body, Ui::kDim, Align::Center);
 }
 
+namespace {
+// What has no room on the drawing: several bindings of one action, those that depend on something, sequences of keys.
+std::vector<std::pair<std::string, std::string>> in_full(const Sheet& sheet) {
+    std::vector<std::pair<std::string, std::string>> all;
+    for (const Sheet::Control& c : sheet.controls)
+        for (const Sheet::Line& l : c.lines) {
+            if (l.bound.empty() || (l.bound.size() == 1 && l.bound[0].when.empty() && l.bound[0].target.find(',') == std::string::npos)) continue;
+            std::string what;
+            for (const Sheet::Bound& b : l.bound) what += (what.empty() ? "" : "\n") + (b.when.empty() ? "" : b.when_name + " → ") + b.shown;
+            all.emplace_back((c.label.empty() ? c.name : c.label) + ", " + l.name, what);
+        }
+    return all;
+}
+}  // namespace
+
+bool EditorTab::save_picture(Ui& ui, const std::filesystem::path& file, const std::string& title) {
+    if (!has_picture()) return false;
+    constexpr float kMargin = 30, kTitle = 60, kLargest = 8000;
+    const Sheet& sheet = *sheet_;
+    const float zoom = std::min({1.25f, kLargest / sheet.width, kLargest / sheet.height});
+    const int width = static_cast<int>(std::max(sheet.width * zoom, 500.0f) + 2 * kMargin);
+    // The list goes under the drawing, in columns: each entry into the shortest one.
+    constexpr float kColumn = 440, kRow = 18;
+    struct Entry { std::string title, text; float x, y, h; };
+    std::vector<Entry> list;
+    const float drawn = kMargin + kTitle + sheet.height * zoom + 20;
+    std::vector<float> ends(static_cast<size_t>(std::max(1.0f, (static_cast<float>(width) - 2 * kMargin) / kColumn)), drawn + 40);
+    for (const auto& [name, what] : in_full(sheet)) {
+        const auto shortest = std::min_element(ends.begin(), ends.end());
+        const float h = kRow * static_cast<float>(std::count(what.begin(), what.end(), '\n') + 1);
+        list.push_back({name, what, kMargin + kColumn * static_cast<float>(shortest - ends.begin()), *shortest, h});
+        *shortest += 22 + h + 12;
+    }
+    const int height = static_cast<int>((list.empty() ? drawn : *std::max_element(ends.begin(), ends.end())) + kMargin);
+    const Ui::View seen = std::exchange(cockpit_, {0, 0, zoom});
+    const std::string chosen = std::exchange(selected_, "");
+    const bool ok = ui.picture(file, width, height, [&] {
+        const float w = static_cast<float>(width) - 2 * kMargin;
+        ui.text({kMargin, kMargin / 2, w - 120, kTitle}, title, Font::Title);
+        ui.text({kMargin, kMargin / 2, w, kTitle}, "AnyCockpit", Font::Body, Ui::kDim, Align::Right);
+        ui.begin_area({kMargin, kMargin + kTitle, w + 2, sheet.height * zoom + 2}, cockpit_, true);
+        for (const Control& c : sheet.controls) draw_control(ui, c, sheet);
+        ui.end_area();
+        if (!list.empty()) ui.text({kMargin, drawn, w, 30}, tr("Several bindings in one place"), Font::Strong, ui.accent);
+        for (const Entry& e : list) {
+            ui.text({e.x, e.y, kColumn - 20, 22}, e.title, Font::Strong);
+            float y = e.y + 22;
+            for (size_t from = 0; from <= e.text.size(); y += kRow) {
+                const size_t to = std::min(e.text.find('\n', from), e.text.size());
+                ui.text({e.x, y, kColumn - 20, kRow}, e.text.substr(from, to - from), Font::Small, Ui::kDim);
+                from = to + 1;
+            }
+        }
+    });
+    cockpit_ = seen, selected_ = chosen;
+    return ok;
+}
+
 void EditorTab::draw_control(Ui& ui, const Control& c, const Sheet& sheet) {
     const Figure& f = c.place;
     const bool chosen = c.id == selected_, distant = cockpit_.zoom < kReadable;
@@ -262,11 +319,11 @@ void EditorTab::draw_properties(Ui& ui, Rect r, const Sheet& sheet) {
 float EditorTab::names(Ui& ui, const Control& c, float w, float y) {
     const auto field = [&](const std::string& title, int mark, const std::string& now) {
         ui.text({0, y, kName, kField}, title);
-        ui.field("name." + c.id + "." + std::to_string(mark), {kName, y, w - kName, kField}, now, kLongestName,
+        ui.field("name." + c.id + "." + std::to_string(mark), {kName, y, w - kName, kField}, now, longest_name(behavior(c.behavior), mark),
                  [this, id = c.id, mark](const std::string& s, bool first) { send_([id, mark, s, first](Engine& e) { e.editor().name_control(id, mark, s, first); }); });
         y += kLine;
     };
-    field(tr("Name"), 0, c.label);
+    field(c.params.contains("inscription") ? tr("Inscription") : tr("Name"), 0, c.label);
     const auto marks = c.params.value("marks", std::vector<std::string>{});
     for (int i = 1; i <= c.marks; ++i) field(tr("Mark {}", std::to_string(i)), i, i <= static_cast<int>(marks.size()) ? marks[static_cast<size_t>(i) - 1] : "");
     return y;

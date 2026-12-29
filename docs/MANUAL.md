@@ -20,7 +20,7 @@ The tab "Editor" shows the open profile laid out flat, with what every control s
 
 **Moving.** What is on a panel can be dragged to another cell or panel, or off it; two of the same size change places. What stands on its own can be dragged onto a panel.
 
-**Changing.** Click a control, and at the right you can change its name and the names of its positions, its model, material and properties, its bindings and the curves of its axes. To bind, click what is bound now, then "Press a key" and the key, also with Ctrl, Shift or Alt; or choose an axis or a button from the lists, which say what is taken and by which control. "Copy" and "Delete" (also the key Delete) are at the end. "Undo" (Ctrl+Z) takes back step by step, "Save" writes the profile. If the headset is on, the changes are seen there at once.
+**Changing.** Click a control, and at the right you can change its name and the names of its positions, its model, material and properties, its bindings and the curves of its axes. To bind, click what is bound now, then "Press a key" and the key, also with Ctrl, Shift or Alt; or choose an axis or a button from the lists, which say what is taken and by which control. "Copy" and "Delete" (also the key Delete) are at the end. "Undo" (Ctrl+Z) takes back step by step, "Save" writes the profile. "Save as a picture..." makes a PNG of the whole cockpit with all its bindings, a cheat sheet for the desk. If the headset is on, the changes are seen there at once.
 
 Where things stand is not to scale here: a new control comes roughly in that direction, and its exact place is found in the headset. Bindings that depend on another control are shown and can be changed; new ones are made in the [menu](#the-menu-in-vr).
 
@@ -335,7 +335,7 @@ It is only to look at: a hand or the ray does nothing to it, so the game never l
 
 They do nothing for the game and take no buttons of it: they are for the mood.
 
-- **Mug of coffee** and **can of drink** stand in a holder. Take one with the grip and move it as you like, the fingers close round it; let go, and it flies back to its holder. The coffee stays level when you tilt the mug.
+- **Mug of coffee** and **can of drink** stand in a holder. Take one with the grip and move it as you like, the fingers close round it; let go, and it flies back to its holder. The coffee stays level when you tilt the mug. "Inscription" on the page of the mug, or in the [editor in the window](#the-editor-in-the-window), puts your own words on it, up to 24 letters: they are broken into lines and made as large as fits.
 - **Christmas tree** and **mistletoe** sway when you steer, with a joystick, a yoke, a wheel or a handlebar: outwards in a turn, towards you when the nose goes up. They can be flicked with a finger. "Swing" and the lights of the tree are under "Properties".
 
 All of them stand on panels too, in the cells or anywhere on a table.

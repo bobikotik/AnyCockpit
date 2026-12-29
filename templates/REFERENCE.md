@@ -38,6 +38,7 @@ Held by the hand. Takes 2 × 2 cells of a panel; its slot is the far left one. L
 Settings in `params`:
 
 - `color` — Colour: `[0.6,0.04,0.02]` (red), `[0.75,0.35,0.02]` (yellow), `[0.03,0.55,0.1]` (green), `[0.03,0.2,0.7]` (blue)
+- `label` — what is written on it: `"BEST PILOT"`. In the menu up to 24 letters; it is broken into lines and sized by itself
 
 It has no channels: take it with the grip, let go and it returns to its holder.
 

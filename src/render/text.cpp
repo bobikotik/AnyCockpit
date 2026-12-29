@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "platform/log.h"
@@ -99,24 +100,35 @@ float TextRenderer::width(const std::string& utf8) {
     return width;
 }
 
-int TextRenderer::mesh(const std::string& utf8) {
-    const auto [it, added] = cache_.try_emplace(utf8, -1);
+int TextRenderer::mesh(const std::string& utf8) { return bent(utf8, 0); }
+
+int TextRenderer::bent(const std::string& utf8, float radius) {
+    const auto [it, added] = cache_.try_emplace({utf8, radius}, -1);
     if (!added) return it->second;
     const std::wstring text = widen(utf8);
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
     float x = -width(utf8) / 2;
+    const auto corner = [&](float along, float down, float u, float v) {
+        const float angle = radius > 0 ? along / radius : 0;
+        if (radius > 0) vertices.push_back({{radius * std::sin(angle), -down, radius * std::cos(angle)}, {std::sin(angle), 0, std::cos(angle)}, u, v, {1, 1, 1}});
+        else vertices.push_back({{along, 0, down}, {0, 1, 0}, u, v, {1, 1, 1}});
+    };
     for (const wchar_t c : text) {
         const auto g = glyphs_.find(c);
         if (g == glyphs_.end()) continue;
         const auto& q = g->second;
-        const auto first = static_cast<uint32_t>(vertices.size());
-        const Vec3 up{0, 1, 0};
-        vertices.push_back({{x, 0, -0.5f}, up, q.u0, q.v0, {1, 1, 1}});
-        vertices.push_back({{x + q.width, 0, -0.5f}, up, q.u1, q.v0, {1, 1, 1}});
-        vertices.push_back({{x + q.width, 0, 0.5f}, up, q.u1, q.v1, {1, 1, 1}});
-        vertices.push_back({{x, 0, 0.5f}, up, q.u0, q.v1, {1, 1, 1}});
-        for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) indices.push_back(first + i);
+        constexpr float kStraight = 0.1f;  // radians: a longer piece of a letter would cut into the wall
+        const int parts = radius > 0 ? static_cast<int>(std::ceil(q.width / radius / kStraight)) : 1;
+        for (int k = 0; k < parts; ++k) {
+            const auto first = static_cast<uint32_t>(vertices.size());
+            const float from = static_cast<float>(k) / static_cast<float>(parts), to = static_cast<float>(k + 1) / static_cast<float>(parts), wide = q.u1 - q.u0;
+            corner(x + q.width * from, -0.5f, q.u0 + wide * from, q.v0);
+            corner(x + q.width * to, -0.5f, q.u0 + wide * to, q.v0);
+            corner(x + q.width * to, 0.5f, q.u0 + wide * to, q.v1);
+            corner(x + q.width * from, 0.5f, q.u0 + wide * from, q.v1);
+            for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) indices.push_back(first + i);
+        }
         x += q.width;
     }
     if (!vertices.empty()) it->second = renderer_.add_mesh(vertices, indices, false);

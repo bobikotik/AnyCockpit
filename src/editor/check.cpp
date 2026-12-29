@@ -10,6 +10,7 @@
 #include "controls/size.h"
 #include "core/board.h"
 #include "core/device.h"
+#include "editor/changes.h"
 #include "core/grid.h"
 #include "core/keys.h"
 #include "core/steps.h"
@@ -271,7 +272,8 @@ std::string describe(const std::map<std::string, ControlType>& types) {
             for (size_t i = 0; i < set.choices.size(); ++i) s << (i ? ", " : "") << "`" << set.choices[i].second.dump() << "`" << (i ? "" : " (normally)");
             s << "\n";
         }
-        if (type.params.contains("label")) s << "- `label` — short and in capitals: `\"GEAR\"`\n";
+        if (type.params.contains("label") && b.inscribed) s << "- `label` — what is written on it: `\"BEST PILOT\"`. In the menu up to " << kLongestInscription << " letters; it is broken into lines and sized by itself\n";
+        else if (type.params.contains("label")) s << "- `label` — short and in capitals: `\"GEAR\"`\n";
         s << b.reference;
         if (const auto can = control->followers(); !can.empty()) {
             s << "- `follows` — repeats a real joystick, see below; what can follow:";

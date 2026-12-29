@@ -18,6 +18,8 @@ public:
     TextRenderer& operator=(const TextRenderer&) = delete;
     // A mesh in the XZ plane, centred, facing +Y and read from +Z; one line is 1 unit high. -1: nothing to draw.
     int mesh(const std::string& utf8);
+    // The same round an upright cylinder of this radius, in lines: its axis is Y, the text is in front, +Z.
+    int bent(const std::string& utf8, float radius);
     float width(const std::string& utf8);  // for a line 1 unit high
 
 private:
@@ -30,7 +32,7 @@ private:
     int x_ = 4, y_ = 4;  // where the next one goes, pixels
     bool full_ = false;
     std::map<wchar_t, Glyph> glyphs_;
-    std::map<std::string, int> cache_;
+    std::map<std::pair<std::string, float>, int> cache_;  // with the radius, 0: flat
 };
 
 }  // namespace anycockpit
