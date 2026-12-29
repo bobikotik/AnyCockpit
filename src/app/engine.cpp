@@ -130,6 +130,9 @@ void Engine::publish() {
     s.look.haptics = p.haptics, s.look.sound = p.sound, s.look.hide_both_controllers = p.hide_both_controllers;
     s.unsaved = editor_->unsaved(), s.kept_for_game = editor_->kept_for_game(), s.detailed_log = editor_->detailed_log();
     s.uses_xbox = std::any_of(p.bindings.begin(), p.bindings.end(), [](const Binding& b) { return b.target.starts_with("xbox:"); });
+    if (const std::pair now{editor_->bindings_version(), editor_->language()}; !want_sheet_) sheet_.reset();
+    else if (!sheet_ || sheet_of_ != now) sheet_ = editor_->sheet(), sheet_of_ = now;
+    s.sheet = sheet_, s.selected = editor_->selected_id(), s.can_undo = editor_->can_undo();
     s.commands_done = done_;
     const std::lock_guard lock(mutex_);
     status_ = std::move(s);

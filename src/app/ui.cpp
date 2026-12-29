@@ -29,6 +29,13 @@ std::wstring wide(const std::string& s) {
     return w;
 }
 
+std::string narrow(const std::wstring& w) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(static_cast<size_t>(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
 Ui::Ui(HWND window) : window_(window) {
     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, factory_.GetAddressOf())) ||
         FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(write_.GetAddressOf()))))
@@ -111,7 +118,141 @@ void Ui::card(Rect r, const std::string& title) {
 
 void Ui::add(Item item) {
     item.layer = layer_;
+    if (in_area_) {  // what is outside of it cannot be reached
+        const Rect& a = areas_.back().r;
+        const Rect r = on_screen(item.r);
+        const float x = std::max(r.x, a.x), y = std::max(r.y, a.y);
+        item.r = {x, y, std::min(r.x + r.w, a.x + a.w) - x, std::min(r.y + r.h, a.y + a.h) - y};
+        if (item.r.w <= 0 || item.r.h <= 0) return;
+    }
     items_.push_back(std::move(item));
+}
+
+Ui::Rect Ui::on_screen(Rect r) const {
+    if (!in_area_) return r;
+    const auto& [a, view, drawing, height] = areas_.back();
+    return {a.x + (r.x - view->x) * view->zoom, a.y + (r.y - view->y) * view->zoom, r.w * view->zoom, r.h * view->zoom};
+}
+
+void Ui::begin_area(Rect r, View& view, bool drawing) {
+    areas_.push_back({r, &view, drawing, 0});
+    in_area_ = true;
+    target_->PushAxisAlignedClip(rect_of(r), D2D1_ANTIALIAS_MODE_ALIASED);
+    target_->SetTransform(D2D1::Matrix3x2F::Scale(view.zoom, view.zoom) * D2D1::Matrix3x2F::Translation(r.x - view.x * view.zoom, r.y - view.y * view.zoom));
+}
+
+void Ui::end_area(float height) {
+    Area& a = areas_.back();
+    in_area_ = false;
+    target_->SetTransform(D2D1::Matrix3x2F::Identity());
+    target_->PopAxisAlignedClip();
+    if (a.drawing) return;
+    a.height = height;
+    const float most = std::max(0.0f, height - a.r.h);
+    if (a.view->y > most) a.view->y = most, changed();
+    if (most > 0) fill({a.r.x + a.r.w - 4, a.r.y + a.r.h * a.view->y / height, 3, a.r.h * a.r.h / height}, 1.5f, kDim, 0.6f);
+}
+
+void Ui::box(const std::string& id, Rect r, float radius, Vec3 color, Vec3 edge, Action action) {
+    fill(r, radius, hot(id) ? color * 1.25f : color);
+    outline(r, radius, edge);
+    add({id, r, 0, std::move(action), nullptr});
+}
+
+void Ui::graph(Rect r, const std::function<float(float)>& y) {
+    fill(r, 6, kField);
+    brush_->SetColor(color_of(kLine));
+    target_->DrawLine({r.x, r.y + r.h}, {r.x + r.w, r.y}, brush_.Get(), 1);
+    brush_->SetColor(color_of(accent));
+    constexpr int kSteps = 60;
+    const auto at = [&](int i) {
+        const float x = static_cast<float>(i) / kSteps;
+        return D2D1_POINT_2F{r.x + r.w * x, r.y + r.h * (1 - std::clamp(y(x), 0.0f, 1.0f))};
+    };
+    for (int i = 0; i < kSteps; ++i) target_->DrawLine(at(i), at(i + 1), brush_.Get(), 2);
+    outline(r, 6, kLine);
+}
+
+void Ui::field(const std::string& id, Rect r, const std::string& value, size_t most, std::function<void(const std::string&, bool)> typed) {
+    const bool on = typing_ == id;
+    const std::string shown = on ? narrow(line_) : value;
+    fill(r, 6, hot(id) || on ? kFieldHot : kField);
+    outline(r, 6, on ? accent : kLine);
+    text({r.x + 10, r.y, r.w - 16, r.h}, shown);
+    if (on) fill({r.x + 10 + width(narrow(line_.substr(0, caret_)), Font::Body), r.y + 7, 1.5f, r.h - 14}, 0, kText);
+    Item item{id, r, 0, nullptr, nullptr};
+    item.text = value, item.most = most, item.typed = std::move(typed);
+    add(std::move(item));
+}
+
+void Ui::type_into(const Item& field) {
+    typing_ = field.id;
+    line_ = wide(*field.text);
+    caret_ = line_.size();
+    first_ = true;
+}
+
+void Ui::typed() {
+    const Item* i = find(typing_);
+    if (!i || !i->typed) return;
+    const auto tell = i->typed;
+    tell(narrow(line_), std::exchange(first_, false));
+}
+
+void Ui::type(const std::wstring& s) {
+    const Item* i = find(typing_);
+    if (!i) return;
+    const size_t caret = caret_;
+    for (const wchar_t c : s)
+        if (c >= L' ' && c != 127 && line_.size() < i->most) line_.insert(caret_++, 1, c);
+    if (caret_ != caret) typed();
+}
+
+bool Ui::edit(WPARAM key) {
+    const auto erase = [&](size_t at) {
+        if (at < line_.size()) line_.erase(at, 1), caret_ = at, typed();
+    };
+    switch (key) {
+        case VK_LEFT: caret_ -= caret_ > 0; return true;
+        case VK_RIGHT: caret_ += caret_ < line_.size(); return true;
+        case VK_HOME: caret_ = 0; return true;
+        case VK_END: caret_ = line_.size(); return true;
+        case VK_BACK: if (caret_ > 0) erase(caret_ - 1); return true;
+        case VK_DELETE: erase(caret_); return true;
+        case VK_RETURN:
+        case VK_ESCAPE: typing_.clear(); return true;
+        case 'V':
+            if (GetKeyState(VK_CONTROL) < 0 && OpenClipboard(window_)) {
+                std::wstring s;
+                if (const HANDLE h = GetClipboardData(CF_UNICODETEXT))
+                    if (const auto* p = static_cast<const wchar_t*>(GlobalLock(h))) s = p, GlobalUnlock(h);
+                CloseClipboard();
+                type(s);
+            }
+            return true;
+        case VK_TAB:
+        case VK_UP:
+        case VK_DOWN: typing_.clear(); return false;
+    }
+    return true;  // a letter: it comes as WM_CHAR
+}
+
+bool Ui::wheel(float x, float y, float steps) {
+    if (!open_.empty()) return first_option_ -= static_cast<int>(steps * 2), true;
+    if (top_ > 0) return false;
+    for (const Area& a : areas_) {
+        if (!inside(a.r, x, y)) continue;
+        View& v = *a.view;
+        if (a.drawing) {
+            const float zoom = std::clamp(v.zoom * std::pow(1.15f, steps), 0.1f, 2.5f);
+            v.x += (x - a.r.x) * (1 / v.zoom - 1 / zoom), v.y += (y - a.r.y) * (1 / v.zoom - 1 / zoom);  // what is under the mouse stays there
+            v.zoom = zoom;
+        } else {
+            v.y = std::clamp(v.y - steps * 60, 0.0f, std::max(0.0f, a.height - a.r.h));
+        }
+        return true;
+    }
+    return false;
 }
 
 void Ui::focus_ring(const std::string& id, Rect r, float radius) {
@@ -162,7 +303,7 @@ void Ui::choice(const std::string& id, Rect r, const std::string& shown, std::ve
     focus_ring(id, r, 6);
     if (open_ == id) {
         options_ = std::move(options);
-        anchor_ = r;
+        anchor_ = on_screen(r);
     }
     int chosen = 0;
     for (size_t i = 0; i < options.size(); ++i)
@@ -256,6 +397,7 @@ void Ui::paint() {
         }
     }
     items_.clear();
+    areas_.clear();
     layer_ = 0;
     target_->BeginDraw();
     target_->Clear(color_of(kBack));
@@ -263,6 +405,7 @@ void Ui::paint() {
     popup();
     dialog();
     top_ = layer_;
+    if (!typing_.empty() && !find(typing_)) typing_.clear();
     if (target_->EndDraw() == D2DERR_RECREATE_TARGET) {
         target_.Reset();
         changed();
@@ -299,9 +442,14 @@ void Ui::move_focus(int by) {
     const auto now = std::find_if(all.begin(), all.end(), [&](const Item* i) { return i->id == focused_; });
     const int next = now == all.end() ? (by > 0 ? 0 : n - 1) : (static_cast<int>(now - all.begin()) + by + n) % n;
     focused_ = all[next]->id;
+    if (all[next]->typed) type_into(*all[next]);
 }
 
 bool Ui::key(WPARAM key) {
+    if (!typing_.empty()) {
+        changed();
+        if (edit(key)) return true;
+    }
     const bool shown = std::exchange(keyboard_, true);
     changed();
     const Item* i = find(focused_);
@@ -344,6 +492,8 @@ bool Ui::key(WPARAM key) {
 bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
     const float scale = 96.0f / static_cast<float>(GetDpiForWindow(window_));
     const float x = static_cast<float>(GET_X_LPARAM(lp)) * scale, y = static_cast<float>(GET_Y_LPARAM(lp)) * scale;
+    if (keys && (message == WM_KEYDOWN || message == WM_KEYUP || message == WM_SYSKEYDOWN || message == WM_SYSKEYUP || message == WM_CHAR || message == WM_SYSCHAR))
+        if (const auto first = keys; first(message, wp, lp)) return changed(), true;
     switch (message) {
         case WM_ERASEBKGND: return true;
         case WM_PAINT: {
@@ -361,6 +511,12 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
                 tracking_ = TrackMouseEvent(&t) != 0;
             }
             if (!dragged_.empty()) return slide_to(x), changed(), true;
+            if (moved_ && (moving_ || std::hypot(x - down_x_, y - down_y_) > 4)) {
+                moving_ = true;
+                pressed_.clear();
+                moved_->view->x = moved_from_.x - (x - down_x_) / moved_->view->zoom, moved_->view->y = moved_from_.y - (y - down_y_) / moved_->view->zoom;
+                return changed(), true;
+            }
             const Item* i = at(x, y);
             const std::string now = i && usable(*i) ? i->id : "";
             if (now != hovered_) hovered_ = now, changed();
@@ -374,7 +530,13 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK: {
             keyboard_ = false;
+            keys = nullptr;
+            typing_.clear();
+            changed();
             const Item* i = at(x, y);
+            if (top_ == 0)
+                for (const Area& a : areas_)
+                    if (a.drawing && inside(a.r, x, y)) moved_ = a, moved_from_ = *a.view, down_x_ = x, down_y_ = y, moving_ = false, SetCapture(window_);
             if (!i || !usable(*i)) return true;
             focused_ = pressed_ = i->id;
             SetCapture(window_);
@@ -383,6 +545,8 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
                 const auto slide = i->slide;
                 slide(i->value, true);
                 slide_to(x);
+            } else if (i->typed) {
+                type_into(*i);
             } else if (i->id.empty()) {
                 const Action action = i->action;
                 action();
@@ -393,6 +557,7 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
         case WM_LBUTTONUP: {
             const std::string pressed = std::exchange(pressed_, "");
             const bool dragged = !std::exchange(dragged_, "").empty();
+            moved_.reset();
             ReleaseCapture();
             const Item* i = at(x, y);
             if (!dragged && i && !pressed.empty() && i->id == pressed && i->action) {
@@ -404,9 +569,16 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
         }
         case WM_CAPTURECHANGED:
             dragged_.clear();
+            moved_.reset();
             return true;
-        case WM_MOUSEWHEEL:
-            if (!open_.empty()) first_option_ -= GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * 2, changed();
+        case WM_MOUSEWHEEL: {
+            POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};  // on the screen
+            ScreenToClient(window_, &p);
+            if (wheel(static_cast<float>(p.x) * scale, static_cast<float>(p.y) * scale, static_cast<float>(GET_WHEEL_DELTA_WPARAM(wp)) / WHEEL_DELTA)) changed();
+            return true;
+        }
+        case WM_CHAR:
+            if (!typing_.empty() && GetKeyState(VK_CONTROL) >= 0) type(std::wstring(1, static_cast<wchar_t>(wp))), changed();
             return true;
         case WM_KEYDOWN: return key(wp);
     }

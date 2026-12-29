@@ -19,6 +19,7 @@
 namespace anycockpit {
 
 std::wstring wide(const std::string& utf8);
+std::string narrow(const std::wstring& text);  // UTF-8
 
 class Ui {
 public:
@@ -28,6 +29,8 @@ public:
     enum class Align { Left, Center, Right };
     struct Rect { float x, y, w, h; };
     struct Option { std::string text; Action action; bool chosen = false; std::optional<Vec3> color = std::nullopt; };
+
+    struct View { float x = 0, y = 0, zoom = 1; };  // the place of the content that is at the left upper corner of an area
 
     explicit Ui(HWND window);
 
@@ -49,6 +52,21 @@ public:
     void slider(const std::string& id, Rect r, float value, float high, Slide slide);
     void choice(const std::string& id, Rect r, const std::string& shown, std::vector<Option> options, std::optional<Vec3> color = std::nullopt);
 
+    // One line of text, `most` characters long. `first`: he begins to type.
+    void field(const std::string& id, Rect r, const std::string& text, size_t most, std::function<void(const std::string&, bool first)> typed);
+    // Something on a drawing that can be chosen.
+    void box(const std::string& id, Rect r, float radius, Vec3 color, Vec3 edge, Action action);
+    void outline_of(Rect r, float radius) { outline(r, radius, accent); }  // it is chosen
+    void graph(Rect r, const std::function<float(float)>& y);  // both 0..1
+
+    // What is drawn until end_area() is seen only inside of `r`, moved by `view`. A drawing is moved with the mouse and zoomed with its
+    // wheel; other areas only scroll, over `height`.
+    void begin_area(Rect r, View& view, bool drawing);
+    void end_area(float height = 0);
+    D2D1_SIZE_F size() const { return target_->GetSize(); }  // of the window
+
+    std::function<bool(UINT message, WPARAM wp, LPARAM lp)> keys;  // gets the keyboard before anyone else, until a mouse button is pressed
+
     // A question or a text over everything else, until one of the buttons is pressed. Esc closes it and does nothing.
     void ask(const std::string& title, const std::string& s, std::vector<Option> buttons);
 
@@ -62,7 +80,11 @@ private:
         Action action;
         Slide slide;
         float value = 0, high = 1;
+        std::optional<std::string> text = std::nullopt;  // of a field
+        size_t most = 0;
+        std::function<void(const std::string&, bool)> typed = nullptr;
     };
+    struct Area { Rect r; View* view; bool drawing; float height; };
     struct Dialog { std::string title, text; std::vector<Option> buttons; };
 
     void paint();
@@ -73,7 +95,13 @@ private:
     float width(const std::string& s, Font font);
     float height(const std::string& s, float width);
     Microsoft::WRL::ComPtr<IDWriteTextLayout> layout(const std::string& s, Font font, float w, float h);
-    bool usable(const Item& i) const { return i.action || i.slide; }
+    bool usable(const Item& i) const { return i.action || i.slide || i.typed; }
+    Rect on_screen(Rect r) const;
+    void type_into(const Item& field);
+    void type(const std::wstring& text);  // at the caret
+    void typed();                         // tells it
+    bool edit(WPARAM key);
+    bool wheel(float x, float y, float steps);
     void add(Item item);
     bool hot(const std::string& id) const { return hovered_ == id; }
     void focus_ring(const std::string& id, Rect r, float radius);
@@ -95,6 +123,18 @@ private:
     int layer_ = 0, top_ = 0;
     std::string hovered_, pressed_, dragged_, focused_;
     bool keyboard_ = false, tracking_ = false;
+
+    std::vector<Area> areas_;  // of the last paint
+    bool in_area_ = false;
+    std::optional<Area> moved_;  // the mouse went down on this drawing
+    View moved_from_;
+    float down_x_ = 0, down_y_ = 0;
+    bool moving_ = false;
+
+    std::string typing_;  // the field
+    std::wstring line_;   // what is in it
+    size_t caret_ = 0;
+    bool first_ = true;
 
     std::string open_;  // the choice whose options are shown
     std::vector<Option> options_;

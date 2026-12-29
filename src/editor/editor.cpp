@@ -141,57 +141,11 @@ const Placement* Editor::selected() const {
     return n >= 0 && n < static_cast<int>(profile_.controls.size()) ? &profile_.controls[n] : nullptr;
 }
 
-std::string Editor::display_name(const Placement& p) const {
-    const std::string name = tr(cockpit_.types().at(p.type).name), label = p.params.value("label", "");
-    if (!label.empty()) return name + " " + label;
-    int all = 0, number = 0;  // of those that are called the same
-    for (const Placement& o : profile_.controls)
-        if (o.params.value("label", "").empty() && cockpit_.types().at(o.type).name == cockpit_.types().at(p.type).name && (++all, o.id == p.id)) number = all;
-    return all > 1 ? name + " " + std::to_string(number) : name;
-}
+std::string Editor::display_name(const Placement& p) const { return names().control(p); }
+std::string Editor::called(const std::string& channel) const { return names().channel(channel); }
+std::string Editor::stand_name(const std::string& channel) const { return names().stand(channel); }
 
-const Placement* Editor::owner_of(const std::string& channel) const {
-    for (const Placement& p : profile_.controls)
-        if (channel.starts_with(p.id + ".")) return &p;
-    return nullptr;
-}
-
-std::string Editor::called(const std::string& channel) const {
-    const Placement* p = owner_of(channel);
-    const auto is = [&](const char* kind) { return channel.find(kind) != std::string::npos; };
-    if (!p || (!is(".pos_") && !is(".press_") && !is(".enter_") && !is(".leave_") && !is(".btn_"))) return channel_name(channel);
-    const nlohmann::json params = all_params(cockpit_.types().at(p->type), p->params);
-    const Behavior& b = behavior(cockpit_.types().at(p->type).behavior);
-    const auto marks = params.value("marks", std::vector<std::string>{});
-    const size_t n = std::stoul(channel.substr(channel.rfind('_') + 1));
-    if (!b.marks || b.marks(params) <= 0 || n < 1 || n > marks.size() || marks[n - 1].empty()) return channel_name(channel);
-    return is(".press_") ? tr("{}, press", marks[n - 1]) : is(".enter_") ? tr("{}, arrival", marks[n - 1]) : is(".leave_") ? tr("{}, leaving", marks[n - 1]) : marks[n - 1];
-}
-
-std::string Editor::stand_name(const std::string& channel) const {
-    const Placement* p = owner_of(channel);
-    if (!p) return tr("{} (is gone)", channel);
-    const std::string label = p->params.value("label", "");
-    return (label.empty() ? display_name(*p) : label) + ": " + called(channel);
-}
-
-std::string Editor::targets_of(const std::string& channel, const std::string* when) const {
-    std::string s;
-    std::vector<std::string> by;  // controls it depends on
-    for (const Binding& b : cockpit_.bindings(profile_)) {
-        if (b.channel != channel || (when && b.when != *when)) continue;
-        if (!when && !b.when.empty()) {
-            const Placement* p = owner_of(b.when);
-            const std::string label = p ? p->params.value("label", "") : "?";
-            const std::string name = tr("by {}", label.empty() ? display_name(*p) : label);
-            if (std::find(by.begin(), by.end(), name) == by.end()) by.push_back(name);
-            continue;
-        }
-        s += (s.empty() ? "" : ", ") + target_name(b.target) + (b.part > 0 ? " (+)" : b.part < 0 ? " (-)" : "");
-    }
-    for (const std::string& name : by) s += (s.empty() ? "" : ", ") + name;
-    return s.empty() ? tr("not bound") : s;
-}
+std::string Editor::targets_of(const std::string& channel, const std::string* when) const { return names().targets(channel, cockpit_.bindings(profile_), when); }
 
 Channels Editor::channels() const {
     Channels c = cockpit_.channels();
@@ -543,12 +497,7 @@ void Editor::build() {
     const std::string hint = pointed_hint();
     menu_.text(kTitleRow, 0.2f, 11.8f, status_left_ > 0 ? status_ : hint.empty() ? title_ : hint);
     menu_.button(kLastRow, 1.3f, 4.4f, tr("← Back"), back_);
-    menu_.button(kLastRow, 4.4f, 7.6f, tr("Undo"), undo_.empty() ? nullptr : Menu::Action([this] {
-        Profile last = std::move(undo_.back());
-        undo_.pop_back();
-        typing_ = false;
-        change([&](Profile& p) { p = last; }, false);
-    }));
+    menu_.button(kLastRow, 4.4f, 7.6f, tr("Undo"), can_undo() ? Menu::Action([this] { undo(); }) : nullptr);
     if (is_template(file_name())) {
         menu_.hint(kLastRow, 7.6f, 10.7f, tr("It becomes a profile of yours; the template stays as it is"));
         // Without a running game the player says what it is for.

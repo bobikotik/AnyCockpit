@@ -189,6 +189,39 @@ int dependents(const Profile& profile, const std::string& id) {
     }));
 }
 
+void put_name(Placement& control, int mark, const std::string& text) {
+    nlohmann::json& params = control.params;
+    if (mark > 0) {
+        auto marks = params.value("marks", std::vector<std::string>{});
+        marks.resize(std::max(marks.size(), static_cast<size_t>(mark)));
+        marks[static_cast<size_t>(mark) - 1] = text;
+        params["marks"] = marks;
+    } else if (text.empty()) {
+        params.erase("label");
+    } else {
+        params["label"] = text;
+    }
+}
+
+void put_setting(Profile& profile, int which, const std::string& key, const nlohmann::json& value, const ControlTypes& types) {
+    Placement& control = profile.controls[static_cast<size_t>(which)];
+    control.params[key] = value;
+    if (key == "layout" && value == "cells")  // what does not fit into cells stays where it is
+        for (Placement& c : profile.controls)
+            if (const ControlType& t = types.at(c.type); c.board == control.id && !joins(t) && !behavior(t.behavior).on_panels) c.board.clear();
+    if (key == "mode") control.params.erase("initial");  // another mode rests elsewhere
+}
+
+double stepped(const Setting& s, float value, float by) { return std::round(std::clamp(value + by * s.step, s.low, s.high) * 1000.0) / 1000.0; }
+
+std::vector<Setting> settings_of(const Behavior& b, const nlohmann::json& params, bool follows) {
+    static const std::set<std::string> by_hand{"lean", "centre_lock_deg", "returns", "ministick", "middle_zone"};
+    std::vector<Setting> all;
+    for (const Setting& s : b.settings)
+        if (s.matters(params) && !(follows && by_hand.count(s.key))) all.push_back(s);
+    return all;
+}
+
 void set_target(Profile& profile, const std::string& channel, const std::string& when, const std::string& target) {
     const auto same = [&](const Binding& b) { return b.channel == channel && b.when == when; };
     const auto old = std::find_if(profile.bindings.begin(), profile.bindings.end(), same);

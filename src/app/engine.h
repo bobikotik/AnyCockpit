@@ -29,6 +29,9 @@ struct Status {
     Profile look;  // without controls and bindings
     bool unsaved = false, kept_for_game = false, detailed_log = false, uses_xbox = false, xbox_driver = false;
     DriverState vjoy = DriverState::Missing;
+    std::shared_ptr<const Sheet> sheet;  // only while somebody wants it, see Engine::want_sheet()
+    std::string selected;  // id of a control
+    bool can_undo = false;
     int commands_done = 0;
 };
 
@@ -47,6 +50,7 @@ public:
     using Command = std::function<void(Engine&)>;
     int post(Command command);  // returns what Status::commands_done will be once it has been carried out
     Status status() const;
+    void want_sheet(bool on) { want_sheet_ = on; }
     void stop() { stop_ = true; }
     bool stopping() const { return stop_; }
 
@@ -71,7 +75,10 @@ private:
     bool running_ = false, recentre_ = false, paused_ = false;
     float fps_ = 0, gpu_ms_ = 0, since_publish_ = 1e9f;
 
-    std::atomic<bool> stop_ = false;
+    std::shared_ptr<const Sheet> sheet_;
+    std::pair<int, std::string> sheet_of_;  // which bindings and language
+
+    std::atomic<bool> stop_ = false, want_sheet_ = false;
     mutable std::mutex mutex_;
     std::vector<Command> commands_;
     int posted_ = 0, done_ = 0;

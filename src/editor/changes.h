@@ -40,6 +40,12 @@ Removed remove_control(Profile& profile, int which);  // with its bindings and t
 // Changes nothing and returns false if there is nothing to take over.
 bool take_over(Profile& profile, size_t which, const Removed& from, const nlohmann::json& own, const ControlTypes& types);
 int dependents(const Profile& profile, const std::string& id);  // bindings of other controls that depend on this one
+void put_name(Placement& control, int mark, const std::string& text);  // mark 0: the control itself, or one of its marks, from 1; "": none
+// With what has to follow from it in the rest of the profile.
+void put_setting(Profile& profile, int which, const std::string& key, const nlohmann::json& value, const ControlTypes& types);
+double stepped(const Setting& setting, float value, float by);  // so many steps farther, within its limits
+// What the player can set on it as it is now. `follows`: a real joystick, so that what is about the hand says nothing.
+std::vector<Setting> settings_of(const Behavior& behavior, const nlohmann::json& params, bool follows);
 // Instead of what the channel had under the same condition; "": none.
 void set_target(Profile& profile, const std::string& channel, const std::string& when, const std::string& target);
 

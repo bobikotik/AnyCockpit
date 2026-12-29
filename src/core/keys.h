@@ -15,5 +15,6 @@ struct Key {
 
 // "G", "F5", "LCtrl+Shift+Num1". Names are case-insensitive. Empty optional if any name is unknown.
 std::optional<std::vector<Key>> parse_keys(const std::string& chord);
+std::string key_name(const Key& key, const std::vector<std::string>& names);  // the one of them that stands for it, or ""
 
 }  // namespace anycockpit

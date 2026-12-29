@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "platform/log.h"
+#include "app/editor_tab.h"
 #include "app/ui.h"
 #include "core/language.h"
 #include "editor/library.h"
@@ -19,7 +20,8 @@ namespace anycockpit {
 namespace {
 
 constexpr const wchar_t* kClass = L"AnyCockpit.Window";
-constexpr int kWidth = 860, kHeight = 652;  // at 96 dpi
+constexpr int kWidth = 860, kHeight = 652;  // at 96 dpi; the least
+constexpr int kEditorWidth = 1320, kEditorHeight = 820;  // when the editor is opened for the first time
 constexpr float kPad = 20, kGap = 16, kColumn = (kWidth - 2 * kPad - kGap) / 2, kRow = 38;
 constexpr UINT_PTR kTimer = 1;
 
@@ -37,7 +39,7 @@ Vec3 readable(Vec3 c) {
 
 class Window {
 public:
-    Window(Engine& engine, Connection& connection, std::filesystem::path root) : engine_(engine), connection_(connection), root_(std::move(root)) {
+    Window(Engine& engine, Connection& connection, std::filesystem::path root) : engine_(engine), connection_(connection), root_(std::move(root)), editor_([this](Engine::Command c) { send(std::move(c)); }, engine.looks().materials) {
         WNDCLASSEXW c{sizeof c};
         c.lpfnWndProc = [](HWND w, UINT m, WPARAM wp, LPARAM lp) -> LRESULT {
             auto* self = reinterpret_cast<Window*>(GetWindowLongPtrW(w, GWLP_USERDATA));
@@ -72,27 +74,84 @@ public:
     void loop(const std::function<bool()>& asked_to_quit) {
         asked_to_quit_ = &asked_to_quit;
         MSG m;
-        while (window_ && GetMessageW(&m, nullptr, 0, 0) > 0) DispatchMessageW(&m);
+        while (window_ && GetMessageW(&m, nullptr, 0, 0) > 0) TranslateMessage(&m), DispatchMessageW(&m);
     }
 
 private:
-    static constexpr DWORD kFrame = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    static constexpr DWORD kFrame = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME;
 
     // ---- drawing
 
     void draw(Ui& ui) {
         ui.accent = readable(now_.look.color);
-        ui.text({kPad, 14, 200, 32}, "AnyCockpit", Font::Title);
-        draw_language(ui);
-        ui.button("help", {kWidth - kPad - 218 - ui.button_width(tr("How it works")), 14, ui.button_width(tr("How it works")), 32}, tr("How it works"), [this] { help(); });
+        const auto [width, height] = ui.size();
+        draw_header(ui, width);
+        if (in_editor_) return draw_editor(ui, width, height);
+        body_.x = std::min(0.0f, (static_cast<float>(kWidth) - width) / 2);  // in the middle
+        ui.begin_area({0, 56, width, height - 56}, body_, false);
+        draw_main(ui);
+        ui.end_area(kHeight - 56);
+    }
 
-        const float left = kPad, right = kPad + kColumn + kGap, top = 60;
+    void draw_header(Ui& ui, float width) {
+        ui.text({kPad, 14, 140, 32}, "AnyCockpit", Font::Title);
+        float x = kPad + 140;
+        const auto tab = [&](const char* id, const std::string& name, bool editor) {
+            const float w = ui.button_width(name);
+            ui.button(id, {x, 14, w, 32}, name, [this, editor] { show_editor(editor); }, in_editor_ == editor);
+            x += w + 8;
+        };
+        tab("main", tr("Main"), false);
+        tab("editor", tr("Editor"), true);
+        draw_language(ui, width);
+        const std::string how = tr("How it works");
+        ui.button("help", {width - kPad - 218 - ui.button_width(how), 14, ui.button_width(how), 32}, how, [this] { help(); });
+    }
+
+    void draw_editor(Ui& ui, float width, float height) {
+        editor_.draw(ui, {kPad, 60, width - 2 * kPad, height - 60 - 62}, now_);
+        const float y = height - 48;
+        float x = width - kPad;
+        const auto button = [&](const char* id, const std::string& s, Ui::Action action, bool primary = false) {
+            const float w = ui.button_width(s);
+            x -= w;
+            ui.button(id, {x, y, w, 32}, s, std::move(action), primary);
+            x -= 10;
+        };
+        button("save", tr("Save"), can_save() ? Ui::Action([this] { save(); }) : nullptr, true);
+        button("undo", tr("Undo"), now_.can_undo ? Ui::Action([this] { send([](Engine& e) { e.editor().undo(); }); }) : nullptr);
+        ui.text({kPad, y, x - kPad, 32}, tr("Profile: {}", now_.shown_file) + (note().empty() ? "" : "   ·   " + note()), Font::Body, now_.unsaved ? Ui::kWarn : Ui::kDim);
+    }
+
+    void show_editor(bool on) {
+        in_editor_ = on;
+        engine_.want_sheet(on);
+        if (!on || std::exchange(been_there_, true) || IsZoomed(window_)) return;
+        // It needs more room, as far as there is any on this screen.
+        MONITORINFO screen{sizeof screen};
+        GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &screen);
+        const RECT& work = screen.rcWork;
+        const UINT dpi = GetDpiForWindow(window_);
+        RECT now{};
+        GetWindowRect(window_, &now);
+        const LONG w = std::min(std::max<LONG>(now.right - now.left, MulDiv(kEditorWidth, dpi, 96)), work.right - work.left);
+        const LONG h = std::min(std::max<LONG>(now.bottom - now.top, MulDiv(kEditorHeight, dpi, 96)), work.bottom - work.top);
+        SetWindowPos(window_, nullptr, std::clamp(now.left, work.left, work.right - w), std::clamp(now.top, work.top, work.bottom - h), w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    bool can_save() const { return now_.unsaved || is_template(now_.file); }
+    std::string note() const {
+        return !now_.message.empty() ? now_.message : is_template(now_.file) ? tr("It becomes a profile of yours; the template stays as it is") : now_.unsaved ? tr("There are unsaved changes") : "";
+    }
+
+    void draw_main(Ui& ui) {
+        const float left = kPad, right = kPad + kColumn + kGap, top = 4;
         draw_state(ui, left, top);
         draw_profile(ui, left, top + 296);
         draw_look(ui, right, top);
         draw_response(ui, right, top + 296);
 
-        const float y = kHeight - 52.0f;
+        const float y = kHeight - 56 - 52.0f;
         float x = kPad;
         const auto button = [&](const char* id, const std::string& s, Ui::Action action, bool primary = false) {
             const float w = ui.button_width(s);
@@ -111,15 +170,15 @@ private:
         });
     }
 
-    void draw_language(Ui& ui) {
+    void draw_language(Ui& ui, float width) {
         std::vector<Ui::Option> options{{tr("As in Windows"), [this] { set_language(""); }, now_.language.empty()}};
         std::string shown = options[0].text;
         for (const Language& l : languages()) {
             if (l.code == now_.language) shown = l.name;
             options.push_back({l.name, [this, code = l.code] { set_language(code); }, l.code == now_.language});
         }
-        ui.text({kWidth - kPad - 206, 14, 20, 32}, "\xEE\x9D\xB4", Font::Icon, Ui::kDim, Align::Center);  // a globe
-        ui.choice("language", {kWidth - kPad - 180, 14, 180, 32}, shown, std::move(options));
+        ui.text({width - kPad - 206, 14, 20, 32}, "\xEE\x9D\xB4", Font::Icon, Ui::kDim, Align::Center);  // a globe
+        ui.choice("language", {width - kPad - 180, 14, 180, 32}, shown, std::move(options));
     }
 
     void state(Ui& ui, float x, float y, const std::string& name, const std::string& value, Vec3 color, const char* id = "", const std::string& action_name = "",
@@ -169,11 +228,10 @@ private:
         ui.card({x, y, kColumn, 212}, tr("Profile"));
         y += 44;
         std::vector<Ui::Option> options;
-        const bool ready = is_template(now_.file);
         for (const std::string& p : now_.profiles) options.push_back({game_of(p).empty() ? p : game_of(p) + "  /  " + title_of(p), [this, p] { choose_profile(p); }, p == now_.file});
         const float w = ui.button_width(tr("Save"));
         ui.choice("profile", {x + 16, y, kColumn - 32 - w - 10, 32}, now_.shown_file, std::move(options));
-        ui.button("save", {x + kColumn - 16 - w, y, w, 32}, tr("Save"), now_.unsaved || ready ? Ui::Action([this] { save(); }) : nullptr, true);
+        ui.button("save", {x + kColumn - 16 - w, y, w, 32}, tr("Save"), can_save() ? Ui::Action([this] { save(); }) : nullptr, true);
         std::vector<Ui::Option> fresh;
         for (const auto& [id, name] : now_.templates) fresh.push_back({name, [this, id = id] { choose_profile(id); }, id == now_.file});
         ui.choice("new", {x + 16, y + 38, kColumn - 32, 32}, tr("New profile: what to start with"), std::move(fresh));
@@ -183,10 +241,9 @@ private:
                       now_.kept_for_game = !now_.kept_for_game;
                       send([on = now_.kept_for_game](Engine& e) { e.editor().keep_for_game(on); });
                   }));
-        const std::string note = !now_.message.empty() ? now_.message : ready ? tr("It becomes a profile of yours; the template stays as it is") : now_.unsaved ? tr("There are unsaved changes") : "";
         const Ui::Rect below{x + 16, y + 116, kColumn - 32, 40};
-        if (!note.empty()) ui.text(below, note, Font::Small, now_.unsaved ? Ui::kWarn : Ui::kDim, Align::Left, true);
-        else ui.text(below, tr("Controls are added, moved and bound in the headset: turn your left palm to your face and press MENU."), Font::Small, Ui::kDim, Align::Left, true);
+        if (!note().empty()) ui.text(below, note(), Font::Small, now_.unsaved ? Ui::kWarn : Ui::kDim, Align::Left, true);
+        else ui.text(below, tr("Controls are added and moved in the headset: turn your left palm to your face and press MENU. Names and bindings are also on the tab \"Editor\"."), Font::Small, Ui::kDim, Align::Left, true);
     }
 
     void slider(Ui& ui, const char* id, float x, float y, const std::string& name, float value, float high, void (*set)(Profile&, float)) {
@@ -333,7 +390,7 @@ private:
         const Connection::State state = connection_.state;
         const std::string error = connection_.error();
         const auto shown = [](const Status& a) {
-            return std::tie(a.running, a.fps, a.game, a.file, a.shown_file, a.message, a.language, a.profiles, a.unsaved, a.kept_for_game, a.detailed_log, a.uses_xbox, a.xbox_driver, a.vjoy, static_cast<const Taste&>(a.look));
+            return std::tie(a.running, a.fps, a.game, a.file, a.shown_file, a.message, a.language, a.profiles, a.unsaved, a.kept_for_game, a.detailed_log, a.uses_xbox, a.xbox_driver, a.vjoy, a.sheet, a.selected, a.can_undo, static_cast<const Taste&>(a.look));
         };
         const bool same = shown(s) == shown(now_) && state == state_ && error == error_ && setting_up_ == was_setting_up_;
         now_ = std::move(s), state_ = state, error_ = error, was_setting_up_ = setting_up_;
@@ -347,6 +404,13 @@ private:
             case WM_DPICHANGED: {
                 const RECT& r = *reinterpret_cast<const RECT*>(lp);
                 SetWindowPos(window_, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+                return 0;
+            }
+            case WM_GETMINMAXINFO: {
+                const UINT dpi = GetDpiForWindow(window_);
+                RECT r{0, 0, MulDiv(kWidth, dpi, 96), MulDiv(kHeight, dpi, 96)};
+                AdjustWindowRectExForDpi(&r, kFrame, FALSE, 0, dpi);
+                reinterpret_cast<MINMAXINFO*>(lp)->ptMinTrackSize = {r.right - r.left, r.bottom - r.top};
                 return 0;
             }
             case WM_CLOSE: keep_changes([this] { close(); }); return 0;
@@ -372,6 +436,9 @@ private:
     const std::function<bool()>* asked_to_quit_ = nullptr;
     HWND window_ = nullptr;
     std::unique_ptr<Ui> ui_;
+    EditorTab editor_;
+    bool in_editor_ = false, been_there_ = false;
+    Ui::View body_;
     Status now_;  // what is shown
     Connection::State state_ = Connection::State::Waiting;
     std::string error_;

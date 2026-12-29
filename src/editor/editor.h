@@ -5,6 +5,7 @@
 #include <array>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -17,6 +18,8 @@
 #include "editor/layout.h"
 #include "editor/library.h"
 #include "editor/menu.h"
+#include "editor/names.h"
+#include "editor/sheet.h"
 #include "interact/cockpit.h"
 
 namespace anycockpit {
@@ -57,6 +60,23 @@ public:
     void adjust(const std::function<void(Profile&)>& edit, bool undoable = true);
     void save() { save(file_); }
     void open(const std::string& profile);  // discards unsaved changes
+
+    // The tab "Editor" of the window, see edits.cpp. Controls are named by their ids; one that is gone by now is left alone.
+    std::shared_ptr<const Sheet> sheet() const;
+    std::string selected_id() const { return selected() ? selected()->id : ""; }
+    void select(const std::string& control);
+    void name_control(const std::string& control, int mark, const std::string& text, bool undoable);  // mark 0: the control itself
+    void set_setting(const std::string& control, const std::string& key, const nlohmann::json& value);
+    void step_setting(const std::string& control, const std::string& key, int by);
+    void set_model(const std::string& control, const std::string& type);
+    void bind(const std::string& channel, const std::string& when, const std::string& target);  // target "": to nothing
+    void invert(const std::string& channel, const std::string& when);
+    void set_cover(const std::string& control, const std::string& cover);  // see Sheet::Control::cover
+    void set_response(const std::string& control, const std::string& axis, const std::string& field, float value, bool undoable);  // see Tunable
+    void reset_response(const std::string& control, const std::string& axis);
+    bool can_undo() const { return !undo_.empty(); }
+    void undo();
+
     const std::string& game() const { return game_; }
     bool kept_for_game() const { return !game_.empty() && library_.profile_for(game_) == file_name(); }
     void keep_for_game(bool keep) { keep_for_game(keep ? file_name() : std::string()); }
@@ -173,11 +193,12 @@ private:
     void remember();
     void keep_for_game(const std::string& profile);  // "": none
     const Placement* selected() const;
+    // See Names.
     std::string display_name(const Placement& p) const;
-    std::string targets_of(const std::string& channel, const std::string* when = nullptr) const;  // under this condition, or all in short
-    const Placement* owner_of(const std::string& channel) const;
-    std::string called(const std::string& channel) const;  // like channel_name(), with the player's names of marks
-    std::string stand_name(const std::string& channel) const;  // of a condition: "TARGET: CARGO"
+    std::string targets_of(const std::string& channel, const std::string* when = nullptr) const;
+    Names names() const { return {profile_, cockpit_.types()}; }
+    std::string called(const std::string& channel) const;
+    std::string stand_name(const std::string& channel) const;
     void open_channel(const std::string& channel);
 
     Cockpit& cockpit_;

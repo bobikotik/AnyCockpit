@@ -10,6 +10,16 @@ The window shows what works and what is missing, and changes the general setting
 
 If something is wrong, turn on "Detailed log" or start `AnyCockpit.exe --log`: `logs\anycockpit.log` will also have the frame rate, lost controllers and grabs. Normally only starts, games, profiles and errors are written there. The logs of the last three runs stay beside it as `anycockpit.1.log` and so on. After a crash there is also a file `crash-….dmp`: send it together with the log. It holds the state of the program and the paths of its files, so the name of your Windows user may be in it.
 
+### The editor in the window
+
+<img src="editor.png" alt="The tab Editor" width="800">
+
+The tab "Editor" shows the open profile laid out flat, with what every control sends: for what is awkward to do in the headset. It works without SteamVR too. Drag the drawing with the mouse, zoom with the wheel; "Show all" brings everything back. From afar only names are shown.
+
+Click a control, and at the right you can change its name and the names of its positions, its model, material and properties, its bindings and the curves of its axes. To bind, click what is bound now, then "Press a key" and the key, also with Ctrl, Shift or Alt; or choose an axis or a button from the lists, which say what is taken and by which control. "Undo" takes back step by step, "Save" writes the profile. If the headset is on, the changes are seen there at once.
+
+Where things stand is not to scale here: it is arranged in the headset, as are adding and deleting. Bindings that depend on another control are shown and can be changed; new ones are made in the [menu](#the-menu-in-vr).
+
 ## Controls
 
 The grip decides whose buttons they are. Squeeze it near a control and the control is active: all buttons of that hand belong to it. The trigger of a free hand works AnyCockpit itself.

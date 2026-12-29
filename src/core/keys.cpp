@@ -56,4 +56,10 @@ std::optional<std::vector<Key>> parse_keys(const std::string& chord) {
     }
 }
 
+std::string key_name(const Key& key, const std::vector<std::string>& names) {
+    for (const std::string& name : names)
+        if (const auto keys = parse_keys(name); keys && keys->size() == 1 && keys->front() == key) return name;
+    return "";
+}
+
 }  // namespace anycockpit

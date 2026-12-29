@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <set>
 
 #include "controls/size.h"
 #include "core/board.h"
@@ -237,13 +236,7 @@ void Editor::settings_page() {
     header(tr("{}: properties", display_name(p)), Page::Control);
     const nlohmann::json params = all_params(type, p.params);
     const auto set = [this, n](const std::string& key, const nlohmann::json& value) {
-        change([&](Profile& q) {
-            q.controls[n].params[key] = value;
-            if (key == "layout" && value == "cells")  // what does not fit into cells stays where it is
-                for (Placement& c : q.controls)
-                    if (const ControlType& t = cockpit_.types().at(c.type); c.board == q.controls[n].id && !joins(t) && !behavior(t.behavior).on_panels) c.board.clear();
-            if (key == "mode") q.controls[n].params.erase("initial");  // another mode rests elsewhere
-        });
+        change([&](Profile& q) { put_setting(q, n, key, value, cockpit_.types()); });
     };
     int row = kFirstRow;
     if (const auto models = models_of(p.type, cockpit_.types()); models.size() > 1) {
@@ -262,17 +255,13 @@ void Editor::settings_page() {
             row += rows;
         }
     }
-    static const std::set<std::string> by_hand{"lean", "centre_lock_deg", "returns", "ministick", "middle_zone"};  // say nothing of one that follows a real one
     const Behavior& b = behavior(type.behavior);
-    for (const Setting& s : b.settings) {
-        if (cockpit_.instances()[n].follows() && by_hand.count(s.key)) continue;
-        if (!s.matters(params)) continue;
+    for (const Setting& s : settings_of(b, params, cockpit_.instances()[n].follows())) {
         if (!s.hint.empty()) menu_.hint(row, 0, 12, tr(s.hint));
         if (s.choices.empty()) {
             const float value = params.value(s.key, s.low);
             const auto to = [set, s, value](float by) {
-                const float v = std::clamp(value + by * s.step, s.low, s.high);
-                set(s.key, std::round(v * 1000.0) / 1000.0);
+                set(s.key, stepped(s, value, by));
             };
             add_stepper(menu_, row++, tr(s.name), number(value), [to] { to(-1); }, [to] { to(1); });
             continue;
@@ -342,19 +331,7 @@ std::string Editor::typed_name() const {
 }
 
 void Editor::type_name(const std::string& text) {
-    change([&](Profile& q) {
-        nlohmann::json& params = q.controls[cockpit_.selected()].params;
-        if (named_ > 0) {
-            auto marks = params.value("marks", std::vector<std::string>{});
-            marks.resize(std::max(marks.size(), static_cast<size_t>(named_)));
-            marks[named_ - 1] = text;
-            params["marks"] = marks;
-        } else if (text.empty()) {
-            params.erase("label");
-        } else {
-            params["label"] = text;
-        }
-    }, !typing_);
+    change([&](Profile& q) { put_name(q.controls[cockpit_.selected()], named_, text); }, !typing_);
     typing_ = true;
 }
 
