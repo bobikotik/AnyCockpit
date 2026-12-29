@@ -11,7 +11,6 @@ namespace anycockpit {
 namespace {
 constexpr Vec3 kUp{0, 1, 0};
 constexpr Edge kEdges[] = {Edge::Far, Edge::Left, Edge::Right, Edge::Near};
-constexpr float kUsualAngle = 45;
 constexpr float kFlat = 10, kStands = 90;  // degrees
 constexpr float kAlong = 0.7f;  // cosine between two edges that can be joined: one of the four always is
 

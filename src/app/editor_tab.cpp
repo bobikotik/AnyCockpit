@@ -65,9 +65,33 @@ void EditorTab::draw(Ui& ui, Rect r, const Status& now) {
         if (!told_.empty() && told_ != selected_) selected_ = told_, opened_.clear(), properties_ = {};
     }
     const Rect cockpit{r.x, r.y, r.w - kProperties - kGap, r.h};
+    if (sheet_ != now.sheet) keep_view(now);
     if (!fitted_ || cockpit.w != width_ || cockpit.h != height_) fit(cockpit, sheet);
+    ui.shortcut = [this, &ui](WPARAM key, bool ctrl) {
+        if (ctrl && key == 'Z') return send_([](Engine& e) { e.editor().undo(); }), true;
+        const Control* c = key == VK_DELETE && sheet_ ? sheet_->find(selected_) : nullptr;
+        if (c) erase(ui, *c);
+        return c != nullptr;
+    };
     draw_cockpit(ui, cockpit, sheet);
-    draw_properties(ui, {r.x + r.w - kProperties, r.y, kProperties, r.h}, sheet);
+    const Rect side{r.x + r.w - kProperties, r.y, kProperties, r.h};
+    if (sheet.find(selected_)) draw_properties(ui, side, sheet);
+    else draw_catalogue(ui, side, sheet);
+    if (carried_) draw_carried(ui, cockpit, sheet);
+}
+
+void EditorTab::choose(const std::string& control) {
+    if (control == selected_) return;
+    selected_ = told_ = control;
+    opened_.clear();
+    properties_ = {};
+    send_([control](Engine& e) { e.editor().select(control); });
+}
+
+void EditorTab::erase(Ui& ui, const Control& c) {
+    const auto gone = [this, id = c.id] { send_([id](Engine& e) { e.editor().erase(id); }); };
+    if (c.needed_by == 0) return gone();
+    ui.ask(tr("Delete {}?", c.name), tr("Actions that depend on it: {}", std::to_string(c.needed_by)) + "\n" + tr("They will be deleted too"), {{tr("Delete"), gone, true}, {tr("Cancel"), [] {}}});
 }
 
 // ---- the cockpit
@@ -78,31 +102,121 @@ void EditorTab::fit(Rect r, const Sheet& sheet) {
     cockpit_.x = (sheet.width - r.w / cockpit_.zoom) / 2, cockpit_.y = (sheet.height - r.h / cockpit_.zoom) / 2;
     width_ = r.w, height_ = r.h;
     fitted_ = true;
+    fit_ = cockpit_;
+}
+
+// Everything is seen as before, or, if the player has gone nearer, what is in the middle stays there.
+void EditorTab::keep_view(const Status& now) {
+    const std::shared_ptr<const Sheet> old = std::exchange(sheet_, now.sheet);
+    if (!old || !fitted_) return;
+    if (cockpit_.x == fit_.x && cockpit_.y == fit_.y && cockpit_.zoom == fit_.zoom) return void(fitted_ = false);
+    const float x = cockpit_.x + width_ / cockpit_.zoom / 2, y = cockpit_.y + height_ / cockpit_.zoom / 2;
+    float nearest = 1e9f, dx = 0, dy = 0;
+    for (const Control& c : old->controls) {
+        const Control* same = sheet_->find(c.id);
+        if (const float gap = std::hypot(c.place.mid_x - x, c.place.mid_y - y); same && gap < nearest) nearest = gap, dx = same->place.mid_x - c.place.mid_x, dy = same->place.mid_y - c.place.mid_y;
+    }
+    cockpit_.x += dx, cockpit_.y += dy;
+}
+
+// ---- carrying
+
+void EditorTab::carry(Ui& ui, const Model& model, const std::string& id, const std::string& name) {
+    ui.carried([this, model, id, name](Ui::Carry how, float x, float y) {
+        if (how == Ui::Carry::Move) return void(carried_ = Carried{model, id, name, x, y});
+        carried_.reset();
+        const Rect& r = drawing_;
+        if (how == Ui::Carry::Cancel || !sheet_ || x < r.x || y < r.y || x > r.x + r.w || y > r.y + r.h) return;
+        const Drop drop = drop_at(*sheet_, model, id, cockpit_.x + (x - r.x) / cockpit_.zoom, cockpit_.y + (y - r.y) / cockpit_.zoom);
+        if (drop.to == Drop::To::Nowhere) return;
+        if (id.empty()) send_([type = model.type, drop](Engine& e) { e.editor().add_new(type, &drop); });
+        else send_([id, drop](Engine& e) { e.editor().move_to(id, drop); });
+    });
+}
+
+void EditorTab::draw_carried(Ui& ui, Rect r, const Sheet& sheet) {
+    const Carried& c = *carried_;
+    std::string note;
+    if (c.x >= r.x && c.y >= r.y && c.x <= r.x + r.w && c.y <= r.y + r.h) {
+        const Drop drop = drop_at(sheet, c.model, c.id, cockpit_.x + (c.x - drawing_.x) / cockpit_.zoom, cockpit_.y + (c.y - drawing_.y) / cockpit_.zoom);
+        const bool good = drop.to != Drop::To::Nowhere;
+        const Vec3 color = good ? ui.accent : Vec3{0.90f, 0.30f, 0.28f};
+        if (drop.shown.w > 0) {
+            ui.begin_area(drawing_, cockpit_, true);
+            ui.shade({drop.shown.x, drop.shown.y, drop.shown.w, drop.shown.h}, 8, color, 0.45f);
+            ui.end_area();
+        }
+        const Control* own = sheet.find(c.id);
+        if (!good) note = own && own->on.empty() ? tr("Put it on a panel; what stands alone is moved in the headset") : tr("There is no place for it here");
+        else if (!drop.swap.empty()) note = tr("They change places");
+        else if (drop.to == Drop::To::Edge) note = tr("Joined to this edge");
+        else if (drop.to == Drop::To::Air) note = tr("On its own");
+    }
+    const std::string s = c.name + (note.empty() ? "" : "  ·  " + note);
+    const float w = std::min(ui.button_width(s), r.w);
+    const Rect label{std::clamp(c.x + 14, r.x, r.x + r.w + kProperties + kGap - w), std::min(c.y + 16, r.y + r.h - 30), w, 28};
+    ui.shade(label, 6, kThing, 1);
+    ui.outline_of(label, 6);
+    ui.text({label.x + 12, label.y, label.w - 16, label.h}, s);
+}
+
+// Shown while no control is chosen.
+void EditorTab::draw_catalogue(Ui& ui, Rect r, const Sheet& sheet) {
+    ui.card(r, tr("Add a control"));
+    const Rect inside{r.x + 16, r.y + 42, r.w - 26, r.h - 54};
+    ui.begin_area(inside, catalogue_, false);
+    const float w = inside.w - 12, half = (w - 8) / 2;
+    ui.text({0, 0, w, 56}, tr("Drag it onto the drawing: into a cell of a panel, to an edge or beside everything. A click puts it at its usual place."), Font::Small, Ui::kDim, Align::Left, true);
+    float y = 56;
+    for (const ModelGroup& shelf : sheet.catalogue) {
+        if (shelf.models.empty()) continue;
+        ui.text({0, y + 4, w, 24}, shelf.name, Font::Strong, ui.accent);
+        y += 32;
+        for (size_t i = 0; i < shelf.models.size(); ++i) {
+            const Model& m = shelf.models[i];
+            const Rect tile{i % 2 ? half + 8 : 0, y, half, 42};
+            ui.box("new." + m.type, tile, 6, kThing, kEdge, [this, type = m.type] { send_([type](Engine& e) { e.editor().add_new(type, nullptr); }); });
+            carry(ui, m, "", m.name);
+            std::string more = m.variant;
+            if (m.on_panels && !m.joins && m.cells.columns * m.cells.rows > 1) more += (more.empty() ? "" : "  ") + std::to_string(m.cells.columns) + "×" + std::to_string(m.cells.rows);
+            ui.text({tile.x + 10, tile.y + (more.empty() ? 0 : 3), half - 16, more.empty() ? tile.h : 20}, m.name);
+            if (!more.empty()) ui.text({tile.x + 10, tile.y + 21, half - 16, 17}, more, Font::Small, Ui::kDim);
+            if (i % 2 || i + 1 == shelf.models.size()) y += 48;
+        }
+        y += 6;
+    }
+    ui.end_area(y);
 }
 
 void EditorTab::draw_cockpit(Ui& ui, Rect r, const Sheet& sheet) {
     ui.box("", r, 10, kGround, kEdge, nullptr);
-    ui.begin_area({r.x + 1, r.y + 1, r.w - 2, r.h - 2}, cockpit_, true);
+    ui.ground(r, [this] { choose(""); });
+    drawing_ = {r.x + 1, r.y + 1, r.w - 2, r.h - 2};
+    ui.begin_area(drawing_, cockpit_, true);
     for (const Control& c : sheet.controls) draw_control(ui, c, sheet);
     ui.end_area();
     const std::string all = tr("Show all");
     const float w = ui.button_width(all);
     ui.button("fit", {r.x + r.w - w - 10, r.y + r.h - 40, w, 30}, all, [this] { fitted_ = false; });
-    if (sheet.controls.empty()) ui.text(r, tr("There are no controls yet"), Font::Body, Ui::kDim, Align::Center);
+    if (const std::string add = tr("Add a control"); sheet.find(selected_)) ui.button("add", {r.x + 10, r.y + r.h - 40, ui.button_width(add), 30}, add, [this] { choose(""); });
+    if (sheet.controls.empty()) ui.text(r, tr("Drag the first control here"), Font::Body, Ui::kDim, Align::Center);
 }
 
-void EditorTab::draw_control(Ui& ui, const Control& c, const Sheet&) {
+void EditorTab::draw_control(Ui& ui, const Control& c, const Sheet& sheet) {
     const Figure& f = c.place;
     const bool chosen = c.id == selected_, distant = cockpit_.zoom < kReadable;
     const Rect r{f.x, f.y, f.w, f.h};
-    ui.box("c." + c.id, r, f.board ? 14.0f : 8.0f, f.board ? kPanel : kThing, chosen ? ui.accent : kEdge, [this, id = c.id] {
-        if (id == selected_) return;
-        selected_ = told_ = id;
-        opened_.clear();
-        properties_ = {};
-        send_([id](Engine& e) { e.editor().select(id); });
-    });
+    ui.box("c." + c.id, r, f.board ? 14.0f : 8.0f, f.board ? kPanel : kThing, chosen ? ui.accent : kEdge, [this, id = c.id] { choose(id); });
+    if (movable(sheet, c)) carry(ui, c.model, c.id, c.label.empty() ? c.name : c.label);
     if (chosen) ui.outline_of({r.x + 1, r.y + 1, r.w - 2, r.h - 2}, f.board ? 13.0f : 7.0f);
+    if (c.grid && !c.grid->free) {  // its cells
+        const float unit = kUnfoldedMetre * c.grid->scale, w = Grid::kCellX * unit, h = Grid::kCellZ * unit;
+        for (int row = 0; row < c.grid->rows; ++row)
+            for (int column = 0; column < c.grid->columns; ++column) {
+                const Vec3 at = c.grid->cell({column, row});
+                ui.shade({f.mid_x + at.x * unit - w / 2 + 2, f.mid_y + at.z * unit - h / 2 + 2, w - 4, h - 4}, 7, kGround, 0.6f);
+            }
+    }
     if (f.board) return ui.text({r.x + 14, r.y + 2, r.w - 28, kBoardTitle}, c.name, distant ? Font::Title : Font::Strong, Ui::kDim);
     const std::string name = c.label.empty() ? (c.on_panel ? c.kind : c.name) : c.label;
     if (distant) return ui.text({r.x + 5, r.y + 4, r.w - 10, r.h - 8}, name, longest_word(name) * 15.5f < r.w ? Font::Title : Font::Strong, std::nullopt, Align::Center, true);
@@ -129,19 +243,20 @@ void EditorTab::draw_control(Ui& ui, const Control& c, const Sheet&) {
 
 void EditorTab::draw_properties(Ui& ui, Rect r, const Sheet& sheet) {
     const Control* c = sheet.find(selected_);
-    ui.card(r, c ? c->name : tr("Nothing is chosen"));
+    ui.card(r, c->name);
     const Rect inside{r.x + 16, r.y + 42, r.w - 26, r.h - 54};
-    if (!c) {
-        ui.text(inside, tr("Press a control to see and change its name, settings and bindings.\n\nThe drawing is moved with the mouse and zoomed with its wheel.\n\nWhere things stand is arranged in the headset."), Font::Body, Ui::kDim, Align::Left, true);
-        return;
-    }
     ui.begin_area(inside, properties_, false);
     const float w = inside.w - 12;
     float y = names(ui, *c, w, 0);
     y = settings(ui, *c, w, y);
     y = bindings(ui, *c, sheet, w, y);
     y = response(ui, *c, w, y);
-    ui.end_area(y + 8);
+    const float half = (w - 8) / 2;
+    ui.button("copy", {0, y + 12, half, kField + 2}, tr("Copy"), [this, id = c->id] { send_([id](Engine& e) { e.editor().copy(id); }); });
+    ui.button("erase", {half + 8, y + 12, half, kField + 2}, tr("Delete"), [this, &ui, id = c->id] {
+        if (const Control* now = sheet_ ? sheet_->find(id) : nullptr) erase(ui, *now);
+    });
+    ui.end_area(y + 52);
 }
 
 float EditorTab::names(Ui& ui, const Control& c, float w, float y) {

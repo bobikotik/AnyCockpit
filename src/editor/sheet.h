@@ -2,11 +2,13 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "controls/control.h"
+#include "editor/catalogue.h"
 #include "editor/unfold.h"
 #include "interact/cockpit.h"
 
@@ -33,11 +35,19 @@ struct Sheet {
         bool follows = false;     // a real joystick
         std::vector<std::pair<Tunable, std::string>> tunables;  // its axes, and their names
         std::string cover;     // its own look: kHologram, the id of a material, or "": as the panel it is on or all the others
-        bool on_panel = false;
+        bool on_panel = false;  // in a cell of it
+        std::string on;         // the panel it stands on, in a cell or not
+        Slot slot;
+        Edge edge = Edge::None;  // that it is joined to
+        Model model;               // what it is in the catalogue
+        std::optional<Grid> grid;  // of a panel
+        std::optional<Board> board;
+        int needed_by = 0;  // bindings of others that depend on it
         Figure place;
     };
     std::vector<Control> controls;  // a panel before what stands on it
     float width = 0, height = 0;
+    std::vector<ModelGroup> catalogue;
 
     const Control* find(const std::string& id) const;
 };

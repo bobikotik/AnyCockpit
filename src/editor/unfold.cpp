@@ -15,11 +15,11 @@ struct Block {  // what moves as one: a panel with all that is on it, or a singl
     Figure whole;
     void move(float x, float y) {
         whole.x += x, whole.y += y;
-        for (Figure& f : figures) f.x += x, f.y += y;
+        for (Figure& f : figures) f.x += x, f.y += y, f.mid_x += x, f.mid_y += y;
     }
 };
 
-Figure around(float x, float y, Size2 size, const std::string& id) { return {id, x - size.w / 2, y - size.h / 2, size.w, size.h}; }
+Figure around(float x, float y, Size2 size, const std::string& id) { return {id, x - size.w / 2, y - size.h / 2, size.w, size.h, false, x, y, x, y}; }
 
 // Pushes them apart along the shorter way until none covers another.
 template <typename Of, typename Move>
@@ -59,6 +59,8 @@ void close_up(std::vector<Block>& blocks, float Figure::*at, float Figure::*size
 
 }  // namespace
 
+Direction direction(float x, float y) { return {x / kFar / kUnfoldedMetre, y / kFar / kUnfoldedMetre}; }
+
 Unfolded unfold(const Profile& profile, const ControlTypes& types, const std::map<std::string, Size2>& least) {
     const auto needs = [&](const std::string& id) {
         const auto known = least.find(id);
@@ -79,7 +81,7 @@ Unfolded unfold(const Profile& profile, const ControlTypes& types, const std::ma
         Size2 size{board->half_x * 2 * kUnfoldedMetre, board->half_z * 2 * kUnfoldedMetre};
         if (turned) std::swap(size.w, size.h);
         block.whole = around(at.x, at.z, size, p.id);
-        block.whole.board = true;
+        block.whole.board = true, block.whole.turned = turned;
         std::vector<Figure> loose;
         std::vector<const Placement*> joined;
         for (const Placement& c : profile.controls) {
@@ -99,7 +101,7 @@ Unfolded unfold(const Profile& profile, const ControlTypes& types, const std::ma
                 loose.push_back(around(at.x + stands.x * kUnfoldedMetre, at.z + stands.z * kUnfoldedMetre, needs(c.id), c.id));
             }
         }
-        part(loose.size(), kInside, [&](size_t n) -> const Figure& { return loose[n]; }, [&](size_t n, float x, float y) { loose[n].x += x, loose[n].y += y; });
+        part(loose.size(), kInside, [&](size_t n) -> const Figure& { return loose[n]; }, [&](size_t n, float x, float y) { loose[n].x += x, loose[n].y += y, loose[n].mid_x += x, loose[n].mid_y += y; });
         block.figures.insert(block.figures.end(), loose.begin(), loose.end());
         Figure& w = block.whole;
         for (const Figure& f : block.figures) {

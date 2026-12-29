@@ -45,7 +45,7 @@ struct ControlType {
     nlohmann::json params;  // the whole file, for the behaviour to read its own settings
 };
 
-struct Slot { int column = -1, row = -1; };
+struct Slot { int column = -1, row = -1; bool operator==(const Slot&) const = default; };
 
 // Where something stands on a panel without a cell, see core/board.h: anywhere on it or, for another panel, joined to an edge.
 enum class Edge { None, Far, Left, Right, Near };

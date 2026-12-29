@@ -15,6 +15,7 @@
 #include "core/gloves.h"
 #include "core/materials.h"
 #include "editor/changes.h"
+#include "editor/drop.h"
 #include "editor/layout.h"
 #include "editor/library.h"
 #include "editor/menu.h"
@@ -74,6 +75,10 @@ public:
     void set_cover(const std::string& control, const std::string& cover);  // see Sheet::Control::cover
     void set_response(const std::string& control, const std::string& axis, const std::string& field, float value, bool undoable);  // see Tunable
     void reset_response(const std::string& control, const std::string& axis);
+    void add_new(const std::string& type, const Drop* drop);  // nullptr: at its usual place
+    void move_to(const std::string& control, const Drop& drop);
+    void copy(const std::string& control);
+    void erase(const std::string& control);  // with the bindings that depend on it
     bool can_undo() const { return !undo_.empty(); }
     void undo();
 
@@ -178,6 +183,7 @@ private:
     Vec3 cover_color() const;  // now
 
     void add_control(const std::string& type, const std::string& panel = "");  // or into a cell of the panel
+    void add_bound(Profile& profile, const std::string& type, const std::string& panel);  // the new one is the last
     void copy_control();
     void remove_control(int heir = -1);  // which control gets its bindings
     void delete_control();  // asks first if more depends on it

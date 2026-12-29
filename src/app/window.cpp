@@ -6,6 +6,7 @@
 #include <shellapi.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <thread>
 
@@ -123,20 +124,26 @@ private:
         ui.text({kPad, y, x - kPad, 32}, tr("Profile: {}", now_.shown_file) + (note().empty() ? "" : "   ·   " + note()), Font::Body, now_.unsaved ? Ui::kWarn : Ui::kDim);
     }
 
+    // Each tab has its own size of the window: the editor needs more room, as far as there is any on this screen.
     void show_editor(bool on) {
+        if (on == in_editor_) return;
+        Size& left = sizes_[in_editor_];
+        left.zoomed = IsZoomed(window_) != 0;
+        if (left.zoomed) ShowWindow(window_, SW_RESTORE);
+        const int dpi = static_cast<int>(GetDpiForWindow(window_));
+        RECT now{};
+        GetWindowRect(window_, &now);
+        left.w = MulDiv(now.right - now.left, 96, dpi), left.h = MulDiv(now.bottom - now.top, 96, dpi);
         in_editor_ = on;
         engine_.want_sheet(on);
-        if (!on || std::exchange(been_there_, true) || IsZoomed(window_)) return;
-        // It needs more room, as far as there is any on this screen.
+        ui_->shortcut = nullptr;
+        const Size& next = sizes_[on];
         MONITORINFO screen{sizeof screen};
         GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &screen);
         const RECT& work = screen.rcWork;
-        const UINT dpi = GetDpiForWindow(window_);
-        RECT now{};
-        GetWindowRect(window_, &now);
-        const LONG w = std::min(std::max<LONG>(now.right - now.left, MulDiv(kEditorWidth, dpi, 96)), work.right - work.left);
-        const LONG h = std::min(std::max<LONG>(now.bottom - now.top, MulDiv(kEditorHeight, dpi, 96)), work.bottom - work.top);
+        const LONG w = std::min<LONG>(MulDiv(next.w, dpi, 96), work.right - work.left), h = std::min<LONG>(MulDiv(next.h, dpi, 96), work.bottom - work.top);
         SetWindowPos(window_, nullptr, std::clamp(now.left, work.left, work.right - w), std::clamp(now.top, work.top, work.bottom - h), w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (next.zoomed) ShowWindow(window_, SW_MAXIMIZE);
     }
 
     bool can_save() const { return now_.unsaved || is_template(now_.file); }
@@ -437,7 +444,9 @@ private:
     HWND window_ = nullptr;
     std::unique_ptr<Ui> ui_;
     EditorTab editor_;
-    bool in_editor_ = false, been_there_ = false;
+    bool in_editor_ = false;
+    struct Size { int w, h; bool zoomed; };
+    std::array<Size, 2> sizes_{{{kWidth, kHeight, false}, {kEditorWidth, kEditorHeight, false}}};  // at 96 dpi, of the main tab and the editor
     Ui::View body_;
     Status now_;  // what is shown
     Connection::State state_ = Connection::State::Waiting;

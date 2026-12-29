@@ -40,6 +40,13 @@ std::shared_ptr<const Sheet> make_sheet(const Profile& profile, const Cockpit& c
             for (const Tunable& t : i.control->tunables()) c.tunables.emplace_back(t, t.key == "mini" ? tr("Thumbstick") : channel_name("." + t.key));
         if (p.cover) c.cover = p.cover->style == Style::Hologram ? kHologram : p.cover->material;
         c.on_panel = !p.panel.empty();
+        c.on = c.on_panel ? p.panel : p.board;
+        c.slot = p.slot;
+        if (!p.board.empty()) c.edge = p.mount.edge;
+        c.model = {p.type, tr(type.name), "", type.cells, b.on_panels, joins(type)};
+        if (is_grid(type)) c.grid = grid_of(c.params);
+        c.board = board_of(p, types);
+        c.needed_by = dependents(profile, p.id);
         if (!c.keyboard) {
             Channels channels;
             i.control->publish(p.id, channels);
@@ -57,6 +64,7 @@ std::shared_ptr<const Sheet> make_sheet(const Profile& profile, const Cockpit& c
     auto sheet = std::make_shared<Sheet>();
     const Unfolded flat = unfold(profile, types, least);
     sheet->width = flat.width, sheet->height = flat.height;
+    sheet->catalogue = catalogue(types);
     for (const Figure& f : flat.figures) {
         sheet->controls.push_back(std::move(all.at(f.id)));
         sheet->controls.back().place = f;

@@ -118,12 +118,13 @@ void Ui::card(Rect r, const std::string& title) {
 
 void Ui::add(Item item) {
     item.layer = layer_;
+    added_ = true;
     if (in_area_) {  // what is outside of it cannot be reached
         const Rect& a = areas_.back().r;
         const Rect r = on_screen(item.r);
         const float x = std::max(r.x, a.x), y = std::max(r.y, a.y);
         item.r = {x, y, std::min(r.x + r.w, a.x + a.w) - x, std::min(r.y + r.h, a.y + a.h) - y};
-        if (item.r.w <= 0 || item.r.h <= 0) return;
+        if (added_ = item.r.w > 0 && item.r.h > 0; !added_) return;
     }
     items_.push_back(std::move(item));
 }
@@ -450,6 +451,8 @@ bool Ui::key(WPARAM key) {
         changed();
         if (edit(key)) return true;
     }
+    if (carry_ && key == VK_ESCAPE) return ReleaseCapture(), true;
+    if (top_ == 0 && shortcut && shortcut(key, GetKeyState(VK_CONTROL) < 0)) return changed(), true;
     const bool shown = std::exchange(keyboard_, true);
     changed();
     const Item* i = find(focused_);
@@ -511,6 +514,11 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
                 tracking_ = TrackMouseEvent(&t) != 0;
             }
             if (!dragged_.empty()) return slide_to(x), changed(), true;
+            if (carry_ && (moving_ || std::hypot(x - down_x_, y - down_y_) > 4)) {
+                moving_ = true;
+                pressed_.clear();
+                return carry_(Carry::Move, x, y), changed(), true;
+            }
             if (moved_ && (moving_ || std::hypot(x - down_x_, y - down_y_) > 4)) {
                 moving_ = true;
                 pressed_.clear();
@@ -534,9 +542,11 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
             typing_.clear();
             changed();
             const Item* i = at(x, y);
-            if (top_ == 0)
+            down_x_ = x, down_y_ = y, moving_ = false;
+            carry_ = i ? i->carry : nullptr;
+            if (top_ == 0 && !carry_)
                 for (const Area& a : areas_)
-                    if (a.drawing && inside(a.r, x, y)) moved_ = a, moved_from_ = *a.view, down_x_ = x, down_y_ = y, moving_ = false, SetCapture(window_);
+                    if (a.drawing && inside(a.r, x, y)) moved_ = a, moved_from_ = *a.view, SetCapture(window_);
             if (!i || !usable(*i)) return true;
             focused_ = pressed_ = i->id;
             SetCapture(window_);
@@ -558,6 +568,7 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
             const std::string pressed = std::exchange(pressed_, "");
             const bool dragged = !std::exchange(dragged_, "").empty();
             moved_.reset();
+            if (const auto carry = std::exchange(carry_, nullptr); carry && moving_) carry(Carry::Drop, x, y);
             ReleaseCapture();
             const Item* i = at(x, y);
             if (!dragged && i && !pressed.empty() && i->id == pressed && i->action) {
@@ -570,6 +581,7 @@ bool Ui::handle(UINT message, WPARAM wp, LPARAM lp) {
         case WM_CAPTURECHANGED:
             dragged_.clear();
             moved_.reset();
+            if (const auto carry = std::exchange(carry_, nullptr); carry && moving_) carry(Carry::Cancel, 0, 0), changed();
             return true;
         case WM_MOUSEWHEEL: {
             POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};  // on the screen

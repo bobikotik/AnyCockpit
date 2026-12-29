@@ -37,6 +37,7 @@ std::optional<Found> place_on(const Board& board, const Pose& thing, Vec3 foot, 
 // The same for a panel: at an edge, with its own edge that lies along it, or on the surface if that is free. It keeps its tilt and
 // is not turned round.
 std::optional<Found> join_to(const Board& board, const Board& panel, const Pose& thing, float reach);
+constexpr float kUsualAngle = 45;  // degrees, of a new joint
 constexpr float kMostAngle = 150;  // degrees, of a joint; farther it would lie on the panel it is joined to
 Mount rounded(Mount mount);  // to 1 cm and 5 degrees
 Mount within(const Board& board, Mount mount);  // not beyond its edges

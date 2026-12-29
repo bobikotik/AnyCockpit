@@ -3,10 +3,13 @@
 #pragma once
 
 #include <functional>
+#include <memory>
+#include <optional>
 #include <string>
 
 #include "app/engine.h"
 #include "app/ui.h"
+#include "editor/drop.h"
 
 namespace anycockpit {
 
@@ -21,6 +24,12 @@ private:
     using Control = Sheet::Control;
     void draw_cockpit(Ui& ui, Ui::Rect r, const Sheet& sheet);
     void draw_control(Ui& ui, const Control& c, const Sheet& sheet);
+    void draw_carried(Ui& ui, Ui::Rect r, const Sheet& sheet);
+    void draw_catalogue(Ui& ui, Ui::Rect r, const Sheet& sheet);
+    void carry(Ui& ui, const Model& model, const std::string& id, const std::string& name);  // the widget that was drawn last
+    void choose(const std::string& control);  // "": none, then the catalogue is shown
+    void erase(Ui& ui, const Control& c);
+    void keep_view(const Status& now);  // when the cockpit is laid out anew
     void fit(Ui::Rect r, const Sheet& sheet);
     void draw_properties(Ui& ui, Ui::Rect r, const Sheet& sheet);
 
@@ -35,7 +44,12 @@ private:
 
     std::function<void(Engine::Command)> send_;
     const std::vector<Material>& materials_;
-    Ui::View cockpit_, properties_;
+    Ui::View cockpit_, properties_, catalogue_;
+    Ui::View fit_;  // as fit() has made it
+    std::shared_ptr<const Sheet> sheet_;  // that was drawn last
+    struct Carried { Model model; std::string id, name; float x, y; };
+    std::optional<Carried> carried_;  // with the mouse
+    Ui::Rect drawing_{};
     float width_ = 0, height_ = 0;  // of the drawing, when it was fitted
     std::string file_;       // that is shown
     std::string selected_;   // control

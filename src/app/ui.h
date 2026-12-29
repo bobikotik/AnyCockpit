@@ -56,6 +56,12 @@ public:
     void field(const std::string& id, Rect r, const std::string& text, size_t most, std::function<void(const std::string&, bool first)> typed);
     // Something on a drawing that can be chosen.
     void box(const std::string& id, Rect r, float radius, Vec3 color, Vec3 edge, Action action);
+    // Unseen, under what is drawn after it.
+    void ground(Rect r, Action action) { add({"ground", r, 0, std::move(action), nullptr}); }
+    // The widget that was drawn last can also be carried away with the mouse, which is then at x, y of the window.
+    enum class Carry { Move, Drop, Cancel };
+    void carried(std::function<void(Carry, float x, float y)> carry) { if (added_) items_.back().carry = std::move(carry); }
+    void shade(Rect r, float radius, Vec3 color, float alpha) { fill(r, radius, color, alpha); }
     void outline_of(Rect r, float radius) { outline(r, radius, accent); }  // it is chosen
     void graph(Rect r, const std::function<float(float)>& y);  // both 0..1
 
@@ -66,6 +72,9 @@ public:
     D2D1_SIZE_F size() const { return target_->GetSize(); }  // of the window
 
     std::function<bool(UINT message, WPARAM wp, LPARAM lp)> keys;  // gets the keyboard before anyone else, until a mouse button is pressed
+
+    // Keys that no widget wants: Delete, Ctrl+Z.
+    std::function<bool(WPARAM key, bool ctrl)> shortcut;
 
     // A question or a text over everything else, until one of the buttons is pressed. Esc closes it and does nothing.
     void ask(const std::string& title, const std::string& s, std::vector<Option> buttons);
@@ -83,6 +92,7 @@ private:
         std::optional<std::string> text = std::nullopt;  // of a field
         size_t most = 0;
         std::function<void(const std::string&, bool)> typed = nullptr;
+        std::function<void(Carry, float, float)> carry = nullptr;
     };
     struct Area { Rect r; View* view; bool drawing; float height; };
     struct Dialog { std::string title, text; std::vector<Option> buttons; };
@@ -130,6 +140,9 @@ private:
     View moved_from_;
     float down_x_ = 0, down_y_ = 0;
     bool moving_ = false;
+
+    std::function<void(Carry, float, float)> carry_;  // the mouse went down on something with this
+    bool added_ = false;  // the last widget can be reached
 
     std::string typing_;  // the field
     std::wstring line_;   // what is in it

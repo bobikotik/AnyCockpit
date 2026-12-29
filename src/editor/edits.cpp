@@ -66,6 +66,29 @@ void Editor::reset_response(const std::string& control, const std::string& axis)
     });
 }
 
+void Editor::add_new(const std::string& type, const Drop* drop) {
+    const size_t before = profile_.controls.size();
+    change([&](Profile& p) {
+        add_bound(p, type, "");
+        if (drop) put(p, std::string(p.controls.back().id), *drop, cockpit_.types());
+    });
+    if (profile_.controls.size() > before) cockpit_.select(static_cast<int>(before));
+}
+
+void Editor::move_to(const std::string& control, const Drop& drop) {
+    if (index_of(profile_, control) >= 0) change([&](Profile& p) { put(p, control, drop, cockpit_.types()); });
+}
+
+void Editor::copy(const std::string& control) {
+    select(control);
+    copy_control();
+}
+
+void Editor::erase(const std::string& control) {
+    select(control);
+    remove_control();
+}
+
 void Editor::undo() {
     if (undo_.empty()) return;
     Profile last = std::move(undo_.back());

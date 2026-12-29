@@ -240,28 +240,30 @@ void Editor::update(const Pose& head, bool carrier_valid, const Pose& carrier, f
 
 // ---- changes
 
+void Editor::add_bound(Profile& p, const std::string& type, const std::string& panel) {
+    const bool bound = anycockpit::add_control(p, type, panel, cockpit_.types());
+    const auto there = [&](const std::string& id) { return std::any_of(p.controls.begin(), p.controls.end() - 1, [&](const Placement& c) { return c.id == id; }); };  // but for the new one
+    // Instead of one that was deleted: the game knows its axes and buttons.
+    for (auto gone = removed_.rbegin(); gone != removed_.rend(); ++gone) {
+        if (there(gone->control.id)) continue;  // came back with Undo, or has a successor
+        Profile next = p;
+        const std::string prefix = next.controls.back().id + ".";
+        std::erase_if(next.bindings, [&](const Binding& b) { return b.channel.starts_with(prefix); });
+        next.controls.back().id = gone->control.id;
+        if (!take_over(next, next.controls.size() - 1, *gone, nlohmann::json::object(), cockpit_.types())) continue;
+        p = std::move(next);
+        say(tr("Bound like the deleted one"));
+        return;
+    }
+    if (!bound) say(tr("Bind its actions yourself"));
+    Added now{p.controls.back(), {}};
+    for (const Binding& b : p.bindings)
+        if (b.channel.starts_with(now.control.id + ".")) now.bindings.push_back(b);
+    added_.push_back(std::move(now));
+}
+
 void Editor::add_control(const std::string& type, const std::string& panel) {
-    change([&](Profile& p) {
-        const bool bound = anycockpit::add_control(p, type, panel, cockpit_.types());
-        const auto there = [&](const std::string& id) { return std::any_of(p.controls.begin(), p.controls.end() - 1, [&](const Placement& c) { return c.id == id; }); };  // but for the new one
-        // Instead of one that was deleted: the game knows its axes and buttons.
-        for (auto gone = removed_.rbegin(); gone != removed_.rend(); ++gone) {
-            if (there(gone->control.id)) continue;  // came back with Undo, or has a successor
-            Profile next = p;
-            const std::string prefix = next.controls.back().id + ".";
-            std::erase_if(next.bindings, [&](const Binding& b) { return b.channel.starts_with(prefix); });
-            next.controls.back().id = gone->control.id;
-            if (!take_over(next, next.controls.size() - 1, *gone, nlohmann::json::object(), cockpit_.types())) continue;
-            p = std::move(next);
-            say(tr("Bound like the deleted one"));
-            return;
-        }
-        if (!bound) say(tr("Bind its actions yourself"));
-        Added now{p.controls.back(), {}};
-        for (const Binding& b : p.bindings)
-            if (b.channel.starts_with(now.control.id + ".")) now.bindings.push_back(b);
-        added_.push_back(std::move(now));
-    });
+    change([&](Profile& p) { add_bound(p, type, panel); });
     if (!panel.empty()) return;  // more will follow
     cockpit_.select(static_cast<int>(profile_.controls.size()) - 1);
     cockpit_.set_editing(true);
