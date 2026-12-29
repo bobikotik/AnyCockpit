@@ -75,7 +75,8 @@ public:
 
     // In editing mode the grip moves controls instead of using them, and the trigger selects. What stands on a panel or is joined to
     // one is fixed: a hand that takes any part of it moves all of it. While one hand has the whole, the other can take a single
-    // part: a control comes off, a joined panel turns about its joint until the trigger parts it. At the edge of what the other hand has
+    // part: a control comes off, a joined panel turns about its joint. The lower button (A/X) joins the
+    // panel in the hand to one that is near, see seam(), or parts the joined one that the hand has taken. At the edge of what the other hand has
     // it takes no part: both hands stretch a panel, a window, a keyboard or an MFD, until one of them lets go.
     void set_editing(bool on);
     bool editing() const { return editing_; }
@@ -119,6 +120,13 @@ public:
     int depth(int instance) const;  // how many panels it stands on, one on the other
     int pinched_by(int hand) const { return hands_[hand].pinching; }  // the same for the lever of a switch
     int held_by(int hand) const { return hands_[hand].holding; }  // index into instances(), -1 if none
+    // What the lower button of this hand would do now. Both lines in the world: X along the edge, half as long as `half`.
+    struct Seam {
+        Pose own, other;  // the edge of the panel, and where it would come to; the same if they are joined
+        float half = 0;
+        bool joined = false;
+    };
+    std::optional<Seam> seam(int hand) const;
     Haptic take_haptic(int hand) { return std::exchange(hands_[hand].haptic, {}); }
     const Pointer& pointer(int hand) const { return hands_[hand].pointer; }
     // The game must not see the buttons of this hand. While any control is held that goes for both hands, or a game that
@@ -131,6 +139,11 @@ public:
     Channels channels() const;
 
 private:
+    struct Dock {  // which panel would join which
+        int panel = -1, to = -1;
+        Mount mount;
+        float gap = 0;
+    };
     struct Hand {
         GripLatch latch;
         int holding = -1;
@@ -147,7 +160,11 @@ private:
         std::optional<Pose> palm;  // in this frame
         int moving = -1;       // in editing mode
         bool turning = false;  // that is a joined panel, which stays at its joint
-        bool loose = false;    // the trigger has parted it: it does not join again before it was away from everything
+        int part = -1;         // the joined panel by which it has the whole
+        bool lower = true;     // that button, in the last frame
+        bool still = false;    // just joined: it does not turn before the hand really moves
+        std::optional<Dock> dock;
+        bool near_dock = false;  // there was one in the last frame
         bool first = true;     // the other hand had nothing then; what it takes later joins this, not the other way round
         Pose hinge_from;       // the palm that took it, in the space of the joint at 0 degrees
         Mount hinge_was;
@@ -178,7 +195,12 @@ private:
     std::vector<Spot> spots(int instance) const;
     bool occupied(int panel, Slot slot, Cells size, int except = -1) const;
     void drop_into_cell(int instance, const Pose& wanted);
-    bool drop_on_board(int instance, const Pose& wanted, bool may_join);
+    void drop_on_board(int instance, const Pose& wanted);
+    std::optional<Dock> dock_near(int hand) const;
+    void put_joint(int instance, int on, const Mount& mount);  // on -1: parts it
+    void dock(int hand);
+    void undock(int hand, const Pose& palm);
+    void start_turning(int hand, const Pose& palm);
     bool stands_on(int instance, int other) const;  // also by way of others
     static void measure(Instance& i);
     void carry(int instance);  // what stands on it goes along
@@ -188,7 +210,7 @@ private:
     void stretch(int hand);  // both hands are there
     void end_stretch();
     void set_size(int instance, float size);  // with all that is in its cells
-    int within_reach(Vec3 palm, int hand) const;
+    int within_reach(Vec3 palm, int hand, int* part = nullptr) const;  // `part`: what the hand is at
     int carrier(int instance) const;  // the panel it stands on or is joined to, or -1
     int whole(int instance) const;    // what carries all of it, or itself
     void turn_joint(int hand, const Pose& palm);

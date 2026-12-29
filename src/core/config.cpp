@@ -298,6 +298,7 @@ Profile parse_profile(const json& j, const std::map<std::string, ControlType>& t
         }
         if (c.contains("edge")) x.mount.edge = parse_edge(c["edge"].get<std::string>());
         x.mount.angle = c.value("angle", 0.0f);
+        if (c.contains("own_edge")) x.mount.own = parse_edge(c["own_edge"].get<std::string>());
         if (c.contains("place") || c.contains("edge") || c.contains("angle")) std::swap(x.board, x.panel);
         if (c.contains("style") || c.contains("material") || c.contains("material_colors")) x.cover = parse_cover(c, p.cover);
         if (c.contains("opacity")) x.opacity = parse_opacity(c, 1);
@@ -335,6 +336,8 @@ std::string to_text(const Profile& p) {
             s += ", \"panel\": " + json(c.board).dump();
             for (const auto& [name, edge] : kEdgeNames)
                 if (c.mount.edge == edge) s += std::string(", \"edge\": \"") + name + "\"";
+            for (const auto& [name, edge] : kEdgeNames)
+                if (c.mount.own == edge && edge != Edge::Near) s += std::string(", \"own_edge\": \"") + name + "\"";
             s += ", \"place\": " + list({c.mount.x, c.mount.z, c.mount.turn}, 1e4);
             if (c.mount.angle != 0) s += ", \"angle\": " + number(c.mount.angle).dump();
         }

@@ -60,9 +60,10 @@ private:
     void finish(ScenePanel& panel, const Cockpit& cockpit, int instance);  // the look of what is in it
     void add_holders(ScenePanel& panel, const Cockpit& cockpit, int instance, const IVrBackend& vr);
     ScenePanel menu_picture(const Cockpit& cockpit);
+    ScenePanel seam_picture(const Cockpit::Seam& seam, int hand, const IVrBackend& vr);  // what the button would do to the panels there
     ScenePanel hand_picture(const Cockpit& cockpit, int which, const HandInput& hand);
     // Ids of the pictures: a control has its index, and what has left it that index from kAwayPanel on.
-    static constexpr int kAwayPanel = 450, kMenuPanel = 900, kWristPanel = 901, kHandPanel = 1000;
+    static constexpr int kAwayPanel = 450, kMenuPanel = 900, kWristPanel = 901, kSeamPanel = 902, kHandPanel = 1000;
     struct HeldHand { Pose device; std::vector<Pose> bones; };
     HeldHand held_hand(int which, const Cockpit& cockpit, const HandInput& hand) const;
     static Pose place(const Cockpit::Instance& i, const Pose& world, const std::string& node);

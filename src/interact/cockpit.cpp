@@ -74,6 +74,11 @@ void Cockpit::apply(const Profile& profile) {
             const Instance& was = instances_[moving];
             const auto now = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == was.id && o.type.type == was.type.type; });
             moving = now == fresh.end() ? -1 : static_cast<int>(now - fresh.begin());
+            if (int& part = hands_[hand].part; part >= 0) {
+                const auto there = std::find_if(fresh.begin(), fresh.end(), [&](const Instance& o) { return o.id == instances_[part].id; });
+                part = there == fresh.end() || there->on < 0 ? -1 : static_cast<int>(there - fresh.begin());
+            }
+            hands_[hand].dock.reset();
             if (moving >= 0 && hands_[hand].turning && (now->on < 0 || !hinged(now->mount) || fresh[now->on].id != instances_[was.on].id)) moving = -1;
         }
         if (hands_[hand].pointer.instance != kMenu) unpress(hand);
@@ -86,7 +91,7 @@ void Cockpit::apply(const Profile& profile) {
         return found == fresh.end() ? -1 : static_cast<int>(found - fresh.begin());
     };
     for (size_t n = 0; n < fresh.size(); ++n) {
-        fresh[n].control->join(!profile.controls[n].board.empty() && hinged(profile.controls[n].mount) ? std::optional(profile.controls[n].mount.angle) : std::nullopt);
+        fresh[n].control->join(!profile.controls[n].board.empty() && hinged(profile.controls[n].mount) ? std::optional(profile.controls[n].mount.angle) : std::nullopt, profile.controls[n].mount.own);
         if (const float r = fresh[n].control->radius(); r > 0) fresh[n].type.radius = r;
         fresh[n].type.radius = fresh[n].type.radius * std::max(fresh[n].whole, fresh[n].whole == 1 ? fresh[n].base.x : 0.0f) + length(fresh[n].shift);
         const Placement& p = profile.controls[n];
@@ -118,9 +123,9 @@ void Cockpit::fit(int n, float aspect) {
     i.control->fit(aspect);
     if (const float r = i.control->radius(); r > 0) i.type.radius = r * i.whole;
     if (!i.board) return;
-    const float was = i.board->half_z;
+    const Board was = *i.board;
     measure(i);
-    if (i.on >= 0 && i.board->half_z != was) i.pose = instances_[i.on].pose * mounted(*instances_[i.on].board, i.mount, i.foot);
+    if (i.on >= 0 && (i.board->half_z != was.half_z || i.board->half_x != was.half_x)) i.pose = instances_[i.on].pose * mounted(*instances_[i.on].board, i.mount, i.foot);
 }
 
 void Cockpit::set_editing(bool on) {
@@ -457,6 +462,7 @@ void Cockpit::update(const std::array<HandFrame, 2>& frames, float dt) {
         Hand& h = hands_[n];
         const HandFrame& f = frames[n];
         h.near_control = false;
+        h.dock.reset();
         h.palm = f.valid ? std::optional(f.state.palm) : std::nullopt;
         if (!f.valid && h.holding >= 0 && (h.lost_for += dt) < (f.bare ? kBareLostTolerance : kLostTolerance)) continue;  // keep the last position
         h.lost_for = 0;

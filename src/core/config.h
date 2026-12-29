@@ -54,6 +54,7 @@ struct Mount {
     float x = 0, z = 0;  // metres from the middle of the surface, to the right and towards the pilot; with an edge x goes along it
     float turn = 0;      // degrees
     float angle = 0;     // of a panel, degrees: + rises away from the hinge
+    Edge own = Edge::Near;  // the edge of the panel itself that is at the hinge
     bool operator==(const Mount&) const = default;
 };
 

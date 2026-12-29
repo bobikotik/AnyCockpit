@@ -1,3 +1,4 @@
+#include "core/language.h"
 #include "app/cockpit_view.h"
 
 #include <algorithm>
@@ -164,7 +165,7 @@ int CockpitView::cap_of(const std::string& type) const {
 void CockpitView::add_block(std::vector<Item>& items, const Pose& world, const Block& b, int cap, float glow, const Covering& made, bool painted) {
     Color color{b.color.x, b.color.y, b.color.z, 1};
     if (b.active && made.cover.style == Style::Hologram) color = {0.6f, 0.6f, 0.6f, 1};  // shines in the tint
-    items.push_back({b.tilt == 0 ? world * translation(b.center) : world * translation(b.center) * rotation({1, 0, 0}, b.tilt), b.half, color, cap, b.active ? 1.0f : glow});
+    items.push_back({b.tilt == 0 && b.turn == 0 ? world * translation(b.center) : world * translation(b.center) * rotation({0, 1, 0}, b.turn) * rotation({1, 0, 0}, b.tilt), b.half, color, cap, b.active ? 1.0f : glow});
     items.back().backlit = b.active ? Item::Backlit::Light : backlit(b.color);
     if (painted && !b.active) made.paint(items.back(), coat_of(made.material, kBlockNode, b.color));
 }
@@ -381,6 +382,29 @@ ScenePanel CockpitView::menu_picture(const Cockpit& cockpit) {
     return panel;
 }
 
+ScenePanel CockpitView::seam_picture(const Cockpit::Seam& seam, int hand, const IVrBackend& vr) {
+    constexpr float kLetters = 0.016f, kAbove = 0.045f;
+    ScenePanel panel;
+    panel.id = kSeamPanel + hand;
+    const Covering& made = coverings_.front();
+    const auto line = [&](const Pose& at) { add_block(panel.items, at, {{0, 0.004f, 0}, {seam.half, 0.0015f, 0.0025f}, {0.6f, 0.6f, 0.6f}, -1, true}, block_, 1, made, false); };
+    line(seam.other);
+    if (!seam.joined) line(seam.own);
+    // The words are turned to the eyes, a little nearer to them than the edges.
+    const Vec3 middle = (seam.own.p + seam.other.p) * 0.5f, y = unit(vr.head().p - middle), side = cross({0, 1, 0}, y);
+    const Vec3 x = length(side) > 0.05f ? unit(side) : Vec3{1, 0, 0}, z = cross(x, y);
+    const Pose sign{{{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}}, middle + y * kAbove};
+    const char* button = hand == 1 || vr.hand(hand).controller.find("knuckles") != std::string::npos ? "A" : "X";
+    const std::string text = seam.joined ? tr("{}: undock", button) : tr("{}: dock", button);
+    const float half = text_.width(text) * kLetters / 2 + 0.008f;
+    add_block(panel.items, sign, {{0, -0.002f, 0}, {half, 0.001f, 0.014f}, {0.03f, 0.03f, 0.035f}}, block_, 0.3f, made, false);
+    if (const int mesh = text_.mesh(text); mesh > 0) panel.items.push_back({sign, {kLetters, 1, kLetters}, {0.75f, 0.78f, 0.8f, 1}, mesh, 0, true});
+    panel.center = middle;
+    panel.radius = std::max(seam.half + length(seam.own.p - seam.other.p), kAbove + half) + 0.02f;
+    style(panel.items, 0, made.cover);
+    return panel;
+}
+
 // Which picture is before which, and what of the ones in front cuts into those behind.
 void CockpitView::stack(std::vector<ScenePanel>& panels, const std::vector<std::optional<Seen::Flat>>& flat, const Pose& head) {
     std::vector<Seen> seen;
@@ -436,6 +460,8 @@ std::vector<ScenePanel> CockpitView::build(const Cockpit& cockpit, const IVrBack
     for (const int n : order)
         if (auto away = away_picture(cockpit, n, vr)) panels.push_back(std::move(*away));
     if (cockpit.menu()) panels.push_back(menu_picture(cockpit));
+    for (int hand = 0; hand < 2; ++hand)
+        if (const auto seam = cockpit.seam(hand)) panels.push_back(seam_picture(*seam, hand, vr));
     for (int n = 0; n < 2; ++n)
         if (vr.hand(n).valid && cockpit.held_by(n) < 0) panels.push_back(hand_picture(cockpit, n, vr.hand(n)));
     flat.resize(panels.size());

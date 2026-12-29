@@ -80,7 +80,7 @@ std::vector<Finding> check_profile(const json& file, const std::map<std::string,
     std::set<std::string> whole{"version", "name", "games", "controls", "bindings"};
     for (const std::string& f : taste_fields()) whole.insert(f);
     fields(file, whole, "profile");
-    for (const json& c : file.at("controls")) fields(c, {"id", "type", "position", "rotation", "params", "panel", "slot", "edge", "place", "angle", "style", "material", "material_colors", "opacity", "hand_opacity"}, c.value("id", ""));
+    for (const json& c : file.at("controls")) fields(c, {"id", "type", "position", "rotation", "params", "panel", "slot", "edge", "own_edge", "place", "angle", "style", "material", "material_colors", "opacity", "hand_opacity"}, c.value("id", ""));
     for (const json& b : file.at("bindings")) fields(b, {"channel", "target", "invert", "part", "when"}, b.value("channel", ""));
 
     Channels channels;

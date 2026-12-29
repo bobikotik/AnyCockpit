@@ -139,11 +139,25 @@ TEST_CASE("boards: how something is turned survives being laid on the surface") 
             CHECK(std::fabs(std::remainder(stands->mount.turn - turn, 360.0f)) < 0.1f);
         }
     }
-    // With its left edge first.
+    // Whatever edge comes first, it is not turned round.
+    for (const Edge own : {Edge::Far, Edge::Left, Edge::Right, Edge::Near})
+        for (const Edge edge : {Edge::Far, Edge::Left, Edge::Right, Edge::Near})
+            for (const float angle : {-60.0f, 0.0f, 45.0f}) {
+                const Mount m{edge, 0.02f, 0, 0, angle, own};
+                const Pose at = mounted(b, m, edge_middle(panel, own));
+                const auto found = join_to(b, panel, translation({0.004f, 0.003f, 0}) * at, 0.05f);
+                REQUIRE(found);
+                CHECK(found->mount.edge == edge);
+                CHECK(found->mount.own == own);
+                const Pose then = mounted(b, found->mount, edge_middle(panel, own));
+                CHECK(length(then.p - at.p) < 0.01f);
+                CHECK(length(then.rotate({0, 0, 1}) - at.rotate({0, 0, 1})) < 0.05f);
+                CHECK(length(then.rotate({0, 1, 0}) - at.rotate({0, 1, 0})) < 0.05f);
+            }
     const auto side = join_to(b, panel, translation({0.2f + 0.1f, 0, 0}), 0.01f);
     REQUIRE(side);
     CHECK(side->mount.edge == Edge::Right);
-    CHECK(std::fabs(side->mount.angle) < 0.1f);
+    CHECK(side->mount.own == Edge::Left);
 }
 
 TEST_CASE("boards: arranging by hand") {
@@ -154,7 +168,7 @@ TEST_CASE("boards: arranging by hand") {
     std::array<HandFrame, 2> hands{};
     const auto bar = [&](int n) {
         Grid g = grid_of(c.instances()[n].params);
-        g.joined = c.instances()[n].on >= 0;
+        g.joined = c.instances()[n].on >= 0 && c.instances()[n].mount.own == Edge::Near;
         return g.handle();
     };
     const auto world = [&](int n) { return c.world(c.instances()[n]); };
@@ -185,8 +199,30 @@ TEST_CASE("boards: arranging by hand") {
     // The plate goes to the nearest edge of the table.
     take(world(2).apply(bar(2)));
     move(Vec3{-0.4f - c.instances()[2].board->half_x - 0.03f, -0.48f, -0.4f} - world(2).p);
+    CHECK(c.instances()[2].on == -1);  // not by itself
+    REQUIRE(c.seam(1));
+    CHECK_FALSE(c.seam(1)->joined);
+    const Vec3 ahead = world(2).rotate({0, 0, -1});
+    const auto press = [&](int hand) {
+        hands[hand].state.lower = true;
+        step();
+        hands[hand].state.lower = false;
+        step();
+    };
+    press(1);
     CHECK(c.instances()[2].on == 0);
     CHECK(c.instances()[2].mount.edge == Edge::Left);
+    CHECK(c.instances()[2].mount.own == Edge::Right);
+    CHECK(near(world(2).rotate({0, 0, -1}), ahead));  // it is not turned round
+    REQUIRE(c.seam(1));
+    CHECK(c.seam(1)->joined);
+    const float flat = c.instances()[2].mount.angle;
+    move({0.01f, 0.01f, 0});  // a hand is never quite still
+    CHECK(c.instances()[2].mount.angle == flat);
+    press(1);
+    CHECK(c.instances()[2].on == -1);
+    press(1);
+    CHECK(c.instances()[2].on == 0);
     drop();
     CHECK(c.depth(2) == 1);
     CHECK(c.depth(0) == 0);
@@ -228,7 +264,7 @@ TEST_CASE("boards: arranging by hand") {
     CHECK(c.take_moved() == std::vector<int>{1, 0});  // the table has a new place too
 
     // A joined panel turns about its joint.
-    const auto hinge = [&] { return world(2).apply({0, 0, c.instances()[2].board->half_z}); };
+    const auto hinge = [&] { return world(2).apply({c.instances()[2].board->half_x, 0, 0}); };
     c.update(hands, kDt);
     const Vec3 joint = hinge();
     const float was = c.instances()[2].mount.angle;
@@ -242,16 +278,38 @@ TEST_CASE("boards: arranging by hand") {
     CHECK(c.instances()[2].mount.angle == Approx(was + 70).epsilon(0.03));
     second({joint.x - 1, joint.y, joint.z}, 1);  // pulling does not part it
     CHECK(c.instances()[2].on == 0);
-    // The trigger does, and it does not jump back at once.
-    at = world(2).apply(bar(2));
-    second(at, 1), second(at, 1, 1), second(at, 1, 0);
+    // The button does.
+    press(0);
     CHECK(c.instances()[2].on == -1);
-    second(at + Vec3{0, 0.01f, 0}, 1);
-    CHECK(c.instances()[2].on == -1);
-    second(at + Vec3{-0.4f, 0.3f, 0}, 1);
+    at = hands[0].state.palm.p;
+    second(at + Vec3{-0.3f, 0.3f, 0}, 1);
+    CHECK_FALSE(c.seam(0));
     second(at, 1);
+    CHECK(c.instances()[2].on == -1);
+    REQUIRE(c.seam(0));
+    press(0);
     CHECK(c.instances()[2].on == 0);
     second(at, 0);
+    drop();
+
+    // One hand alone that has the whole by its joined panel parts that one and keeps it.
+    second({0, 2, 0}, 0);
+    take(world(2).apply(bar(2)));
+    CHECK(c.selected() == 0);
+    const Vec3 desk = world(0).p;
+    press(1);
+    CHECK(c.selected() == 2);
+    CHECK(c.instances()[2].on == -1);
+    move({-0.3f, 0.2f, 0});
+    CHECK(near(world(0).p, desk, 0.006f));
+    drop();
+    // A panel that lies free comes to the desk in the hand when that is what goes to it.
+    take(world(0).apply(bar(0)));
+    move(world(2).p + Vec3{0.4f + c.instances()[2].board->half_x + 0.03f, 0, 0} - world(0).p);
+    REQUIRE(c.seam(1));
+    press(1);
+    CHECK(c.instances()[2].on == 0);
+    CHECK(c.instances()[0].on == -1);  // the desk stays the main one
     drop();
 }
 
@@ -321,16 +379,17 @@ TEST_CASE("boards: a window of the desktop is joined like a panel and keeps its 
 }
 
 TEST_CASE("boards: the drawing stays within its sphere at every angle") {
+    for (const Edge own : {Edge::Near, Edge::Far, Edge::Left, Edge::Right})
     for (float angle = -kMostAngle; angle <= kMostAngle; angle += 15)
         for (const float depth : {10.0f, 100.0f}) {
             const auto board = make_control("grid", {{"layout", "free"}, {"width_cm", 30}, {"depth_cm", depth}});
-            board->join(angle);
+            board->join(angle, own);
             Decoration d;
             board->decorate(d);
             for (const Block& b : d.blocks)
                 for (int corner = 0; corner < 8; ++corner) {
                     const Vec3 v{corner & 1 ? b.half.x : -b.half.x, corner & 2 ? b.half.y : -b.half.y, corner & 4 ? b.half.z : -b.half.z};
-                    CHECK(length(b.center + rotation({1, 0, 0}, b.tilt).rotate(v)) < board->radius());
+                    CHECK(length(b.center + (rotation({0, 1, 0}, b.turn) * rotation({1, 0, 0}, b.tilt)).rotate(v)) < board->radius());
                 }
         }
 }

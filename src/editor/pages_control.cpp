@@ -125,14 +125,15 @@ std::vector<int> Editor::joined_to(const std::string& id) const {
     return all;
 }
 
-// With all that is on it or joined to it. It goes a little away, or it would join again as soon as a hand takes it.
+// With all that is on it or joined to it. It goes a little away, so that it is seen to be apart.
 void Editor::undock(int n) {
     change([&](Profile& q) {
         Placement& c = q.controls[n];
         const bool joined = hinged(c.mount);
+        const Pose turned = rotation({0, 1, 0}, -own_turn(c.mount));
         c.board.clear();
         c.mount = {};
-        c.pose = c.pose * translation(joined ? Vec3{0, 0, -0.1f} : Vec3{0, 0.08f, 0});
+        c.pose = c.pose * translation(joined ? turned.rotate({0, 0, -0.1f}) : Vec3{0, 0.08f, 0});
     });
 }
 
@@ -161,7 +162,7 @@ void Editor::on_board(const Placement& p, int n) {
         std::vector<std::pair<Edge, std::string>> edges{{Edge::Far, tr("Edge: far")}, {Edge::Right, tr("Edge: right")}, {Edge::Near, tr("Edge: near")}, {Edge::Left, tr("Edge: left")}};
         if (const int on = cockpit_.instances()[n].on; on >= 0 && cockpit_.instances()[on].board->free) edges.push_back({Edge::None, tr("In the middle")});
         for (size_t k = 0; k < edges.size(); ++k)
-            if (edges[k].first == p.mount.edge) menu_.button(4, 8, 12, edges[k].second, put({edges[(k + 1) % edges.size()].first, 0, 0, 0, p.mount.angle}));
+            if (edges[k].first == p.mount.edge) menu_.button(4, 8, 12, edges[k].second, put({edges[(k + 1) % edges.size()].first, 0, 0, 0, p.mount.angle, p.mount.own}));
     } else {
         Mount turned = p.mount;
         turned.turn = std::remainder(turned.turn + 45, 360.0f);

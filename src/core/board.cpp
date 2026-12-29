@@ -13,6 +13,7 @@ constexpr Vec3 kUp{0, 1, 0};
 constexpr Edge kEdges[] = {Edge::Far, Edge::Left, Edge::Right, Edge::Near};
 constexpr float kUsualAngle = 45;
 constexpr float kFlat = 10, kStands = 90;  // degrees
+constexpr float kAlong = 0.7f;  // cosine between two edges that can be joined: one of the four always is
 
 // The frame at the middle of an edge: -Z points away from the board.
 Pose edge_frame(const Board& b, Edge edge) {
@@ -23,7 +24,6 @@ Pose edge_frame(const Board& b, Edge edge) {
         default: return translation({0, 0, -b.half_z});
     }
 }
-float edge_half(const Board& b, Edge edge) { return edge == Edge::Left || edge == Edge::Right ? b.half_z : b.half_x; }
 
 // How far it is turned about the normal once it stands upright on the surface.
 float turn_of(const Pose& thing) {
@@ -33,6 +33,10 @@ float turn_of(const Pose& thing) {
     return std::atan2(-flat.x, -flat.z) * kDegreesPerRadian;
 }
 }  // namespace
+
+Vec3 edge_middle(const Board& b, Edge edge) { return edge_frame(b, edge).p; }
+float edge_half(const Board& b, Edge edge) { return edge == Edge::Left || edge == Edge::Right ? b.half_z : b.half_x; }
+float own_turn(const Mount& m) { return !hinged(m) ? 0.0f : m.own == Edge::Left ? 90.0f : m.own == Edge::Right ? -90.0f : m.own == Edge::Far ? 180.0f : 0.0f; }
 
 bool joins(const ControlType& type) { return is_grid(type) || type.behavior == "window"; }
 
@@ -48,14 +52,16 @@ std::optional<Board> board_of(const Placement& c, const ControlTypes& types) {
 }
 
 Vec3 foot_of(const Placement& c, const Mount& mount, const ControlTypes& types) {
-    if (const auto own = board_of(c, types)) return hinged(mount) ? Vec3{0, 0, own->half_z} : Vec3{};
+    if (const auto own = board_of(c, types)) return hinged(mount) ? edge_middle(*own, mount.own) : Vec3{};
     return cells_of(c, types).mount * c.params.value("size", 1.0f);
 }
 
-Pose mounted(const Board& board, const Mount& m, Vec3 foot) {
+Pose hinge_of(const Board& board, const Mount& m) {
     const Pose at = m.edge == Edge::None ? translation({m.x, 0, m.z}) * rotation(kUp, m.turn) : edge_frame(board, m.edge) * translation({m.x, 0, 0});
-    return at * rotation({1, 0, 0}, m.angle) * translation(foot * -1.0f);
+    return at * rotation({1, 0, 0}, m.angle);
 }
+
+Pose mounted(const Board& board, const Mount& m, Vec3 foot) { return hinge_of(board, m) * rotation(kUp, own_turn(m)) * translation(foot * -1.0f); }
 
 std::optional<Found> place_on(const Board& board, const Pose& thing, Vec3 foot, float reach) {
     const Vec3 at = thing.apply(foot);
@@ -71,10 +77,11 @@ std::optional<Found> join_to(const Board& board, const Board& panel, const Pose&
             const Pose frame = there * edge_frame(panel, own);
             const Vec3 inwards = frame.rotate({0, 0, 1});
             if (inwards.z > 0.3f) continue;  // it lies over the board
+            if (frame.rotate({1, 0, 0}).x > -kAlong) continue;  // across it, or upside down: it would be turned round
             const float half = edge_half(board, edge), along = std::clamp(frame.p.x, -half, half), gap = length(frame.p - Vec3{along, 0, 0});
             if (gap > reach) continue;
             reach = gap;
-            best = Found{{edge, along, 0, 0, std::clamp(std::atan2(inwards.y, -inwards.z) * kDegreesPerRadian, -kMostAngle, kMostAngle)}, gap};
+            best = Found{{edge, along, 0, 0, std::clamp(std::atan2(inwards.y, -inwards.z) * kDegreesPerRadian, -kMostAngle, kMostAngle), own}, gap};
         }
     }
     if (best || !board.free) return best;
@@ -92,7 +99,7 @@ std::optional<Found> join_to(const Board& board, const Board& panel, const Pose&
 
 Mount rounded(Mount m) {
     const auto to = [](float v, float step) { return std::round(v / step) * step; };
-    return {m.edge, to(m.x, 0.01f), to(m.z, 0.01f), to(m.turn, 5), to(m.angle, 5)};
+    return {m.edge, to(m.x, 0.01f), to(m.z, 0.01f), to(m.turn, 5), to(m.angle, 5), m.own};
 }
 
 Mount within(const Board& board, Mount m) {
